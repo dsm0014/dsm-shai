@@ -208,7 +208,7 @@ Haiku plans and merges, local `qwen3.5:9b` (alias `chat`) does the bounded steps
 
 **Caps** (any of them ends the run `capped`, never a retry loop): `max_steps`, `max_haiku_calls` (every wrapper call counts), `timeout_minutes`, the wrapper's daily cap (`CLAUDE_HAIKU_DAILY_CALLS`, shared with every Haiku caller), one run per task name (`skipped: locked`). Haiku tokens and cost are not metered on a subscription; the audit records calls and bytes (local token counts come from the LiteLLM `usage` field).
 
-**Fail closed:** a task's `repo` must be in `SWARM_ALLOWED_REPOS` (ConfigMap `swarm-env`, currently `dsm0014/dsm-shai`); anything else, or an empty list, is refused with exit 2 before any call. Fetched content is wrapped in `UNTRUSTED_CONTENT` markers.
+**Fail closed:** a task's `repo` must be in `SWARM_ALLOWED_REPOS` (ConfigMap `swarm-env`, currently `dsm0014/dsm-shai`, `dsm0014/dsm-realm` and `dsm0014/claude-specter`); anything else, or an empty list, is refused with exit 2 before any call. Fetched content is wrapped in `UNTRUSTED_CONTENT` markers.
 
 **Local chat budget:** `SWARM_CHAT_MAX_TOKENS` (default 8000) caps each local call's output; the model thinks first, so a small cap can leave the reply empty.
 
