@@ -350,7 +350,7 @@ def main(task, run, swarm, lockf, state_name):
         lines_changed = sum(int(a) + int(d) for a, d, *_ in (l.split("\t") for l in git("diff", "--numstat", cwd=workdir).splitlines()) if a.isdigit() and d.isdigit())
         if len(changed) > envint("SWARM_MAX_FILES", 6) + 1 or lines_changed > envint("SWARM_MAX_LINES", 300):
             raise swarm.Failed("change over the file or line cap (%d files, %d lines)" % (len(changed), lines_changed))
-        cmd = os.environ.get("SWARM_TEST_CMD") or ("make test" if re.search(r"^test:", open(os.path.join(workdir, "Makefile")).read(), re.M) else "")
+        cmd = os.environ.get("SWARM_TEST_CMD") or ("make test" if os.path.exists(os.path.join(workdir, "Makefile")) and re.search(r"^test:", open(os.path.join(workdir, "Makefile")).read(), re.M) else "")  # a repo with no Makefile has no test command (claude-specter, before its Makefile task)
         if os.path.exists(os.path.join(workdir, "scripts/check-sops.sh")):
             cmd = (cmd + " && " if cmd else "") + "bash scripts/check-sops.sh"
         t = None

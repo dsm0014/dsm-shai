@@ -602,3 +602,22 @@ class KeepsSizeVerifier(RepoWorkCase):
         step = self.last()["steps"][0]
         self.assertEqual(step["attempts"], 2)
         self.assertIn("returned", step["fails"][0])
+
+class NoMakefile(RepoWorkCase):
+    """A repository with no Makefile (claude-specter at first) has no test command; the job must still open its pull request
+    instead of crashing with FileNotFoundError after the worker has finished."""
+
+    def setUp(self):
+        super().setUp()
+        files = seed_files()
+        del files["Makefile"]
+        self.remote = make_remote(self.root, "nomake", files)
+        self.main_sha = git(self.remote, self.root, "rev-parse", "main").strip()
+
+    def test_a_task_completes_without_a_makefile(self):
+        rc, out, err = self.run_repo("--run-id", "run-nomake")
+        self.assertEqual(rc, 0, out + err)
+        self.assertEqual(self.last()["status"], "ok", self.last())
+        self.assertNotIn("FileNotFoundError", out + err)
+        self.assertEqual(len(self.branches()), 1)
+
