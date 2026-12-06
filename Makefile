@@ -155,3 +155,25 @@ test: ## Run the offline tests and every repository check (no cluster needed; th
 	sh deploy/hermes/jobs/swarm/tests/run_tests.sh
 	sh deploy/hermes/jobs/repo-maintainer/tests/run_tests.sh
 	python3 -I -m unittest discover -s deploy/hermes/jobs/claude-haiku/tests -p 'test_*.py' -v
+
+# ---- realm (spec 17) ---------------------------------------------------------------------------------------------------
+# Append to the root Makefile (after the variables above, which provide QUIET). The realm server is deployment realm in
+# namespace hermes; its executor is the realm-exec container of the hermes pod. Run from the repo root.
+REALM_EXEC = kubectl -n hermes exec deploy/hermes -c realm-exec --
+.PHONY: realm-status realm-logs realm-restart realm-test
+
+realm-status: ## Spec 17: realm deployment and pods, executor heartbeat, last command results in the spool
+	@kubectl -n hermes get deploy realm -o wide 2>&1 || echo "realm: not deployed"
+	@kubectl -n hermes get pods -l app.kubernetes.io/name=realm 2>&1 || true
+	@$(REALM_EXEC) sh -c 'echo "--- heartbeat"; cat /opt/data/realm/heartbeat.json 2>/dev/null || echo none; echo "--- last results"; ls -t /opt/data/realm/results 2>/dev/null | head -5' $(QUIET)
+
+realm-logs: ## Spec 17: last 100 lines of the realm server and of the realm-exec executor
+	@echo "--- realm server"; kubectl -n hermes logs deploy/realm -c realm --tail=100 2>&1 || true
+	@echo "--- realm-exec (executor)"; kubectl -n hermes logs deploy/hermes -c realm-exec --tail=100 2>&1 || true
+
+realm-restart: ## Spec 17: restart the realm server (the executor restarts with the hermes pod: kubectl -n hermes rollout restart deploy/hermes)
+	kubectl -n hermes rollout restart deploy/realm
+	kubectl -n hermes rollout status deploy/realm --timeout=120s
+
+realm-test: ## Spec 17: live smoke test in the realm pod (health 200; a command without the token refused with 403)
+	kubectl -n hermes exec -i deploy/realm -c realm -- python3 -I - < deploy/realm/smoke.py
