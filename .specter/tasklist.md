@@ -40,6 +40,30 @@ Egress (two Squid listeners) and the wrapper's research mode are written and tes
 - [ ] [needs-owner] **`quick_commands` test (S):** on a throwaway command, find out whether the LLM is bypassed, how arguments and stdout and the exit code behave, the timeout and working directory, and whether a non-admin is blocked.
 - [ ] [needs-owner] **Build with `/do-spec` (L):** the `hermes-discord` secret, gateway config (`discord_admin` off, allowlists), `swarm-chat.sh` with offline tests, the digest cron script copied into `HERMES_HOME/scripts`, README, then the live criteria.
 
+## 0c. Spec 18 (proposed): OpenAI image generation on the ChatGPT subscription, no API key
+
+Why: the realm's artwork (dsm-realm `TASKS.md`). Same idea as spec 12: the owner's subscription through OpenAI's own CLI (Codex), no API key and no API billing. Consequence: **not through LiteLLM**, which never gets this provider (the spec 12 rule), so there is no `art` alias, no virtual key and no per-image budget; the limits are the plan's usage allowance and a local counter. Open points found in research (OpenAI docs and community bridges, December 2026): OpenAI recommends API-key auth for programmatic and CI use; the Free plan does not support Codex image generation; image limits are not a published fixed number; community reports disagree on whether headless `codex exec` writes a real image file; third-party tools that call the ChatGPT backend directly are unofficial and are not an option here, only the `codex` CLI itself. Do not hardcode an image model name: it is named differently across sources, check the CLI at implementation time. Nothing here is for the swarm.
+
+- [ ] [needs-owner] **Spike on your machine (S, needs you):** `codex login` with your ChatGPT account, confirm `codex login status` says ChatGPT (not API key), ask `codex exec` for one small image, and record the CLI version, whether a real PNG lands on disk headlessly and where, what it consumed from the plan allowance, and any refusal or limit message. This decides everything below; write the findings into spec 18.
+- [ ] [needs-owner] **Choose the scope (S, needs you):** (A) artwork batch run from your machine, no cluster change at all (proposed: the realm needs about 50 to 100 assets once), or (B) an in-cluster wrapper so Hermes or the realm can request images on demand. Do B only if a recurring need appears; record the choice in spec 18.
+- [ ] [needs-owner] **Write spec 18 with `/new-spec` (M):** scope A or B, the exact subprocess contract, limits, and live checks; add it to `specs/00-index.md`. For B, add the exception to `CLAUDE.md` Design Constraints next to the spec 12 one.
+- [ ] [needs-owner] **B only: Codex CLI in the Hermes image (M):** pin the Codex CLI version in `scripts/versions.env` and the image build; no API key anywhere in the pod.
+- [ ] [needs-owner] **B only: ChatGPT login as a secret (M, needs you):** Codex keeps file-based ChatGPT auth that refreshes itself, so the login file must live on a writable volume, not only in a read-only secret; decide the storage, keep any seed copy as SOPS ciphertext only (`docs/secrets.md`), and never print or log the file.
+- [ ] [needs-owner] **B only: wrapper `codex-image.sh` (M):** modelled on `claude-haiku.sh`: callable only from the Hermes pod, image generation only (no shell, no file access beyond one output directory), a daily counter file, a `disabled` kill switch, an audit line per call, and offline tests with a fake `codex`.
+- [ ] [needs-owner] **B only: egress (M, spec 08):** exact hostnames for the Codex backend and its sign-in, found by watching a real run, on a Squid listener in `deploy/istio/egress/squid.conf` (443 CONNECT only, no wildcards); LiteLLM egress stays closed.
+- [ ] [needs-owner] **B only: live checks and docs (S):** one image through the wrapper, the counter increments, the kill switch stops it, nothing else left the cluster; document in `deploy/hermes/README.md`.
+
+## 0d. Spec 17: realm rollout (PR 213 merged the spec and the inert files)
+
+Order matters. Nothing deploys until the last step because the kustomizations were left unchanged.
+
+- [ ] [needs-owner] **Build and pin the realm image (S):** build `dsm0014/dsm-realm` (`make image`), load it like the Hermes image, replace the placeholder digest in `deploy/realm/realm.yaml`.
+- [ ] [needs-owner] **Realm token secret (S, needs you):** create `deploy/secrets/realm-token.sops.yaml` and its kustomization entry (flow in `deploy/realm/README.md`).
+- [ ] [needs-owner] **Prometheus allow rule (S):** add an ALLOW for `cluster.local/ns/hermes/sa/realm` to Prometheus port 9090 in `deploy/istio/policies/policies.yaml`; settle which Prometheus service name is right (`deploy/istio/README.md` versus `scripts/swarm-status.sh`).
+- [ ] [needs-owner] **Executor in the Hermes pod (M):** apply the steps in `deploy/hermes/realm-exec.patch.md` (generator entry, patch entry). Check the hermes container's signal handling and zombie reaping now that the pod shares a process namespace, and decide the realm-exec limits (the draft uses cpu 2, memory 4Gi).
+- [ ] [needs-owner] **Wire the stage in (S):** add `- realm.yaml` to `clusters/dsm-shai/kustomization.yaml`, then run the live checks in spec 17.
+- [ ] [needs-owner] **Verify the concurrent-swarm cap (S):** does a second swarm process share the 2-slot local cap? The realm allows one swarm at a time until this is known.
+
 ## 3. Real work I can do without you
 
 - [ ] [needs-owner] **Alert fire tests (S to M; spec 06):** VRAM above a lowered threshold, a crash-looping test pod, PVC fill. Tick the criterion only if all three fire.
