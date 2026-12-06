@@ -1,0 +1,21 @@
+# Stage "realm" (spec 17): the dsm-realm server, its ingress and network policy. Needs the Hermes pod (its data PVC, and the
+# realm-exec container once deploy/hermes/realm-exec-patch.yaml is applied) and the mesh policies (the hermes deny-all and the
+# realm ingress rule). Not listed in clusters/dsm-shai/kustomization.yaml until the image digest is real.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: realm
+  namespace: flux-system
+spec:
+  interval: 10m0s
+  path: ./deploy/realm
+  prune: true
+  wait: false
+  timeout: 10m0s
+  retryInterval: 2m0s
+  dependsOn:
+    - name: hermes
+    - name: mesh-policies
+  sourceRef:
+    kind: GitRepository
+    name: flux-system

@@ -1,0 +1,31 @@
+# Realm egress (spec 17): cluster DNS, Prometheus (9090, read-only queries) and the ambient HBONE tunnel (15008) that every mesh
+# pod needs. Nothing else: no internet, no egress proxy, no LiteLLM, no OpenViking. Ingress is limited by the Istio policy in
+# istio.yaml.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: realm-egress
+  namespace: hermes
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: realm
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: kube-system}
+          podSelector:
+            matchLabels: {k8s-app: kube-dns}
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: monitoring}
+      ports:
+        - {protocol: TCP, port: 9090}   # Prometheus; the monitoring namespace also needs an ALLOW rule for this principal
+    - to:
+        - ipBlock: {cidr: 0.0.0.0/0}
+      ports:
+        - {protocol: TCP, port: 15008}  # ambient HBONE tunnel only, as in the open-webui and hermes policies

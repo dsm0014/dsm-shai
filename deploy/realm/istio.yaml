@@ -1,0 +1,52 @@
+# Host-local ingress for the realm UI through the Istio ingress gateway (spec 17), the same pattern as deploy/open-webui/istio.yaml.
+# The gateway Service stays ClusterIP; reach it from the host with a loopback port-forward (deploy/realm/README.md).
+apiVersion: networking.istio.io/v1
+kind: Gateway
+metadata:
+  name: realm
+  namespace: hermes
+spec:
+  selector:
+    istio: ingressgateway
+  servers:
+    - port:
+        number: 80
+        name: http
+        protocol: HTTP
+      hosts:
+        - realm.localhost
+---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: realm
+  namespace: hermes
+spec:
+  hosts:
+    - realm.localhost
+  gateways:
+    - hermes/realm
+  http:
+    - route:
+        - destination:
+            host: realm.hermes.svc.cluster.local
+            port:
+              number: 8080
+---
+# Only the ingress gateway may call the realm. The hermes namespace keeps its deny-all baseline (deploy/istio/policies).
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: realm-from-ingress
+  namespace: hermes
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: realm
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals: ["cluster.local/ns/istio-system/sa/istio-ingressgateway"]
+      to:
+        - operation: {ports: ["8080"]}
