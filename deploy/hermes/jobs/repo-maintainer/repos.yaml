@@ -32,3 +32,4 @@ dsm0014/claude-specter:
   max_attempts: 2
   merge_deploy: false
   auto_queue: false
+  check_runs: false             # private repo, token has Metadata read only (check-runs return 403) and the repo has no CI; make test is still run on each PR head
