@@ -64,6 +64,22 @@ class LastAttemptDecision(unittest.TestCase):
         self.assertEqual(repo_work.last_attempt_decision(REPO, TASK), (150, ""))
 
 
+class ClosedAttempts(unittest.TestCase):
+    def setUp(self):
+        self.orig = repo_work.api
+
+    def tearDown(self):
+        repo_work.api = self.orig
+
+    def test_counts_unmerged_closed_prs_for_this_task_only(self):
+        repo_work.api = fake_api([pr(1), pr(2), pr(3, merged_at="2026-11-25T20:00:00Z"), pr(4, title="swarm: **Other:** x")], {})
+        self.assertEqual(repo_work.closed_attempts(REPO, TASK), 2)
+
+    def test_none(self):
+        repo_work.api = fake_api([], {})
+        self.assertEqual(repo_work.closed_attempts(REPO, TASK), 0)
+
+
 class LastFailedRunReason(unittest.TestCase):
     """A run that stopped before opening a PR leaves no close comment, so the next attempt learns from the audit entry instead."""
     TEXT = "[swarm] **CI check, task list lint:** create the new file `scripts/check-task-list.py`. " + "x" * 200

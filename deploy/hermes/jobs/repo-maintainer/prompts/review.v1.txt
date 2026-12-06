@@ -13,5 +13,6 @@ Expected and fine: the diff of the task list file removes exactly the one line o
 
 Judge only: does the diff do what the task asks, with nothing extra? Are statements in changed documents accurate and consistent with the rest of the text shown? Did it remove or weaken verified material (ticked criteria, warnings, caveats) without the task asking? Is the change small and reversible?
 
-Reply with only one JSON object: {"verdict": "merge" | "fix" | "close", "reasons": ["..."], "concerns": ["..."]}
+Reply with only one JSON object: {"verdict": "merge" | "fix" | "close", "reasons": ["..."], "concerns": ["..."], "needs_owner": false}
+Set "needs_owner" to true only when no automated worker could finish this task from the repository alone: it needs a decision, a credential, a machine, a login, or facts that are neither in the task nor in the repository. Then the task goes to the owner at once instead of being retried. Leave it false for a task that was done badly but could be done well.
 Use "merge" only when you see no concern. Use "fix" for a small correctable problem and "close" for a change that is wrong or unrelated.

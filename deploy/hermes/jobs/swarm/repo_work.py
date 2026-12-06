@@ -189,6 +189,12 @@ def last_attempt_decision(repo, task_text):
     return None, ""
 
 
+def closed_attempts(repo, task_text):
+    """How many unmerged closed swarm PRs this task has had (the title is the engine's own, as in last_attempt_decision)."""
+    title = "swarm: " + re.sub(r"\[[^\]]*\]\s*|`", "", task_text)[:70]
+    return sum(1 for p in api("GET", "/repos/%s/pulls?state=closed&per_page=100" % repo) if p.get("title") == title and not p.get("merged_at"))
+
+
 def last_failed_run_reason(task_text):
     """The reason the latest run for this task gave when it stopped before opening a PR (for example which check failed in
     the engine's own tests), or "" when the latest run reached a PR or never failed. A closed PR's comment is the decision log
@@ -247,6 +253,12 @@ def main(task, run, swarm, lockf, state_name):
             attempt_no, decision = last_attempt_decision(repo, info["text"])
         except Exception as exc:  # GitHub unreachable: the attempt still runs, without the history
             lib.digest("repo-work: attempt history unavailable (%s)" % exc)
+        prior = 0
+        try:
+            prior = closed_attempts(repo, info["text"])
+        except Exception as exc:  # unreadable history: stay on the local tier
+            lib.digest("repo-work: attempt count unavailable (%s)" % exc)
+        escalate = prior >= envint("SWARM_HAIKU_AFTER", 2)  # local workers have failed review this many times: Haiku does the work itself
         failed_reason = ""
         try:
             failed_reason = last_failed_run_reason(info["text"])
@@ -300,6 +312,10 @@ def main(task, run, swarm, lockf, state_name):
             if failed_reason:  # the latest attempt stopped before a PR: its failure is the lesson
                 s["instruction"] += ("\nThe latest attempt at this task failed before a pull request opened. The new file must not repeat that failure:\n%s"
                                      % workers.untrusted("why the latest attempt failed", failed_reason))
+        if escalate:
+            for s in plan["steps"]:
+                s["tag"] = "hard"  # route.py sends a hard step to Haiku; with SWARM_ORCHESTRATOR=chat it still stays local
+            lib.digest("repo-work: %d closed attempts; Haiku is the worker for %s" % (prior, info["text"][:60]))
         run.execute(plan, items)
         # apply
         for s in plan["steps"]:

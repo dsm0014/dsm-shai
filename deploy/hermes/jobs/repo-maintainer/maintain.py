@@ -11,7 +11,7 @@ STATE = os.environ.get("MAINT_STATE", "/opt/data/maintainer")
 SWARM_STATE = os.environ.get("SWARM_STATE", "/opt/data/swarm")
 MODES = ("observe", "merge", "merge-and-run")
 SEVERE = ("forbidden", "foreign", "unticked", "deletion", "tasklist")  # gate failures that close instead of waiting for a fix
-DEFAULTS = {"mode": "observe", "max_merges_per_run": 1, "max_merges_per_day": 100, "max_attempts": 2, "reviewer": "haiku",
+DEFAULTS = {"mode": "observe", "max_merges_per_run": 1, "max_merges_per_day": 100, "max_attempts": 3, "reviewer": "haiku",
             "branch_prefix": "swarm/", "tasklist_path": ".specter/tasklist.md", "merge_deploy": False, "auto_queue": False, "check_runs": True}
 
 
@@ -272,7 +272,8 @@ def parse_verdict(text):
     for k in ("reasons", "concerns"):
         if not isinstance(v.get(k, []), list) or not all(isinstance(x, str) for x in v.get(k, [])):
             return None
-    return {"verdict": v["verdict"], "reasons": [x[:200] for x in v.get("reasons", [])][:6], "concerns": [x[:200] for x in v.get("concerns", [])][:6]}
+    return {"verdict": v["verdict"], "reasons": [x[:200] for x in v.get("reasons", [])][:6], "concerns": [x[:200] for x in v.get("concerns", [])][:6],
+            "needs_owner": v.get("needs_owner") is True}  # only a JSON true counts; a string or number is ignored
 
 
 def verdicts_path():
@@ -630,7 +631,9 @@ def maintain_repo(settings, plan, counters):
             report["closed"] += 1
             entry["remembered"] = remember_outcome(repo, n, task_text, "closed", why)
             audit({"event": "close", "repo": repo, "pr": n, "gates": entry["gates"], "remembered": entry["remembered"]})
-            if task and bump_attempt(key) >= int(settings["max_attempts"]):
+            owner_only = bool(task) and verdict.get("needs_owner") is True  # the reviewer judged that no worker can finish this task
+            tries = bump_attempt(key) if task else 0
+            if task and (owner_only or tries >= int(settings["max_attempts"])):
                 subject = re.sub(r"\[[^\]]*\]\s*|`", "", task["text"])[:50]
                 edit_tasklist_pr(settings, task["text"], demote_line,
                                  "maintainer/needs-owner-" + key, "maintainer: mark a failing task [needs-owner] (%s)" % subject)

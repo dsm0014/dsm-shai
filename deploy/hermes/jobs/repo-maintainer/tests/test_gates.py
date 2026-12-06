@@ -239,7 +239,13 @@ class TestEngineGapsElsewhere(GateCase):
 class TestParseVerdict(unittest.TestCase):
     def test_valid_json_is_accepted(self):
         v = maint.parse_verdict('{"verdict":"merge","reasons":["ok"],"concerns":[]}')
-        self.assertEqual(v, {"verdict": "merge", "reasons": ["ok"], "concerns": []})
+        self.assertEqual(v, {"verdict": "merge", "reasons": ["ok"], "concerns": [], "needs_owner": False})
+
+    def test_needs_owner_counts_only_as_a_json_true(self):
+        base = '{"verdict":"close","reasons":[],"concerns":["x"],"needs_owner":%s}'
+        self.assertTrue(maint.parse_verdict(base % "true")["needs_owner"])
+        for bad in ('false', '"true"', '1', 'null'):
+            self.assertFalse(maint.parse_verdict(base % bad)["needs_owner"], bad)
 
     def test_json_inside_prose_is_accepted(self):
         self.assertEqual(maint.parse_verdict('Here: {"verdict":"fix","reasons":[],"concerns":["x"]} done')["verdict"], "fix")

@@ -7,7 +7,7 @@ dsm0014/dsm-shai:
   reviewer: haiku
   max_merges_per_run: 1
   max_merges_per_day: 100       # also settable for every repo with MAINT_MAX_MERGES_PER_DAY (ConfigMap maintainer-env)
-  max_attempts: 2
+  max_attempts: 3
   merge_deploy: false
   auto_queue: true              # a PR (label maintainer, merged by the owner) adds [swarm] to short tasks naming 1 to 3 small existing files
 # Added 2026-12-06. Both repos have their own .specter/tasklist.md with a [swarm] queue; the owner controls it by editing markers, so
@@ -19,7 +19,7 @@ dsm0014/dsm-realm:
   reviewer: haiku
   max_merges_per_run: 1
   max_merges_per_day: 100
-  max_attempts: 2
+  max_attempts: 3
   merge_deploy: false
   auto_queue: false
 dsm0014/claude-specter:
@@ -29,7 +29,7 @@ dsm0014/claude-specter:
   reviewer: haiku
   max_merges_per_run: 1
   max_merges_per_day: 100
-  max_attempts: 2
+  max_attempts: 3
   merge_deploy: false
   auto_queue: false
   check_runs: false             # private repo, token has Metadata read only (check-runs return 403) and the repo has no CI; make test is still run on each PR head
