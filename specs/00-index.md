@@ -21,6 +21,7 @@ Status as of 2026-11-20. "DONE" means every acceptance criterion is verified. "P
 | 15 | [Hermes on Discord, Swarm Commands and Haiku Web Research](./15-hermes-discord.md) | IN PROGRESS | Egress (restricted and open-web proxy listeners) and the Haiku research mode are built and tested offline. Open: Squid check in Docker and in the cluster, research live check, the whole Discord side (secret, gateway, `quick_commands`, `swarm-chat.sh`, digest cron) |
 | 16 | [Repo Maintainer Loop](./16-repo-maintainer-loop.md) | IN PROGRESS | Built and deployed on this repo as a Kubernetes CronJob (merge-and-run with auto_queue since 2026-11-20) (Hermes cron cannot carry the GitHub token); builds on specs 11, 12, 13, 14. Open: live merge-mode run, first scheduled pass, branch protection |
 | 17 | [Realm (dsm-realm View and Command Path)](./17-realm.md) | PLANNED | Not started. The app lives in dsm0014/dsm-realm; open: image digest, realm-exec patch, Prometheus allow rule in deploy/istio/policies, the live checks, and the open items in the spec |
+| 18 | [Art Agents (OpenAI image generation for the Etsy shop)](./18-art-agents.md) | PLANNED | Blocked on the owner creating an OpenAI account, the scoped key and a spend limit. Amends the local-only rule in CLAUDE.md for one OpenAI image alias via LiteLLM. Depends on specs 07, 08, 09, 10 |
 
 ## Measured footprint (2026-11-16)
 
