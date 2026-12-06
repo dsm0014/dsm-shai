@@ -362,6 +362,20 @@ class TestCheckRepo(unittest.TestCase):
             self.check(MAINT_MODE="off")
 
 
+class CheckRunsSetting(unittest.TestCase):
+    def test_disabled_never_calls_the_api(self):
+        with unittest.mock.patch.object(maint, "api", side_effect=AssertionError("api called")):
+            self.assertFalse(maint.red("o/r", "abc123", enabled=False))
+
+    def test_enabled_reads_failures(self):
+        runs = {"check_runs": [{"conclusion": "success"}, {"conclusion": "failure"}]}
+        with unittest.mock.patch.object(maint, "api", return_value=runs):
+            self.assertTrue(maint.red("o/r", "abc123"))
+
+    def test_default_is_on_and_repos_yaml_can_turn_it_off(self):
+        self.assertTrue(maint.DEFAULTS["check_runs"])
+
+
 if __name__ == "__main__":
     unittest.main()
 

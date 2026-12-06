@@ -12,7 +12,7 @@ SWARM_STATE = os.environ.get("SWARM_STATE", "/opt/data/swarm")
 MODES = ("observe", "merge", "merge-and-run")
 SEVERE = ("forbidden", "foreign", "unticked", "deletion", "tasklist")  # gate failures that close instead of waiting for a fix
 DEFAULTS = {"mode": "observe", "max_merges_per_run": 1, "max_merges_per_day": 100, "max_attempts": 2, "reviewer": "haiku",
-            "branch_prefix": "swarm/", "tasklist_path": ".specter/tasklist.md", "merge_deploy": False, "auto_queue": False}
+            "branch_prefix": "swarm/", "tasklist_path": ".specter/tasklist.md", "merge_deploy": False, "auto_queue": False, "check_runs": True}
 
 
 class Refused(Exception):
@@ -137,7 +137,11 @@ def pull_files(repo, n):
         page += 1
 
 
-def red(repo, sha):
+def red(repo, sha, enabled=True):
+    """True when a check run on `sha` failed. `enabled` is the repo's check_runs setting: a private repo whose token has only
+    Metadata read gets 403 from the check-runs API, and a repo with no CI has nothing to read; the maintainer's own test run still gates."""
+    if not enabled:
+        return False
     runs = api("GET", "/repos/%s/commits/%s/check-runs" % (repo, sha)).get("check_runs", [])
     return any(r.get("conclusion") in ("failure", "timed_out", "cancelled", "action_required") for r in runs)
 
@@ -578,7 +582,7 @@ def maintain_repo(settings, plan, counters):
     login = api("GET", "/user").get("login", "")
     default = api("GET", "/repos/%s" % repo).get("default_branch", "main")
     default_sha = api("GET", "/repos/%s/branches/%s" % (repo, default)).get("commit", {}).get("sha", "")
-    default_red = red(repo, default_sha) if default_sha else False
+    default_red = red(repo, default_sha, settings["check_runs"]) if default_sha else False
     today_merges = sum(1 for e in read_audit() if e.get("event") == "merge" and e.get("date") == lib.today() and e.get("repo") == repo)
     for p in api("GET", "/repos/%s/pulls?state=open&per_page=100" % repo):
         n = p["number"]
@@ -589,7 +593,7 @@ def maintain_repo(settings, plan, counters):
             continue
         files = pull_files(repo, n)
         fails, task = gates(settings, pr, files, default_red)
-        if red(repo, pr["head"]["sha"]):  # the PR's own check runs must not be red
+        if red(repo, pr["head"]["sha"], settings["check_runs"]):  # the PR's own check runs must not be red
             fails.append(("checks", "a check run on the PR head failed"))
         run_evidence = []  # the maintainer's own test run, handed to the reviewer, which sees only the diff
         ok_tests, test_msg = (False, "skipped: earlier gate failed")
