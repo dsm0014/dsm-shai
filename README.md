@@ -2,4 +2,36 @@
 
 Self-hosted autonomous AI on Kubernetes: Ollama + OpenViking + Hermes Agent.
 
-See [`docs/architecture.md`](./docs/architecture.md) for a one-page overview, [`CLAUDE.md`](./CLAUDE.md) for hardware and design constraints, and [`specs/00-index.md`](./specs/00-index.md) for the build plan.
+dsm-shai is a local autonomous AI stack that runs on k3s inside WSL2. It combines:
+
+- **Ollama** for local model inference
+- **OpenViking** for agent memory
+- **Hermes Agent** as the autonomous agent
+- **LiteLLM gateway** for model routing
+- **Istio ambient mesh** for service networking
+- **Flux** for GitOps-driven deployment
+- **Open WebUI** as the chat interface
+- **Prometheus and Grafana** for monitoring
+
+## Hardware
+
+The stack targets one NVIDIA RTX 4080 with 16 GB VRAM. Everything runs locally, with one exception that uses Haiku.
+
+## How work gets done
+
+- Specs live in the `specs/` folder. They are driven by the `/new-spec` and `/do-spec` commands.
+- The task list is kept in `.specter/tasklist.md`.
+- A Hermes swarm and the repository maintainer open and merge pull requests.
+
+## Commands
+
+- `make test` runs the test suite.
+- `make help` lists the available make targets.
+
+## Documentation
+
+- [`docs/architecture.md`](./docs/architecture.md): one-page architecture overview
+- [`docs/ci-checks.md`](./docs/ci-checks.md): CI checks
+- [`docs/restore.md`](./docs/restore.md): restore procedure
+- [`CLAUDE.md`](./CLAUDE.md): hardware and design constraints
+- [`specs/00-index.md`](./specs/00-index.md): build plan
