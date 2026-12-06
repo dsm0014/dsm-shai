@@ -82,7 +82,7 @@ class RepoStub:
     """Stub GitHub REST API for one repo. Records every request as (method, path, body)."""
 
     def __init__(self, tasklist):
-        self.tasklist, self.open_pulls, self.default_branch = tasklist, [], "main"
+        self.tasklist, self.open_pulls, self.closed_pulls, self.default_branch = tasklist, [], [], "main"
         self.requests = []
         self.lock = threading.Lock()
         stub = self
@@ -96,7 +96,8 @@ class RepoStub:
                 body = self.rfile.read(n).decode() if n else ""
                 with stub.lock:
                     stub.requests.append((method, self.path, body))
-                code, payload, ctype = stub.answer(method, urllib.parse.urlparse(self.path).path)
+                u = urllib.parse.urlparse(self.path)
+                code, payload, ctype = stub.answer(method, u.path, u.query)
                 data = payload.encode()
                 self.send_response(code)
                 self.send_header("Content-Type", ctype)
@@ -124,13 +125,15 @@ class RepoStub:
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.url = "http://127.0.0.1:%d" % self.server.server_address[1]
 
-    def answer(self, method, path):
+    def answer(self, method, path, query=""):
         base = "/repos/" + REPO
         js = "application/json"
         if method == "GET" and path == base:
             return 200, json.dumps({"default_branch": self.default_branch}), js
         if method == "GET" and path == base + "/pulls":
-            return 200, json.dumps(self.open_pulls), js
+            return 200, json.dumps(self.closed_pulls if "state=closed" in query else self.open_pulls), js
+        if method == "GET" and path.startswith(base + "/issues/") and path.endswith("/comments"):
+            return 200, "[]", js
         if method == "GET" and path == base + "/contents/.specter/tasklist.md":
             return 200, self.tasklist, "text/plain"
         if method == "POST" and path == base + "/pulls":
@@ -620,4 +623,38 @@ class NoMakefile(RepoWorkCase):
         self.assertEqual(self.last()["status"], "ok", self.last())
         self.assertNotIn("FileNotFoundError", out + err)
         self.assertEqual(len(self.branches()), 1)
+
+
+class HaikuAfterClosedAttempts(RepoWorkCase):
+    """Local workers get the first two attempts at a task; after two closed attempts Haiku writes the file itself (route.py: a hard
+    step goes to Haiku). The orchestrator is Haiku here, so the planner always uses one Haiku call; the worker step is the difference."""
+    TITLE = "swarm: " + re.sub(r"\[[^\]]*\]\s*|`", "", "[swarm] Rewrite the intro in `docs/a.md`")[:70]
+
+    def attempt(self, closed):
+        self.stub.closed_pulls = [{"number": 20 + i, "title": self.TITLE, "merged_at": None, "head": {"ref": "swarm/x"}} for i in range(closed)]
+        rc, out, err = self.run_repo("--run-id", "run-closed-%d" % closed, SWARM_ORCHESTRATOR="haiku")
+        self.assertEqual(rc, 0, out + err)
+        self.assertEqual(self.last()["status"], "ok", self.last())
+        return self.last()
+
+    def test_a_first_attempt_is_local(self):
+        last = self.attempt(0)
+        self.assertEqual((last["chat_calls"], last["haiku_calls"]), (1, 1), "planner on Haiku, worker local")
+        self.assertNotIn("Haiku is the worker", self.env.digest())
+
+    def test_a_second_attempt_is_still_local(self):
+        last = self.attempt(1)
+        self.assertEqual((last["chat_calls"], last["haiku_calls"]), (1, 1), "planner on Haiku, worker local")
+        self.assertNotIn("Haiku is the worker", self.env.digest())
+
+    def test_two_closed_attempts_send_the_worker_step_to_haiku(self):
+        last = self.attempt(2)
+        self.assertEqual((last["chat_calls"], last["haiku_calls"]), (0, 2), last)
+        self.assertIn("2 closed attempts; Haiku is the worker", self.env.digest())
+
+    def test_a_local_only_orchestrator_never_escalates(self):
+        self.stub.closed_pulls = [{"number": 20 + i, "title": self.TITLE, "merged_at": None, "head": {"ref": "swarm/x"}} for i in range(3)]
+        rc, out, err = self.run_repo("--run-id", "run-local-only", SWARM_ORCHESTRATOR="chat")
+        self.assertEqual(rc, 0, out + err)
+        self.assertEqual(self.last()["haiku_calls"], 0)
 

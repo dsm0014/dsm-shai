@@ -305,7 +305,7 @@ class MergeAndRun(unittest.TestCase):
 
 class AttemptsAndNeedsOwner(unittest.TestCase):
     def test_second_close_for_the_same_task_marks_it_needs_owner_by_pr(self):
-        w = MaintWorld(self, mode="merge")
+        w = MaintWorld(self, mode="merge", repos={"max_attempts": 2})  # the configured limit decides; the built-in default is 3
         edits = dict(GOOD_EDITS[TASK_A], **GITHUB_X)  # a forbidden path: a severe gate, so the outcome is close
         w.pr(9, edits=edits)
         self.assertEqual(w.run().returncode, 0)
@@ -450,3 +450,34 @@ class VerdictCache(unittest.TestCase):
         self.assertEqual(w.run().returncode, 0)
         verdicts = [p["verdict"] for run in w.runs() for p in run["prs"]]
         self.assertEqual(verdicts, ["fix", "merge"])  # the invalid reply was not cached, so the next pass asked again
+
+    def test_default_allows_three_attempts_so_the_third_can_be_a_haiku_attempt(self):
+        w = MaintWorld(self, mode="merge")
+        edits = dict(GOOD_EDITS[TASK_A], **GITHUB_X)
+        for n in (9, 10):
+            w.pr(n, edits=edits)
+            w.stub.clear()
+            self.assertEqual(w.run().returncode, 0)
+            self.assertEqual(w.stub.writes("POST", "/pulls"), [], "attempt %d must not mark the task" % (n - 8))
+        self.assertEqual(list(w.attempts().values()), [2])
+
+    def test_reviewer_saying_needs_owner_marks_the_task_at_the_first_close(self):
+        w = MaintWorld(self, mode="merge")
+        w.verdict = json.dumps({"verdict": "close", "reasons": [], "concerns": ["the task needs a decision only the owner can make"], "needs_owner": True})
+        w.pr(9)
+        r = w.run()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(list(w.attempts().values()), [1])
+        opened = w.stub.writes("POST", "/pulls")
+        self.assertEqual(len(opened), 1, "one close, but the reviewer judged no worker can finish it")
+        head = json.loads(opened[0][2])["head"]
+        self.assertTrue(head.startswith("maintainer/needs-owner-"), head)
+        self.assertIn("[needs-owner]", w.remote.show(head, TL))
+
+    def test_a_plain_close_without_the_flag_is_retried(self):
+        w = MaintWorld(self, mode="merge")
+        w.verdict = VERDICT_CLOSE
+        w.pr(9)
+        self.assertEqual(w.run().returncode, 0)
+        self.assertEqual(w.stub.writes("POST", "/pulls"), [])
+
