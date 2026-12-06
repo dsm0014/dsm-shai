@@ -35,6 +35,18 @@ else
   restart=1
 fi
 
+# Docker Desktop mounts /Docker/host with a path that contains a space (C:\Program Files\...), so its /proc/mounts line has 7 fields
+# and the kubelet dies at start with "system validation failed - wrong number of fields (expected 6, got 7)", crash-looping k3s.
+# Nothing here uses that mount; drop it before every k3s start (the leading "-" ignores a failure when it is not mounted).
+DROPIN=/etc/systemd/system/k3s.service.d/10-docker-desktop-mount.conf
+if ! grep -qs "umount /Docker/host" "$DROPIN"; then
+  mkdir -p "$(dirname "$DROPIN")"
+  printf '[Service]\nExecStartPre=-/usr/bin/umount /Docker/host\n' > "$DROPIN"
+  systemctl daemon-reload
+  changed "installed the k3s drop-in that unmounts the Docker Desktop /Docker/host mount"
+  restart=1
+fi
+
 systemctl is-enabled --quiet k3s || { systemctl enable k3s; changed "enabled k3s service"; }
 
 if systemctl is-active --quiet k3s; then
