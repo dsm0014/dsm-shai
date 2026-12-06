@@ -49,6 +49,31 @@ Egress (two Squid listeners) and the wrapper's research mode are written and tes
 - [ ] [needs-owner] **`quick_commands` test (S):** on a throwaway command, find out whether the LLM is bypassed, how arguments and stdout and the exit code behave, the timeout and working directory, and whether a non-admin is blocked.
 - [ ] [needs-owner] **Build with `/do-spec` (L):** the `hermes-discord` secret, gateway config (`discord_admin` off, allowlists), `swarm-chat.sh` with offline tests, the digest cron script copied into `HERMES_HOME/scripts`, README, then the live criteria.
 
+## 0c. Spec 18: OpenAI image models through LiteLLM (image generation only)
+
+Why: the realm's artwork (dsm-realm `TASKS.md`) is generated through LiteLLM with an OpenAI image model. This is a deliberate exception to "no cloud model providers", like spec 12 for Haiku, but it is **paid API billing**, not a subscription, so a hard spend cap is part of the design. Not for the swarm: do them in order, owner at the machine for the secret and the live check. The model ID is not recorded here on purpose: look up OpenAI's current image model in its docs and LiteLLM's supported list when implementing, do not copy it from memory.
+
+- [ ] [needs-owner] **Decide and record the exception (S, needs you):** LiteLLM may call OpenAI for image generation only (no chat, no embeddings, no tools), with the key you supply and a monthly spend limit you set. Record it in `CLAUDE.md` Design Constraints next to the spec 12 exception, including that the realm key, not the master key or the Hermes and Open WebUI keys, may use it.
+- [ ] [needs-owner] **Write spec 18 with `/new-spec` (M):** scope, the alias name (proposed `art`), the budget design below, egress, the live acceptance checks; add it to `specs/00-index.md`. Also update spec 09's alias line.
+- [ ] [needs-owner] **OpenAI key as a secret (S, needs you):** create a project-scoped API key in the OpenAI console with a monthly limit set there too (this is API credit, separate from any ChatGPT plan), then add it as SOPS ciphertext `deploy/secrets/openai-api-key.sops.yaml` and its `deploy/secrets/kustomization.yaml` entry per `docs/secrets.md`. Never paste the key into chat or a plaintext file.
+- [ ] [needs-owner] **Egress for LiteLLM (M, spec 08):** `deploy/litellm/egress-networkpolicy.yaml` refuses the public internet, so LiteLLM cannot reach OpenAI today. Add `api.openai.com` as an exact hostname to a Squid listener in `deploy/istio/egress/squid.conf` (no wildcard, 443 CONNECT only, private ranges still denied), allow LiteLLM to the Squid port in its egress policy and the mesh policy, and give LiteLLM `HTTPS_PROXY` with `NO_PROXY` for `.svc` and the cluster ranges so Ollama and Postgres traffic does not go through Squid. Keep the Anthropic exception unchanged (LiteLLM never gets an Anthropic provider).
+- [ ] [needs-owner] **LiteLLM model entry (S):** in `deploy/litellm/config.yaml` add the `art` alias with `mode: image_generation` and `api_key: os.environ/OPENAI_API_KEY`; add the env var from the secret in `deploy/litellm/litellm.yaml`; extend `deploy/litellm/tests` so the alias and the absence of any chat alias on OpenAI are checked offline.
+- [ ] [needs-owner] **Realm virtual key with a budget (S, needs you):** create a consumer key `realm-art` restricted to the `art` alias only, with `max_budget`, a monthly `budget_duration` and a low requests-per-minute limit (spec 09 per-consumer keys, not the master key); store it as ciphertext for the realm art tool. Confirm Hermes and Open WebUI keys cannot call `art`.
+- [ ] [needs-owner] **Live checks (S):** one `POST /v1/images/generations` through `litellm.litellm.svc:4000/v1` with the realm key succeeds and returns an image; spend for that key increments; the same call with another key is refused; a call past the budget is refused; the request went through Squid and nothing else left the cluster. Tick spec 18 only after all four.
+- [ ] [needs-owner] **Spend visibility (S, spec 06):** add the `art` spend and request count to the existing LiteLLM dashboard and an alert at 80 percent of the monthly budget.
+- [ ] [needs-owner] **Document (S):** `deploy/litellm/README.md` gets the `art` alias, the key flow and the budget; note the optional follow-up of pointing Open WebUI image generation at `art` (not enabled by default).
+
+## 0d. Spec 17: realm rollout (PR 213 merged the spec and the inert files)
+
+Order matters. Nothing deploys until the last step because the kustomizations were left unchanged.
+
+- [ ] [needs-owner] **Build and pin the realm image (S):** build `dsm0014/dsm-realm` (`make image`), load it like the Hermes image, replace the placeholder digest in `deploy/realm/realm.yaml`.
+- [ ] [needs-owner] **Realm token secret (S, needs you):** create `deploy/secrets/realm-token.sops.yaml` and its kustomization entry (flow in `deploy/realm/README.md`).
+- [ ] [needs-owner] **Prometheus allow rule (S):** add an ALLOW for `cluster.local/ns/hermes/sa/realm` to Prometheus port 9090 in `deploy/istio/policies/policies.yaml`; settle which Prometheus service name is right (`deploy/istio/README.md` versus `scripts/swarm-status.sh`).
+- [ ] [needs-owner] **Executor in the Hermes pod (M):** apply the steps in `deploy/hermes/realm-exec.patch.md` (generator entry, patch entry). Check the hermes container's signal handling and zombie reaping now that the pod shares a process namespace, and decide the realm-exec limits (the draft uses cpu 2, memory 4Gi).
+- [ ] [needs-owner] **Wire the stage in (S):** add `- realm.yaml` to `clusters/dsm-shai/kustomization.yaml`, then run the live checks in spec 17.
+- [ ] [needs-owner] **Verify the concurrent-swarm cap (S):** does a second swarm process share the 2-slot local cap? The realm allows one swarm at a time until this is known.
+
 ## 3. Real work I can do without you
 
 - [ ] [needs-owner] **Alert fire tests (S to M; spec 06):** VRAM above a lowered threshold, a crash-looping test pod, PVC fill. Tick the criterion only if all three fire.
