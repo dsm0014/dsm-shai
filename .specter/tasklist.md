@@ -1,6 +1,6 @@
 # Task List: Remaining Work
 
-**As of 2026-11-20.** Only work still to do. Legend: `[ ]` not started, `[~]` started. Remove an item when it is done. Sizes: S under an hour, M a session, L several sessions or needs you.
+**As of 2026-12-06.** Only work still to do. Legend: `[ ]` not started, `[~]` started. Remove an item when it is done. Sizes: S under an hour, M a session, L several sessions or needs you.
 
 Markers: `[swarm]` = queued for the Hermes swarm (small, one named file; the repo maintainer merges what it opens); `[needs-owner]` = not for the swarm (needs the cluster, a second device, a decision, or a file too large for a worker). Section S is the swarm queue; the maintainer's `auto_queue` may add `[swarm]` to short tasks that name one to three small existing files.
 
@@ -13,21 +13,9 @@ Ordered by what the Hermes state database shows going wrong or being asked for. 
 
 Order matters only where a task says "after"; the swarm takes the first queued task and the maintainer merges its pull request before the next starts. Only the edited file is in backticks.
 
-
-## S2. CI checks (each task creates one new script; make test now runs them all)
-
-The checks run through the check target and as part of make test, so the repo maintainer runs them in a fresh clone of every pull request. Workflow files under the CI directories are off limits to the swarm and the token has no workflow scope, so this is the CI.
-
-  - Previous attempts (closed by the maintainer, PRs #146, #147, #149; #150 closed as superseded). Each new attempt must fix these:
-    - No evidence the script was run. The check must exit 0 on the current repository, and the PR must show that run.
-    - The link regex matches `](...)` inside fenced code blocks and inline code. Skip both before matching.
-    - Absolute targets such as `/docs/x.md` are joined onto the file's directory and reported as missing. Resolve them from the repository root, or skip them.
-    - `open(..., encoding='utf-8')` with no error handling crashes on a non-UTF-8 `.md` file. Report it on its line in the `path: message` format instead.
-  - Previous attempts (closed by the maintainer, PRs #155 to #166, about ten in all). Each new attempt must fix these:
-    - No evidence the script was run. The check must exit 0 on the current repository, and the PR must show that run.
-    - The output format is `path:lineno: message`. The task says `path: message`, so the line number is a deviation to remove or to state in the PR.
-    - The success line is `OK no-tokens`. The task says `OK` followed by the check name, which is `token patterns`.
-    - The diff does not show that the file is executable. Confirm the mode, or invoke it through python3 in the Makefile.
+- [ ] [swarm] **Root README (S):** rewrite `README.md` (now three lines) as a one-page overview: what dsm-shai is (a local autonomous AI stack on k3s in WSL2: Ollama inference, OpenViking agent memory, Hermes Agent, LiteLLM gateway, Istio ambient mesh, Flux GitOps, Open WebUI, Prometheus and Grafana); the hardware it targets (one RTX 4080 with 16 GB VRAM, everything local, the one Haiku exception); how work gets done (specs in the specs folder driven by `/new-spec` and `/do-spec`, the task list in .specter/tasklist.md, the Hermes swarm and the repo maintainer opening and merging pull requests); the commands `make test` and `make help`; and links to docs/architecture.md, docs/ci-checks.md, docs/restore.md, CLAUDE.md and specs/00-index.md. Keep every existing link. Use relative markdown links that point to files that exist, and no ASCII box drawings.
+- [ ] [swarm] **Tracking a repository (S):** create the new file `docs/tracking-a-repo.md`, a runbook for adding a repository to the swarm: the repo needs a task list at .specter/tasklist.md with the marker legend; add it to SWARM_ALLOWED_REPOS in the swarm-env ConfigMap and MAINT_ALLOWED_REPOS in the maintainer-env ConfigMap, both in deploy/hermes/kustomization.yaml; add a section to deploy/hermes/jobs/repo-maintainer/repos.yaml with a mode (observe, merge, merge-and-run) and caps; the maintainer runs make test on each pull request head, or reports no test command; start with a low merges-per-day cap; enable branch protection on main first; to stop, remove the repo from both allowlists. List the three repositories tracked now (dsm0014/dsm-shai, dsm0014/dsm-realm, dsm0014/claude-specter) with their modes. Relative links only, to files that exist.
+- [ ] [swarm] **Writing swarm tasks (S):** create the new file `docs/writing-swarm-tasks.md`, a guide for whoever writes tasks the swarm will pick: the `[swarm]` and `[needs-owner]` markers and the headings the picker skips; a task must name its target file in backticks and only that file, because every backticked path becomes an allowed path; the file must be under 24000 characters so a worker can see it whole, and a change that deletes more than half of it or keeps under 70 percent of it is refused; at most six files and 300 changed lines; paths the swarm may never edit (the CI and workflow directories, secrets, CLAUDE.md, the task list itself, the swarm's own code); one open swarm pull request at a time; write the exact acceptance check in the task (a command that must exit 0); examples of one good and one bad task line. Relative links only, to files that exist.
 
 ## 0. Swarms (specs 12, 13, 14)
 

@@ -10,3 +10,25 @@ dsm0014/dsm-shai:
   max_attempts: 2
   merge_deploy: false
   auto_queue: true              # a PR (label maintainer, merged by the owner) adds [swarm] to short tasks naming 1 to 3 small existing files
+# Added 2026-12-06. Both repos have their own .specter/tasklist.md with a [swarm] queue; the owner controls it by editing markers, so
+# auto_queue is off here. The caps are lower than for dsm-shai while the new repos earn trust.
+dsm0014/dsm-realm:
+  mode: merge-and-run           # has make test (41 offline tests), which the maintainer runs on every PR head
+  tasklist_path: .specter/tasklist.md
+  branch_prefix: swarm/
+  reviewer: haiku
+  max_merges_per_run: 1
+  max_merges_per_day: 10
+  max_attempts: 2
+  merge_deploy: false
+  auto_queue: false
+dsm0014/claude-specter:
+  mode: merge-and-run           # private; its first two queued tasks add scripts/check-skills.py and a Makefile test target, so later PRs are tested
+  tasklist_path: .specter/tasklist.md
+  branch_prefix: swarm/
+  reviewer: haiku
+  max_merges_per_run: 1
+  max_merges_per_day: 10
+  max_attempts: 2
+  merge_deploy: false
+  auto_queue: false
