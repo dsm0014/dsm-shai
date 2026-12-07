@@ -126,7 +126,7 @@ A nightly job that evaluates the owner's `claude-specter` repository against ope
 2. Encrypt it. Write a `Secret` named `hermes-github` in namespace `hermes` with `stringData.token`, then `sops --encrypt --filename-override deploy/secrets/hermes-github.sops.yaml <file> > deploy/secrets/hermes-github.sops.yaml`, delete the plaintext file, add the new file to `deploy/secrets/kustomization.yaml`, run `bash scripts/check-sops.sh`, commit. Never commit the plaintext.
 3. Set `NIGHTLY_REPO=owner/name` in `deploy/hermes/kustomization.yaml` (`nightly-specter-env`). Point it at a **throwaway fork** first.
 4. After the merge reconciles, delete the hermes pod (a `rollout restart` is reverted by Flux) and check the pod is Ready.
-5. Verify in the pod: `kubectl -n hermes exec deploy/hermes -c hermes -- bash /opt/jobs/nightly-specter/run.sh --preflight` (checks python3, git, flock, curl, timeout, hermes and the state directory; installs nothing). On 2026-11-16 the image had git, curl, flock, timeout and Python 3.14, and no `gh` or `jq` (the job uses the REST API).
+5. Verify in the pod: `kubectl -n hermes exec "$(scripts/hermes-pod.sh)" -c hermes -- bash /opt/jobs/nightly-specter/run.sh --preflight` (checks python3, git, flock, curl, timeout, hermes and the state directory; installs nothing). On 2026-11-16 the image had git, curl, flock, timeout and Python 3.14, and no `gh` or `jq` (the job uses the REST API).
 6. Verify the proxy (see `deploy/istio/egress/README.md`, "Verify before use"), then run `bash /opt/jobs/nightly-specter/run.sh --dry-run` and read `audit.jsonl`.
 7. Rehearse on the fork: a dry run, a Mode A run (up to 3 specs), then a Mode B run, the forced-failure case, `hermes pause`, and the one-PR-per-night case.
 8. Register the cron entry **paused**: `sh /opt/jobs/nightly-specter/register-cron.sh` prints the `hermes cron create` command (`--script ... --no-agent --paused`). Check that `--script` accepts a path outside `HERMES_HOME`; if not, copy `run.sh` into the directory Hermes expects. Resume with `hermes cron resume <id>` only after the rehearsal. Point `NIGHTLY_REPO` at the real repository last.
@@ -172,10 +172,10 @@ Tool Search stays off. Naming the model instead of the alias scored 2 cases high
 ## Operation
 
 ```sh
-kubectl -n hermes logs deploy/hermes -c hermes --tail=100                       # gateway log
-kubectl -n hermes exec deploy/hermes -- sh -c 'hermes doctor'                    # config check
-kubectl -n hermes exec deploy/hermes -- sh -c 'hermes -z "..."'                  # one-shot prompt
-kubectl -n hermes exec deploy/hermes -- sh -c 'hermes logs | grep tool'          # tool activity
+kubectl -n hermes logs "$(scripts/hermes-pod.sh)" -c hermes --tail=100             # gateway log
+kubectl -n hermes exec "$(scripts/hermes-pod.sh)" -c hermes -- sh -c 'hermes doctor'   # config check
+kubectl -n hermes exec "$(scripts/hermes-pod.sh)" -c hermes -- sh -c 'hermes -z "..."'   # one-shot prompt
+kubectl -n hermes exec "$(scripts/hermes-pod.sh)" -c hermes -- sh -c 'hermes logs | grep tool'   # tool activity
 ```
 
 ### One-off tasks: `make hermes-task`
