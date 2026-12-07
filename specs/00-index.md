@@ -22,6 +22,7 @@ Status as of 2026-11-20. "DONE" means every acceptance criterion is verified. "P
 | 16 | [Repo Maintainer Loop](./16-repo-maintainer-loop.md) | IN PROGRESS | Built and deployed on this repo as a Kubernetes CronJob (merge-and-run with auto_queue since 2026-11-20) (Hermes cron cannot carry the GitHub token); builds on specs 11, 12, 13, 14. Open: live merge-mode run, first scheduled pass, branch protection |
 | 17 | [Realm (dsm-realm View and Command Path)](./17-realm.md) | PLANNED | Not started. The app lives in dsm0014/dsm-realm; open: image digest, realm-exec patch, Prometheus allow rule in deploy/istio/policies, the live checks, and the open items in the spec |
 | 19 | [Skill Tasks (Haiku with the owner's Claude Code skills)](./19-skill-tasks.md) | IN PROGRESS | Built, tested and deployed; the skills cache works live (all five skills load). Open: one live skill task end to end. |
+| 20 | [Richer Task-List Workloads](./20-richer-task-workloads.md) | PLANNED | Proposed: read-only context files, task dependencies, one repair round, skill follow-ups with a depth limit; five owner decisions open. Nothing built. |
 
 ## Measured footprint (2026-11-16)
 
