@@ -48,7 +48,7 @@ lastrun=$(hermes_sh 'ls -t /opt/data/swarm/runs 2>/dev/null | head -1')
 echo "  latest swarm run: ${lastrun:-none}"
 
 section "Queued tasks (on main, [swarm] and not started)"
-queued=$(grep -E '^\s*- \[ \] \[swarm\]' .specter/tasklist.md | sed -E 's/^\s*- \[ \] \[swarm\] \*\*([^*]*)\*\*.*/\1/' | sed -E 's/:\s*$//')
+queued=$(grep -E '^\s*- \[ \] \[swarm(-skill(:[a-z0-9-]+)?)?\]' .specter/tasklist.md | sed -E 's/^\s*- \[ \] \[swarm[^]]*\] \*\*([^*]*)\*\*.*/\1/' | sed -E 's/:\s*$//')
 if [ -z "$queued" ]; then echo "  none"; else
   open_titles=$(gh pr list --state open --json number,title,headRefName --jq '.[] | select(.headRefName|startswith("swarm/")) | "\(.number)\t\(.title)"' 2>/dev/null)
   n=0

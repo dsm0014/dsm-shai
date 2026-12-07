@@ -658,3 +658,91 @@ class HaikuAfterClosedAttempts(RepoWorkCase):
         self.assertEqual(rc, 0, out + err)
         self.assertEqual(self.last()["haiku_calls"], 0)
 
+
+class SkillTask(RepoWorkCase):
+    """[swarm-skill:<name>] (spec 19): straight to Haiku with the skill text in the instruction; the engine still does everything else."""
+    LINE = "- [ ] [swarm-skill:demo-skill] Rewrite the intro in `docs/a.md`"
+    SKILLS = {".claude/skills/demo-skill/SKILL.md": "---\nname: demo-skill\n---\nSKILLBODY-UNIQUE keep it short\n",
+              ".claude/agents/specter/demo-skill/explore.md": "AGENTPROMPT-UNIQUE look at the format\n"}
+
+    def setUp(self):
+        super().setUp()
+        self.set_tasklist(TASKLIST.replace("- [ ] [swarm] Rewrite the intro in `docs/a.md`", self.LINE))
+        from test_skills import make_skills_repo  # a real local git repository stands in for the skills repo on GitHub
+        self.skills_remote = make_skills_repo(self.root, self.SKILLS, name="skills-src")
+        self.skill_env = {"SWARM_SKILLS_REPO": "owner/skills", "SWARM_SKILLS_URL": self.skills_remote,
+                          "SWARM_SKILLS_DIR": os.path.join(self.root, "skills-cache"), "SWARM_ORCHESTRATOR": "haiku"}
+
+    def set_tasklist(self, text):
+        self.stub.tasklist = text
+        self.n_remotes = getattr(self, "n_remotes", 0) + 1
+        self.remote = make_remote(self.root, "skill-main-%d" % self.n_remotes, seed_files(text))
+        self.main_sha = git(self.remote, self.root, "rev-parse", "main").strip()
+
+    def go(self, *args, **over):
+        env = dict(self.skill_env)
+        env.update(over)
+        return self.run_repo(*args, **env)
+
+    def test_goes_straight_to_haiku_and_the_prompt_carries_the_skill(self):
+        rc, out, err = self.go("--run-id", "run-skill")
+        self.assertEqual(rc, 0, out + err)
+        last = self.last()
+        self.assertEqual(last["status"], "ok", last)
+        self.assertEqual((last["chat_calls"], last["haiku_calls"]), (0, 2), "the planner and the one file step, both on Haiku; the local model never ran")
+        prompts = "\n".join(self.env.gateway.haiku_prompts)
+        self.assertIn("SKILLBODY-UNIQUE", prompts)
+        self.assertIn("AGENTPROMPT-UNIQUE", prompts)
+        self.assertIn("=== SKILL INSTRUCTIONS ===", prompts)
+        self.assertEqual(last["skill"], "demo-skill")
+        self.assertEqual(len(last["skill_sha"]), 10)
+        pulls = [json.loads(r[2]) for r in self.posts() if r[1] == "/repos/%s/pulls" % REPO]
+        self.assertEqual(len(pulls), 1)
+        self.assertIn("Skill: demo-skill at %s" % last["skill_sha"], pulls[0]["body"])
+        self.assertIn("written for docs/a.md", self.show(pulls[0]["head"], "docs/a.md"))
+        self.assertNoMergeRequest()
+
+    def test_the_skill_text_cannot_widen_what_the_task_may_touch(self):
+        self.env.gateway.reply = reply_for(["docs/a.md", "deploy/foo/bar.yaml"])
+        rc, out, err = self.go("--run-id", "run-wide")
+        self.assertNotEqual(self.last()["status"], "ok", "a plan with a file the task does not name is refused as for any task")
+        self.assertNothingPushed()
+
+    def test_a_local_only_orchestrator_skips_a_skill_task(self):
+        rc, out, err = self.go("--run-id", "run-local", SWARM_ORCHESTRATOR="chat")
+        self.assertEqual(self.last()["status"], "skipped", self.last())
+        self.assertIn("skill task needs Haiku", self.env.digest())
+        self.assertNoWorkerCalls()
+        self.assertNothingPushed()
+
+    def test_an_unreachable_skills_source_skips_the_task_and_the_queue_moves_on(self):
+        self.set_tasklist(TASKLIST.replace("- [ ] [swarm] Rewrite the intro in `docs/a.md`", self.LINE + "\n- [ ] [swarm] Fix `docs/a.md` instead"))
+        shutil.rmtree(self.skills_remote)
+        rc, out, err = self.go("--run-id", "run-down")
+        self.assertIn("skill demo-skill unavailable", self.env.digest())
+        self.assertEqual(self.last()["status"], "ok", "the next eligible task ran")
+        self.assertIsNone(self.last()["skill"])
+
+    def test_unset_skills_repo_skips_a_named_skill_task(self):
+        rc, out, err = self.go("--run-id", "run-unset", SWARM_SKILLS_REPO="")
+        self.assertEqual(self.last()["status"], "skipped")
+        self.assertIn("SWARM_SKILLS_REPO is not set", self.env.digest())
+        self.assertNothingPushed()
+
+    def test_an_unnamed_skill_task_needs_no_skills_repo_but_still_uses_only_haiku(self):
+        self.set_tasklist(TASKLIST.replace("- [ ] [swarm] Rewrite the intro in `docs/a.md`", "- [ ] [swarm-skill] Rewrite the intro in `docs/a.md`"))
+        rc, out, err = self.go("--run-id", "run-plain", SWARM_SKILLS_REPO="")
+        self.assertEqual(rc, 0, out + err)
+        self.assertEqual((self.last()["chat_calls"], self.last()["haiku_calls"]), (0, 2))
+        self.assertNotIn("SKILL INSTRUCTIONS", "\n".join(self.env.gateway.haiku_prompts))
+
+    def test_a_dry_run_reads_no_skills_and_calls_no_worker(self):
+        rc, out, err = self.go("--dry-run", "--run-id", "run-skill-dry", SWARM_SKILLS_URL="/nonexistent/path")
+        self.assertEqual(rc, 0, out + err)
+        data = json.JSONDecoder().raw_decode(out)[0]
+        self.assertTrue(data["task"]["haiku_only"])
+        self.assertEqual(data["task"]["skill"], "demo-skill")
+        self.assertEqual({s["tag"] for s in data["plan"]["steps"]}, {"hard"})
+        self.assertNoWorkerCalls()
+        self.assertFalse(os.path.exists(os.path.join(self.root, "skills-cache")))
+

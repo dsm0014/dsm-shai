@@ -9,7 +9,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TASKLIST = os.path.join(ROOT, ".specter", "tasklist.md")
 
 HEADING_RE = re.compile(r"^(#{1,6})\s+(.+)$")
-CHECKED_PREFIXES = ("- [ ] [swarm]", "- [ ] [swarm-deploy]")
+CHECKED_PREFIXES = ("- [ ] [swarm]", "- [ ] [swarm-deploy]", "- [ ] [swarm-skill")  # the last covers [swarm-skill] and [swarm-skill:<name>]
 PROTECTED_PREFIXES = (
     ".github/",
     "ci/",
