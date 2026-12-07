@@ -41,7 +41,6 @@ def config(overrides=None):
         "ttl": int(env("REALM_COMMAND_TTL", "120") or 120),
         "fresh": int(env("REALM_RUN_FRESH_SECONDS", "3600") or 3600),
         "tick": float(env("REALM_TICK", "1.0") or 1.0),
-        "allow_cron_switch": env("REALM_ALLOW_CRON_SWITCH") == "1",
         "hermes_bin": env("REALM_HERMES_BIN", "hermes"),
         "retention": 86400,
     }
@@ -125,8 +124,8 @@ def validate(cmd, catalog, cfg, now=None):
     if now - ts > cfg["ttl"] or ts - now > 60:
         return False, "stale command (older than %ds)" % cfg["ttl"], None
     needs_repo, needs_task, spends = VERBS[verb]
-    if verb in ("maint-suspend", "maint-resume") and not cfg["allow_cron_switch"]:
-        return False, "cron switches are not enabled (needs the Kubernetes API; use make maint-suspend)", None
+    if verb in ("maint-suspend", "maint-resume"):      # spec 12, option C: the realm never changes the maintainer
+        return False, "the realm does not change the maintainer; run make maint-suspend or make maint-resume in dsm-shai", None
     if spends and cmd.get("confirm") is not True:
         return False, "this verb spends Haiku calls and needs confirm:true", None
     entry = None
