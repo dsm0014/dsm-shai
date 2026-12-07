@@ -19,6 +19,7 @@ Run all checks with `make check`, or a subset with `make check CHECK=<part of a 
 | token patterns | No GitHub or Anthropic credential-shaped string appears in a tracked text file. |
 | task list lint | Each swarm task line in `.specter/tasklist.md` names 1 to 3 repository paths, none of them protected, has no owner-only marker in its tag, and does not sit under a heading that marks it as not yet approved. |
 | spec consistency | Each `specs/NN-name.md` has a `**Status:**` line and an index row that agree, and a DONE spec has no unchecked box. It only warns (`WARN path: message`, exit 0) unless `STRICT=1` is set. |
+| swarm mounts | Every `.py` module in the `hermes-swarm` ConfigMap is listed in the explicit key lists that mount it in the Hermes Deployment and the repo-maintainer CronJob, so a new engine module cannot be an ImportError at runtime. |
 | sops | Every tracked `*.sops.yaml` is real SOPS ciphertext, and no plaintext key material appears in tracked files. |
 
 ## Adding a check

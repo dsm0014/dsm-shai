@@ -117,6 +117,7 @@ spec:
                   - {key: workers.py, path: workers.py}
                   - {key: repo_work.py, path: repo_work.py}
                   - {key: pick_task.py, path: pick_task.py}
+                  - {key: skills.py, path: skills.py}
                   - {key: run.sh, path: run.sh}
                   - {key: prompt-plan, path: prompts/plan.v1.txt}
                   - {key: prompt-worker, path: prompts/worker.v1.txt}
