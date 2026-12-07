@@ -25,6 +25,12 @@ ID_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
 PLAN_VERBS_NOT_BUSY = ("plan",)  # a dry run spends nothing and the per-task lock already guards it
 
 
+
+def lines_of(path, **kw):
+    """The lines of a text file, closing it when the loop ends or is left early."""
+    with open(path, **kw) as f:
+        yield from f
+
 def env(name, default=""):
     return os.environ.get(name, default)
 
@@ -53,7 +59,7 @@ def parse_top_level(path):
     """Top-level `key: value` scalars of a restricted-YAML task file. Nothing nested, nothing executed."""
     out = {}
     try:
-        for line in open(path, encoding="utf-8"):
+        for line in lines_of(path, encoding="utf-8"):
             if not line or line[0] in " \t#-\n":
                 continue
             k, sep, v = line.partition(":")
@@ -86,7 +92,7 @@ def load_maint_modes(cfg):
     """`owner/name:` sections of repo-maintainer/repos.yaml with their `mode:` value (observe, merge, merge-and-run)."""
     modes, repo = {}, None
     try:
-        for line in open(os.path.join(cfg["jobs"], "repo-maintainer", "repos.yaml"), encoding="utf-8"):
+        for line in lines_of(os.path.join(cfg["jobs"], "repo-maintainer", "repos.yaml"), encoding="utf-8"):
             m = re.match(r"^([A-Za-z0-9._-]+/[A-Za-z0-9._-]+):\s*$", line)
             if m:
                 repo = m.group(1)
@@ -153,7 +159,8 @@ def swarm_pids():
         for p in os.listdir("/proc"):
             if p.isdigit() and int(p) != os.getpid():
                 try:
-                    cmd = open("/proc/%s/cmdline" % p, "rb").read().split(b"\0")
+                    with open("/proc/%s/cmdline" % p, "rb") as fh:
+                        cmd = fh.read().split(b"\0")
                 except OSError:
                     continue
                 if any(a.endswith(b"swarm.py") for a in cmd[:4]):
@@ -167,7 +174,7 @@ def fresh_unfinished_runs(cfg, now):
     """Run dirs with a plan, no audit line for their run id, touched within the freshness window (same rule as the server)."""
     done = set()
     try:
-        for line in open(os.path.join(cfg["state"], "audit.jsonl")):
+        for line in lines_of(os.path.join(cfg["state"], "audit.jsonl")):
             try:
                 rid = json.loads(line).get("run_id")
             except ValueError:
@@ -232,7 +239,10 @@ class Executor:
     def start(self, cid, argv, task, log_name):
         os.makedirs(self.cfg["state"], exist_ok=True)
         log = open(os.path.join(self.cfg["state"], log_name), "ab")
-        child = self.popen(argv, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+        try:
+            child = self.popen(argv, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+        finally:
+            log.close()                                   # the child has its own copy of the descriptor
         self.children[cid] = (child, task)
         return child
 
@@ -303,7 +313,8 @@ class Executor:
             msg = {0: "finished ok", 3: "finished: capped"}.get(rc, "exited with code %s" % rc)
             old = {}
             try:
-                old = json.load(open(self.p("results", cid + ".json")))
+                with open(self.p("results", cid + ".json")) as fh:
+                    old = json.load(fh)
             except (OSError, ValueError):
                 pass
             self.result(cid, "done" if rc in (0, 3) else "failed", msg, **{k: v for k, v in old.items() if k == "run_id"})
@@ -324,7 +335,8 @@ class Executor:
             if not ID_RE.match(cid) or os.path.exists(self.p("results", cid + ".json")):
                 continue
             try:
-                cmd = json.load(open(os.path.join(cdir, n)))
+                with open(os.path.join(cdir, n)) as fh:
+                    cmd = json.load(fh)
             except (OSError, ValueError):
                 self.result(cid, "refused", "unreadable command file") if ID_RE.match(cid) else None
                 continue
