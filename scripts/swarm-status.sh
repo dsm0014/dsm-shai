@@ -6,7 +6,8 @@
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 2
 KUBECTL=${KUBECTL:-kubectl}
-hermes_sh() { timeout 60 $KUBECTL -n hermes exec deploy/hermes -c hermes -- sh -c "$1" 2>/dev/null | grep -v 'install out of sync'; }
+hermes_pod() { $KUBECTL -n hermes get pod -l 'app.kubernetes.io/name=hermes,!app.kubernetes.io/component' --field-selector=status.phase=Running -o name 2>/dev/null | head -1; }  # not deploy/hermes: see scripts/hermes-pod.sh
+hermes_sh() { timeout 60 $KUBECTL -n hermes exec "$(hermes_pod)" -c hermes -- sh -c "$1" 2>/dev/null | grep -v 'install out of sync'; }
 section() { echo; echo "== $1"; }
 
 section "Infrastructure"

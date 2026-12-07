@@ -11,7 +11,9 @@ SWSTATE := /opt/data/swarm
 MAINT   := /opt/jobs/repo-maintainer/run.sh
 MSTATE  := /opt/data/maintainer
 # Run a command in the Hermes container. The pod prints a harmless "install out of sync" line; hide it.
-HERMES  = kubectl -n hermes exec deploy/hermes -c hermes --
+# The Hermes pod, resolved on each use. Not deploy/hermes: the maintainer CronJob pods share its label, so kubectl can pick one (scripts/hermes-pod.sh).
+HERMES_POD = $(shell bash scripts/hermes-pod.sh 2>/dev/null)
+HERMES  = kubectl -n hermes exec $(HERMES_POD) -c hermes --
 QUIET   = 2>&1 | grep -v 'install out of sync' || true
 
 # A task is passed to the pod through the environment, so quotes and $ in it cannot break the command line.
@@ -162,7 +164,7 @@ test: ## Run the offline tests and every repository check (no cluster needed; th
 # ---- realm (spec 17) ---------------------------------------------------------------------------------------------------
 # Append to the root Makefile (after the variables above, which provide QUIET). The realm server is deployment realm in
 # namespace hermes; its executor is the realm-exec container of the hermes pod. Run from the repo root.
-REALM_EXEC = kubectl -n hermes exec deploy/hermes -c realm-exec --
+REALM_EXEC = kubectl -n hermes exec $(HERMES_POD) -c realm-exec --
 .PHONY: realm-status realm-logs realm-restart realm-test
 
 realm-status: ## Spec 17: realm deployment and pods, executor heartbeat, last command results in the spool
@@ -172,7 +174,7 @@ realm-status: ## Spec 17: realm deployment and pods, executor heartbeat, last co
 
 realm-logs: ## Spec 17: last 100 lines of the realm server and of the realm-exec executor
 	@echo "--- realm server"; kubectl -n hermes logs deploy/realm -c realm --tail=100 2>&1 || true
-	@echo "--- realm-exec (executor)"; kubectl -n hermes logs deploy/hermes -c realm-exec --tail=100 2>&1 || true
+	@echo "--- realm-exec (executor)"; kubectl -n hermes logs $(HERMES_POD) -c realm-exec --tail=100 2>&1 || true
 
 realm-restart: ## Spec 17: restart the realm server (the executor restarts with the hermes pod: kubectl -n hermes rollout restart deploy/hermes)
 	kubectl -n hermes rollout restart deploy/realm

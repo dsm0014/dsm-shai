@@ -22,7 +22,8 @@ out() { echo "$ts $*" | tee -a "$LOG"; }
 ok()   { out "OK    $*"; }
 warn() { out "WARN  $*"; problems=$((problems+1)); }
 fixnote() { out "FIXED $*"; fixed=$((fixed+1)); }
-hermes_sh() { timeout 60 $KUBECTL -n hermes exec deploy/hermes -c hermes -- sh -c "$1" 2>/dev/null | grep -v 'install out of sync'; }
+hermes_pod() { $KUBECTL -n hermes get pod -l 'app.kubernetes.io/name=hermes,!app.kubernetes.io/component' --field-selector=status.phase=Running -o name 2>/dev/null | head -1; }  # not deploy/hermes: see scripts/hermes-pod.sh
+hermes_sh() { timeout 60 $KUBECTL -n hermes exec "$(hermes_pod)" -c hermes -- sh -c "$1" 2>/dev/null | grep -v 'install out of sync'; }
 
 if ! timeout 30 $KUBECTL get nodes >/dev/null 2>&1; then
   out "FAIL  API server unreachable; nothing else checked"
