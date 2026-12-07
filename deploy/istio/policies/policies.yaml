@@ -138,6 +138,20 @@ spec:
     - from:
         - source: {principals: ["cluster.local/ns/monitoring/sa/kube-prometheus-stack-prometheus"]}
 ---
+# Spec 17 (realm): the realm server queries Prometheus (read-only HTTP API, port 9090) for the river and mill gauges. Only its ServiceAccount.
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata: {name: prometheus-from-realm, namespace: monitoring}
+spec:
+  selector:
+    matchLabels: {app.kubernetes.io/name: prometheus}
+  action: ALLOW
+  rules:
+    - from:
+        - source: {principals: ["cluster.local/ns/hermes/sa/realm"]}
+      to:
+        - operation: {ports: ["9090"]}
+---
 # Grafana is reached only through the host-local ingress gateway (spec 06).
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
