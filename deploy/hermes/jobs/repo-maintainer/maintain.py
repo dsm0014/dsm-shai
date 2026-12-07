@@ -172,7 +172,7 @@ def gates(settings, pr, files, default_red):
         fails.append(("tasklist", "the task list file is not part of the change"))
     else:
         rem, add = patch_lines(t.get("patch"))
-        if len(rem) != 1 or not re.match(r"^\s*- \[ \] \[swarm(-deploy)?\]", rem[0]) or len(add) > repo_work.MAX_FOLLOWUPS:
+        if len(rem) != 1 or not re.match(r"^\s*- \[ \] " + pick_task.MARKER, rem[0]) or len(add) > repo_work.MAX_FOLLOWUPS:
             fails.append(("tasklist", "the task list change must remove exactly one unstarted [swarm] line and add at most %d follow-up [swarm] lines"
                           % repo_work.MAX_FOLLOWUPS))
         else:
@@ -365,10 +365,10 @@ def merge_pr(repo, n, sha):
 
 
 def demote_line(line):
-    """The task line with its leading [swarm] or [swarm-deploy] tag turned into [needs-owner]. Only the tag at the start of the item
+    """The task line with its leading [swarm], [swarm-deploy], [swarm-skill] or [swarm-skill:<name>] tag turned into [needs-owner]. Only the tag at the start of the item
     changes: a task that mentions the markers in its description (the task-list lint task does) must keep that text. The old
     transform replaced the first occurrence anywhere in the line and rewrote such a mention instead of the tag."""
-    return re.sub(r"^(\s*- \[ \] )\[swarm(?:-deploy)?\]", r"\1[needs-owner]", line, count=1)
+    return re.sub(r"^(\s*- \[ \] )" + pick_task.MARKER, r"\1[needs-owner]", line, count=1)
 
 
 def demotion_only(repo, n, tasklist_path):

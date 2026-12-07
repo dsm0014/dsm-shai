@@ -21,6 +21,7 @@ Status as of 2026-11-20. "DONE" means every acceptance criterion is verified. "P
 | 15 | [Hermes on Discord, Swarm Commands and Haiku Web Research](./15-hermes-discord.md) | IN PROGRESS | Egress (restricted and open-web proxy listeners) and the Haiku research mode are built and tested offline. Open: Squid check in Docker and in the cluster, research live check, the whole Discord side (secret, gateway, `quick_commands`, `swarm-chat.sh`, digest cron) |
 | 16 | [Repo Maintainer Loop](./16-repo-maintainer-loop.md) | IN PROGRESS | Built and deployed on this repo as a Kubernetes CronJob (merge-and-run with auto_queue since 2026-11-20) (Hermes cron cannot carry the GitHub token); builds on specs 11, 12, 13, 14. Open: live merge-mode run, first scheduled pass, branch protection |
 | 17 | [Realm (dsm-realm View and Command Path)](./17-realm.md) | PLANNED | Not started. The app lives in dsm0014/dsm-realm; open: image digest, realm-exec patch, Prometheus allow rule in deploy/istio/policies, the live checks, and the open items in the spec |
+| 19 | [Skill Tasks (Haiku with the owner's Claude Code skills)](./19-skill-tasks.md) | IN PROGRESS | Built and tested offline. Open: the live skills-cache sync through the proxy and one live skill task. |
 
 ## Measured footprint (2026-11-16)
 

@@ -24,7 +24,7 @@ export SWARM_ORCHESTRATOR
 export SWARM_HAIKU_PARALLEL
 
 .PHONY: check help start stop status verify mesh-enrolment mesh-enrolment-fix hermes-task hermes-pause hermes-resume \
-        claude-haiku-preflight swarm-preflight swarm-plan swarm-run swarm-status swarm-stop swarm-test maint-preflight maint-plan maint-run maint-status maint-stop maint-suspend maint-resume maint-test nightly-preflight nightly-dry-run nightly-run nightly-status test
+        claude-haiku-preflight swarm-preflight swarm-plan swarm-run swarm-status swarm-stop swarm-skills-sync swarm-test maint-preflight maint-plan maint-run maint-status maint-stop maint-suspend maint-resume maint-test nightly-preflight nightly-dry-run nightly-run nightly-status test
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed -E 's/^([a-z-]+):.*## /\1\t/' | awk -F'\t' '{printf "  %-18s %s\n", $$1, $$2}'
@@ -110,6 +110,9 @@ swarm-status: ## Spec 13: running or not, last audit entries, digest, metrics, H
 
 swarm-stop: ## Spec 13: stop the running swarm (SIGTERM; the task lock is released on exit); hermes-pause is the emergency stop
 	@$(HERMES) sh -c 'pkill -TERM -f "[s]warm.py" && echo "stop signal sent" || echo "no swarm running"' $(QUIET)
+
+swarm-skills-sync: ## Spec 19: refresh the cached skills repo (SWARM_SKILLS_REPO) in the pod; SKILL=<name> also checks that skill loads
+	@if [ -n "$(SKILL)" ]; then $(HERMES) python3 -I /opt/jobs/swarm/skills.py --show "$(SKILL)" $(QUIET); else $(HERMES) python3 -I /opt/jobs/swarm/skills.py --sync $(QUIET); fi
 
 swarm-test: ## Spec 13: offline swarm tests (fake gateway and wrapper, no cluster needed)
 	sh deploy/hermes/jobs/swarm/tests/run_tests.sh

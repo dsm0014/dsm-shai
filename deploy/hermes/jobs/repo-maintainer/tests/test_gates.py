@@ -382,6 +382,26 @@ class CheckRunsSetting(unittest.TestCase):
         self.assertTrue(maint.DEFAULTS["check_runs"])
 
 
+class SkillMarkers(GateCase):
+    """[swarm-skill] and [swarm-skill:<name>] lines (spec 19) are tasks like [swarm] ones for the gates and the demotion."""
+    LINE = "- [ ] [swarm-skill:new-spec] Fix the intro in `docs/a.md`"
+
+    def test_a_pr_that_removes_a_skill_task_line_passes_the_task_list_gate(self):
+        files = [tl_file(task_line=self.LINE), f("docs/a.md", 2, 1, patch=patch_of(removed=["Old intro line."], added=["New intro line.", "Another intro line."]))]
+        got, task, fails = cats(files)
+        self.assertEqual(fails, [])
+        self.assertEqual(task["files"], ["docs/a.md"])
+
+    def test_the_demotion_turns_every_skill_marker_into_needs_owner(self):
+        for tag in ("[swarm-skill]", "[swarm-skill:new-spec]"):
+            line = "- [ ] %s **T:** edit `docs/a.md`" % tag
+            self.assertEqual(maint.demote_line(line), "- [ ] [needs-owner] **T:** edit `docs/a.md`")
+
+    def test_a_marker_in_the_middle_of_a_line_is_not_demoted(self):
+        line = "- [ ] **T:** mentions [swarm-skill:new-spec] later, edit `docs/a.md`"
+        self.assertEqual(maint.demote_line(line), line)
+
+
 if __name__ == "__main__":
     unittest.main()
 

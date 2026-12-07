@@ -172,3 +172,42 @@ class SkipsIneligibleToTheNextTask(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SkillMarkers(unittest.TestCase):
+    """[swarm-skill] and [swarm-skill:<name>] (spec 19): eligible like [swarm], routed to Haiku, the name read from the marker."""
+
+    def pick(self, *lines):
+        return pick_task.pick(_list("## Work", *lines))
+
+    def test_named_skill_task(self):
+        task, skipped = self.pick("- [ ] [swarm-skill:new-spec] **Spec for X:** write `specs/09-x.md`")
+        self.assertEqual((task["files"], task["haiku_only"], task["skill"], task["deploy"]), (["specs/09-x.md"], True, "new-spec", False))
+
+    def test_unnamed_skill_task_is_haiku_only_without_a_skill(self):
+        task, _ = self.pick("- [ ] [swarm-skill] **Doc:** edit `docs/b.md`")
+        self.assertEqual((task["haiku_only"], task["skill"]), (True, None))
+
+    def test_plain_swarm_task_is_not_haiku_only(self):
+        task, _ = self.pick(ELIGIBLE)
+        self.assertEqual((task["haiku_only"], task["skill"]), (False, None))
+
+    def test_bad_skill_names_are_skipped_as_a_bad_marker(self):
+        for name in ("Bad_Name", "../x", "a" * 42, "-lead", ""):
+            task, skipped = self.pick("- [ ] [swarm-skill:%s] **T:** edit `docs/b.md`" % name)
+            self.assertIsNone(task, name)
+            self.assertEqual(skipped[0][1], "bad marker", name)
+
+    def test_the_usual_eligibility_rules_still_apply(self):
+        for line in ("- [~] [swarm-skill:new-spec] **T:** edit `docs/b.md`", "- [ ] [needs-owner] [swarm-skill:new-spec] **T:** edit `docs/b.md`",
+                     "- [ ] [swarm-skill:new-spec] **T:** no file named"):
+            task, skipped = self.pick(line)
+            self.assertIsNone(task, line)
+        task, skipped = pick_task.pick(_list("## Needs you at the machine", "- [ ] [swarm-skill:new-spec] **T:** edit `docs/b.md`"))
+        self.assertIsNone(task)
+        self.assertEqual(skipped[0][1], "excluded heading")
+
+    def test_order_is_file_order_across_marker_kinds(self):
+        task, _ = self.pick("- [ ] [swarm] **A:** edit `docs/a.md`", "- [ ] [swarm-skill:new-spec] **B:** edit `docs/b.md`")
+        self.assertEqual(task["files"], ["docs/a.md"])
+

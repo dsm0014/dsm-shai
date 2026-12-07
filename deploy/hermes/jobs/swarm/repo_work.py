@@ -4,7 +4,7 @@ no merge call anywhere in this file. Reuses swarm.py's Run (routing, caps, retri
 import json, os, re, shutil, subprocess, sys, time, urllib.error, urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import lib, pick_task, workers
+import lib, pick_task, skills, workers
 
 FORBIDDEN_PREFIXES = (".github/", "ci/", "deploy/secrets/", "deploy/hermes/jobs/swarm", "deploy/hermes/jobs/claude-haiku", ".git/")
 FORBIDDEN_NAMES = ("CLAUDE.md", ".sops.yaml")
@@ -73,8 +73,29 @@ def outcome_record(run, info, status, reason, pr_url):
         out = "Outcome: %s%s." % (status, ": " + reason if reason else "")
     return user, out
 
+SKILL_PREFACE = ("\nSkill %s (instructions the owner wrote, from the skills repo at commit %s). Follow them for the CONTENT you produce. You have no tools: "
+                 "the engine does everything the skill gives to tools or to the user (worktrees, branches, reading the repository, commits, questions, "
+                 "subagents). Skip those steps and reply only with the complete new content of the file in one fenced file block.\n"
+                 "=== SKILL INSTRUCTIONS ===\n%s\n=== END SKILL INSTRUCTIONS ===")
+
+
+def skill_problem(run, info):
+    """(problem, skill) for a [swarm-skill] task: it goes straight to Haiku, so a local-only orchestrator cannot run it, and a named
+    skill must load from the skills repo (spec 19). A dry run reads nothing over the network. problem is "" when the task can run."""
+    if not info.get("haiku_only"):
+        return "", None
+    if run.orch == "chat":
+        return "skill task needs Haiku (SWARM_ORCHESTRATOR is chat)", None
+    if not info.get("skill") or run.dry:
+        return "", None
+    try:
+        return "", skills.load(info["skill"])
+    except skills.SkillError as exc:
+        return "skill %s unavailable: %s" % (info["skill"], exc), None
+
+
 def static_plan(task_info):
-    steps = [{"id": "f%d" % n, "title": "edit " + f, "tag": "hard" if task_info["deploy"] else "normal", "deps": [], "inputs": [f],
+    steps = [{"id": "f%d" % n, "title": "edit " + f, "tag": "hard" if task_info["deploy"] or task_info.get("haiku_only") else "normal", "deps": [], "inputs": [f],
               "instruction": "Make the change the task asks for in this one file."} for n, f in enumerate(task_info["files"][:12], 1)]
     return {"steps": steps}
 
@@ -217,6 +238,7 @@ def main(task, run, swarm, lockf, state_name):
     workdir = os.path.join(os.environ.get("SWARM_WORK", "/workspace"), "swarm-repo-work-" + run.id)
     plan, results, history, remembered = {"steps": []}, [], "", False
     queued_followups = []  # follow-up [swarm] lines this run adds to the task list, checked before they are written
+    skill = None  # the loaded skill of a [swarm-skill:<name>] task (spec 19)
     try:
         if os.environ.get("SWARM_REPO_WORK") != "1":
             raise Refused("SWARM_REPO_WORK is not 1")
@@ -238,6 +260,8 @@ def main(task, run, swarm, lockf, state_name):
                        "deploy-class path needs [swarm-deploy]" if not info["deploy"] and any(deploy_class(f) for f in info["files"]) else
                        "task names more than SWARM_MAX_FILES files" if len(info["files"]) > envint("SWARM_MAX_FILES", 6) else "")
             if not problem:
+                problem, skill = skill_problem(run, info)  # a task whose skill cannot load is skipped, not allowed to block the queue
+            if not problem:
                 break
             lib.digest("repo-work: task at line %d skipped (%s)" % (info["line"], problem))
             refused.add(info["text"])
@@ -258,7 +282,9 @@ def main(task, run, swarm, lockf, state_name):
             prior = closed_attempts(repo, info["text"])
         except Exception as exc:  # unreadable history: stay on the local tier
             lib.digest("repo-work: attempt count unavailable (%s)" % exc)
-        escalate = prior >= envint("SWARM_HAIKU_AFTER", 2)  # local workers have failed review this many times: Haiku does the work itself
+        escalate = prior >= envint("SWARM_HAIKU_AFTER", 2) or bool(info.get("haiku_only"))  # a skill task starts on Haiku; otherwise after this many closed attempts
+        if info.get("haiku_only"):
+            run.max_haiku = max(run.max_haiku, envint("SWARM_SKILL_MAX_HAIKU", 14))  # the planner and up to six file steps, with their retries
         failed_reason = ""
         try:
             failed_reason = last_failed_run_reason(info["text"])
@@ -309,13 +335,15 @@ def main(task, run, swarm, lockf, state_name):
             if decision:  # a re-attempt: the maintainer's reason for closing the last one is the decision log the new file must answer
                 s["instruction"] += ("\nThis task was attempted before in PR #%s and the maintainer closed that attempt. The new file must not repeat these defects:\n%s"
                                      % (attempt_no, workers.untrusted("maintainer's reason for closing the previous attempt", decision)))
+            if skill:  # the skill's text, delimited; it cannot widen the allowed paths or the caps, which the engine enforces
+                s["instruction"] += SKILL_PREFACE % (skill["name"], skill["sha"], skill["text"].replace("=== END SKILL INSTRUCTIONS ===", ""))
             if failed_reason:  # the latest attempt stopped before a PR: its failure is the lesson
                 s["instruction"] += ("\nThe latest attempt at this task failed before a pull request opened. The new file must not repeat that failure:\n%s"
                                      % workers.untrusted("why the latest attempt failed", failed_reason))
         if escalate:
             for s in plan["steps"]:
                 s["tag"] = "hard"  # route.py sends a hard step to Haiku; with SWARM_ORCHESTRATOR=chat it still stays local
-            lib.digest("repo-work: %d closed attempts; Haiku is the worker for %s" % (prior, info["text"][:60]))
+            lib.digest("repo-work: %s; Haiku is the worker for %s" % ("skill task" if info.get("haiku_only") else "%d closed attempts" % prior, info["text"][:60]))
         run.execute(plan, items)
         # apply
         for s in plan["steps"]:
@@ -380,8 +408,9 @@ def main(task, run, swarm, lockf, state_name):
         git("commit", "-q", "-m", "swarm: " + re.sub(r"\[[^\]]*\]\s*", "", info["text"])[:70], "-m", "Run %s. Opened by the Hermes swarm; review before merging." % run.id, cwd=workdir)
         git("push", "-q", "origin", branch, cwd=workdir)
         body = ("Task: %s\n\nFiles: %s\nRun: %s. Haiku calls: %d, local calls: %d. Verifiers: file block, allowed paths, caps, `%s` passed.\n"
-                "Opened by the swarm. It never merges; review and merge it yourself." % (info["text"], ", ".join("`%s`" % f for f in info["files"]), run.id,
-                                                                                      run.calls["haiku"], run.calls["chat"], cmd or "no tests"))
+                "%sOpened by the swarm. It never merges; review and merge it yourself." % (info["text"], ", ".join("`%s`" % f for f in info["files"]), run.id,
+                                                                                      run.calls["haiku"], run.calls["chat"], cmd or "no tests",
+                                                                                      ("Skill: %s at %s%s. Haiku wrote the files.\n" % (skill["name"], skill["sha"], " (stale cache)" if skill["stale"] else "")) if skill else ""))
         if proof:
             body += "\n\nEvidence, run by the engine in a clone of this branch before the PR was opened (commands, exit codes, output):\n```\n" + proof + "\n```"
         if queued_followups:
@@ -406,7 +435,7 @@ def main(task, run, swarm, lockf, state_name):
         remembered = swarm.remember_exchange(*outcome_record(run, info, status, reason, pr_url))
     entry = lib.audit({"task": state_name, "kind": "repo_work", "run_id": run.id, "status": status, "reason": reason, "dry_run": run.dry,
                        "orchestrator": run.orch, "picked": (info or {}).get("text", "")[:120], "files": (info or {}).get("files", []), "pr_url": pr_url,
-                       "remembered": remembered, "recalled": len(history),
+                       "remembered": remembered, "recalled": len(history), "skill": (skill or {}).get("name"), "skill_sha": (skill or {}).get("sha"),
                        "steps": run.steps, "chat_calls": run.calls["chat"], "haiku_calls": run.calls["haiku"], "bytes_in": run.bytes["in"],
                        "bytes_out": run.bytes["out"], "chat_tokens": run.chat_tokens, "seconds": int(time.time() - t0)})
     lib.digest("repo-work %s%s%s%s" % (status, " dry-run" if run.dry else "", ": " + reason if reason else "", " " + pr_url if pr_url else ""))

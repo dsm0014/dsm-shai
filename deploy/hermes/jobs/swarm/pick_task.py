@@ -1,7 +1,10 @@
 """Pick the next swarm-eligible task from a task list (spec 14). A script picks, never a model.
 Eligible: an unstarted `- [ ]` item carrying the marker `[swarm]`, with a backtick file list, outside the excluded headings,
-not marked `[needs-owner]`. `[swarm-deploy]` additionally allows manifests and mesh or egress config."""
+not marked `[needs-owner]`. `[swarm-deploy]` additionally allows manifests and mesh or egress config. `[swarm-skill]` and
+`[swarm-skill:<name>]` (spec 19) are eligible the same way and go straight to Haiku; the name picks a skill from the skills repo."""
 import re
+# Every task marker, in one place so the picker, the maintainer and the lint agree. Group 1 is the skill name, if any.
+MARKER = r"\[swarm(?:-deploy|-skill(?::([a-z0-9][a-z0-9-]{0,40}))?)?\]"
 
 EXCLUDED_HEADINGS = ("needs you at the machine", "proposed, not decided", "not planned")
 PATH_RE = re.compile(r"`([A-Za-z0-9_.][A-Za-z0-9_./-]*)`")
@@ -49,10 +52,13 @@ def pick(markdown, skip=()):
         # the owner-only marker is a tag before the item's bold title; the same words inside a description do not count
         if "[needs-owner]" in body.split("**", 1)[0]:
             skipped.append((n, "needs-owner")); continue
-        if not re.search(r"\[swarm(-deploy)?\]", body):
+        marker = re.search(MARKER, body)
+        if not marker:
             skipped.append((n, "bad marker")); continue
         files = paths_in(body)
         if not files:
             skipped.append((n, "no file list")); continue
-        return ({"line": n, "text": body, "files": files, "deploy": "[swarm-deploy]" in body}, skipped)
+        skill_task = marker.group(0).startswith("[swarm-skill")
+        return ({"line": n, "text": body, "files": files, "deploy": "[swarm-deploy]" in body, "haiku_only": skill_task,
+                 "skill": marker.group(1) if skill_task else None}, skipped)
     return (None, skipped)
