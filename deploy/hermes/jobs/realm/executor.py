@@ -26,6 +26,44 @@ PLAN_VERBS_NOT_BUSY = ("plan",)  # a dry run spends nothing and the per-task loc
 
 
 
+PLAN_MAX_STEPS = 12
+RUN_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]+")
+
+
+def clean(value, limit):
+    """Text from the swarm: control characters become spaces, at most `limit` characters."""
+    return CONTROL.sub(" ", str(value)).strip()[:limit]
+
+
+def bounded_plan(state_dir, run_id, task):
+    """The dry-run plan the swarm left in runs/<run_id>/plan.json, cut to what the realm may show (spec 10): at most PLAN_MAX_STEPS
+    steps, each with an id, a title of at most 80 characters, a tag and the ids it depends on. None when it is missing, unreadable
+    or outside the runs directory. Nothing else of the file is passed on."""
+    if not isinstance(run_id, str) or not RUN_RE.match(run_id) or run_id in (".", ".."):
+        return None
+    base = os.path.realpath(os.path.join(state_dir, "runs"))
+    path = os.path.realpath(os.path.join(base, run_id, "plan.json"))
+    if os.path.dirname(os.path.dirname(path)) != base:
+        return None
+    try:
+        with open(path, encoding="utf-8") as fh:
+            raw = json.load(fh).get("steps")
+    except (OSError, ValueError, AttributeError):
+        return None
+    if not isinstance(raw, list):
+        return None
+    steps = []
+    for st in raw:
+        if not isinstance(st, dict) or not isinstance(st.get("id"), str) or not st["id"]:
+            continue
+        deps = [clean(d, 40) for d in (st.get("deps") or []) if isinstance(d, str)][:PLAN_MAX_STEPS]
+        steps.append({"id": clean(st["id"], 40), "title": clean(st.get("title", st["id"]), 80), "tag": clean(st.get("tag", "normal"), 20), "deps": deps})
+        if len(steps) == PLAN_MAX_STEPS:
+            break
+    return {"task": clean(task, 64) if task else None, "steps": steps}
+
+
 def lines_of(path, **kw):
     """The lines of a text file, closing it when the loop ends or is left early."""
     with open(path, **kw) as f:
@@ -253,7 +291,7 @@ class Executor:
         path = os.path.join(self.cfg["jobs"], entry["dir"], "task.yaml")
         rid = self.run_id(entry["name"], "plan-")
         self.start(cid, ["bash", self.cfg["swarm_run"], path, "--dry-run", "--run-id", rid], entry["name"], entry["name"] + ".log")
-        self.result(cid, "running", "dry run started (spends nothing); run %s" % rid, run_id=rid)
+        self.result(cid, "running", "dry run started (spends nothing); run %s" % rid, run_id=rid, kind="plan", task=entry["name"])
         return "running"
 
     def do_run(self, cid, cmd, entry, now):
@@ -317,7 +355,12 @@ class Executor:
                     old = json.load(fh)
             except (OSError, ValueError):
                 pass
-            self.result(cid, "done" if rc in (0, 3) else "failed", msg, **{k: v for k, v in old.items() if k == "run_id"})
+            extra = {k: v for k, v in old.items() if k in ("run_id", "kind", "task")}
+            if old.get("kind") == "plan" and rc == 0:       # a finished dry run carries its plan, bounded (spec 10)
+                plan = bounded_plan(self.cfg["state"], old.get("run_id"), old.get("task"))
+                if plan is not None:
+                    extra["plan"] = plan
+            self.result(cid, "done" if rc in (0, 3) else "failed", msg, **extra)
             del self.children[cid]
 
     def tick(self, now=None):
