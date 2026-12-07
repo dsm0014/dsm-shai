@@ -1,6 +1,6 @@
 # Spec 19 — Skill Tasks (Haiku with the owner's Claude Code skills)
 
-**Status:** IN PROGRESS (built and tested offline 2026-12-07; open: the live checks below)
+**Status:** IN PROGRESS (built, tested offline and deployed 2026-12-07; the skills cache works live; open: one live skill task end to end)
 
 > Number 18 is reserved for the proposed image-generation spec (`.specter/tasklist.md`, section 0c), which has no file yet.
 
@@ -40,5 +40,5 @@ Let a task-list item be done by Haiku, from the first attempt, following one of 
 - [x] The skill source loads a skill without frontmatter and with its agent prompts, rejects bad and traversing names, refuses a symlink out of the cache, uses a fresh cache without fetching and refreshes an aged one, falls back to a stale cache and says so, fails with no cache and no source, and enforces the size limit (`test_skills.py`, 10 tests).
 - [x] The maintainer's gate accepts a removed skill task line and the demotion turns both skill markers into `[needs-owner]` and leaves a marker in the middle of a line alone (`test_gates.py`, `SkillMarkers`).
 - [x] The task-list lint, the status script and the kustomization (`skills.py`, `SWARM_SKILLS_REPO`) know the markers; `make check` passes.
-- [ ] Live: `make swarm-skills-sync` clones the private skills repo into `/opt/data/specter-skills` in the pod through the proxy, and `make swarm-skills-sync SKILL=new-spec` loads a skill.
+- [x] Live: `make swarm-skills-sync` cloned the private skills repo into `/opt/data/specter-skills` in the pod through the proxy (2026-12-07, commit `e453691b1a`), and `make swarm-skills-sync SKILL=<name>` loaded all five skills (`new-spec` 4176 characters, `do-spec` 4212, `review-spec` 4533, `ingest-specter` 7005, `ask-specter` 4364, all under the 12000 limit) and failed cleanly for an unknown name. Found and fixed on the way: `skills.py` had to be added to the explicit mount lists of the Hermes Deployment and the maintainer CronJob (a new check, `scripts/check-swarm-mounts.py`, now catches this), and `kubectl exec deploy/hermes` could pick a maintainer pod (`scripts/hermes-pod.sh`).
 - [ ] Live: one `[swarm-skill:<name>]` task completes in the cluster, opening a PR whose audit entry shows no local calls, and the maintainer reviews it like any other.
