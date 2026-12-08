@@ -52,7 +52,7 @@ spec:
             - {name: SWARM_STATE, value: /opt/data/swarm}
             - {name: HAIKU_STATE, value: /opt/data/claude-haiku}
             - {name: DATA, value: /opt/data}
-            - {name: REALM_HAIKU_DAILY_CAP, value: "200"}
+            - {name: REALM_HAIKU_DAILY_CAP, value: "1000"}
             - {name: REALM_RUN_FRESH_SECONDS, value: "3600"}
             - {name: REALM_COMMAND_TTL, value: "120"}
             - {name: REALM_PROM_URL, value: "http://kube-prometheus-stack-prometheus.monitoring.svc:9090"}
