@@ -75,7 +75,7 @@ configMapGenerator:
   # Spec 16 settings. Both allowlists must name a repo (and SWARM_ALLOWED_REPOS in swarm-env) or it is refused.
   - name: maintainer-env
     literals:
-      - MAINT_ALLOWED_REPOS=dsm0014/dsm-shai,dsm0014/dsm-realm,dsm0014/claude-specter
+      - MAINT_ALLOWED_REPOS=dsm0014/dsm-shai,dsm0014/dsm-realm,dsm0014/claude-specter,dsm0014/etsy-fishing-shop
       - MAINT_MODE_DEFAULT=merge
       - MAINT_REVIEWER=haiku
       # Default merge limits for every repo (repos.yaml overrides per repo). 100 a day, one per pass: a pass runs every 15 minutes.
@@ -84,7 +84,7 @@ configMapGenerator:
   # Spec 13 settings. SWARM_ALLOWED_REPOS is the fail-closed repo allowlist (empty means every task is refused).
   - name: swarm-env
     literals:
-      - SWARM_ALLOWED_REPOS=dsm0014/dsm-shai,dsm0014/dsm-realm,dsm0014/claude-specter
+      - SWARM_ALLOWED_REPOS=dsm0014/dsm-shai,dsm0014/dsm-realm,dsm0014/claude-specter,dsm0014/etsy-fishing-shop
       - SWARM_HAIKU_PARALLEL=2
       # Spec 19: the skills repo that [swarm-skill:<name>] tasks read (read-only, cached under /opt/data/specter-skills). Unset refuses skill tasks.
       - SWARM_SKILLS_REPO=dsm0014/claude-specter
