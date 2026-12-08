@@ -86,6 +86,8 @@ configMapGenerator:
     literals:
       - SWARM_ALLOWED_REPOS=dsm0014/dsm-shai,dsm0014/dsm-realm,dsm0014/claude-specter,dsm0014/etsy-fishing-shop
       - SWARM_HAIKU_PARALLEL=2
+      # Daily Haiku call cap shared by the swarm, the maintainer and every other claude-haiku.sh caller (script default 200). Raised to 1000 by owner decision (2026-12-08).
+      - CLAUDE_HAIKU_DAILY_CALLS=1000
       # Spec 19: the skills repo that [swarm-skill:<name>] tasks read (read-only, cached under /opt/data/specter-skills). Unset refuses skill tasks.
       - SWARM_SKILLS_REPO=dsm0014/claude-specter
       # Spec 14: the repo-work job does nothing unless this is 1. Set to 1 by owner decision (2026-11-25).

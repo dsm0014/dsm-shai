@@ -10,7 +10,7 @@ description: Review why swarm attempts failed or were demoted and tune the knobs
 1. The picker takes the first `[swarm]` task; `repo_work.py` plans one step per file.
 2. `route.py` sends each step to the local worker unless the step is `hard` or has failed locally twice in the run (verifier failures only).
 3. The maintainer reviews the PR with Haiku: merge, fix, close, or `needs_owner` (JSON `true` only).
-4. After a task's closed unmerged PRs reach `SWARM_HAIKU_AFTER` (default 2), every step is tagged `hard` and Haiku writes the file. `max_attempts: 3` = local, local, Haiku, then `[needs-owner]`. `SWARM_ORCHESTRATOR=local-only` disables escalation. Haiku calls count against the daily cap (200; 8 per run).
+4. After a task's closed unmerged PRs reach `SWARM_HAIKU_AFTER` (default 2), every step is tagged `hard` and Haiku writes the file. `max_attempts: 3` = local, local, Haiku, then `[needs-owner]`. `SWARM_ORCHESTRATOR=local-only` disables escalation. Haiku calls count against the daily cap (1000 via `CLAUDE_HAIKU_DAILY_CALLS` in swarm-env, script default 200; 8 per run).
 
 ## Procedure
 
