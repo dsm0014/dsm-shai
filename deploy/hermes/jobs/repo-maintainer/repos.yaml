@@ -33,3 +33,16 @@ dsm0014/claude-specter:
   merge_deploy: false
   auto_queue: false
   check_runs: false             # private repo, token has Metadata read only (check-runs return 403) and the repo has no CI; make test is still run on each PR head
+# Added 2026-12-07 (owner request). Private, no CI. Same 100 a day cap as the other repos; branch protection on main is not yet enabled,
+# so check that before the first merge-mode run.
+dsm0014/etsy-fishing-shop:
+  mode: merge-and-run
+  tasklist_path: .specter/tasklist.md
+  branch_prefix: swarm/
+  reviewer: haiku
+  max_merges_per_run: 1
+  max_merges_per_day: 100
+  max_attempts: 3
+  merge_deploy: false
+  auto_queue: false
+  check_runs: false             # private repo, token has Metadata read only; the repo has no CI; make test is still run on each PR head
