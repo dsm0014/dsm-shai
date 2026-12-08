@@ -224,6 +224,13 @@ class FollowupsInTheTaskListGate(unittest.TestCase):
         problems, _ = self.gate([GOOD_FOLLOWUP.replace("docs/ci-checks.md", "docs/missing.md")])
         self.assertTrue(any("does not exist" in p for p in problems), problems)
 
+    def test_follow_up_naming_a_file_this_change_adds_passes(self):
+        # the file is added by this change, so it is not on the base yet; it will exist once the change merges
+        followup = GOOD_FOLLOWUP.replace("docs/ci-checks.md", "scripts/check-makefile-help.py")
+        problems, task = self.gate([followup], existing=("docs/ci-checks.md",))
+        self.assertEqual(problems, [])
+        self.assertIsNotNone(task)
+
     def test_more_than_the_cap_is_refused(self):
         problems, _ = self.gate([GOOD_FOLLOWUP] * 3)
         self.assertTrue(problems)

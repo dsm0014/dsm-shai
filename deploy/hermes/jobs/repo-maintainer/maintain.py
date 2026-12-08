@@ -182,6 +182,8 @@ def gates(settings, pr, files, default_red):
                 if not why:
                     base = (pr.get("base") or {}).get("ref", "main")
                     for p in repo_work.followup_paths(a):
+                        if (by.get(p) or {}).get("status") == "added":  # created by this change: it exists once the change merges
+                            continue
                         try:
                             api("GET", "/repos/%s/contents/%s?ref=%s" % (settings["repo"], p, base))
                         except Exception:
