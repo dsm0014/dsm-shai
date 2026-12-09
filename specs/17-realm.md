@@ -29,7 +29,7 @@ Give the owner a read-mostly view of the swarm (the quest board, the world snaps
 - `POST /api/command` with the header `X-Realm-Token` is the only write. The server checks the token and the body's shape, writes one JSON file to `commands/`, and answers 202. It never runs anything. Without the right token it answers 403 and writes nothing.
 - The executor is a container `realm-exec` in the Hermes pod. It runs `python3 -I /opt/jobs/realm/executor.py`, polls the spool about once a second, and is the only component that acts on the swarm.
 - The executor validates fail closed, in this order: the verb is in the contract table; the id matches the id pattern; the command is no older than `REALM_COMMAND_TTL` (default 120 s); `task` is a catalog task whose `repo` equals the command's repo; the repo is in `SWARM_ALLOWED_REPOS`, and also in `MAINT_ALLOWED_REPOS` for `maint-run`; names match `^[A-Za-z0-9._/-]{1,100}$`; `run` and `maint-run` carry `confirm: true`; a command id that already has a result is skipped.
-- `maint-suspend` and `maint-resume` are refused unless `REALM_ALLOW_CRON_SWITCH=1`, which stays unset (see the decisions record).
+- `maint-suspend` and `maint-resume` are always refused (dsm-realm spec 12, option C: the realm holds no Kubernetes rights). `REALM_ALLOW_CRON_SWITCH` is no longer read; the manifest may keep setting it to 0.
 - One swarm at a time across all repos: `run` is refused `busy` while a realm-started swarm is still running, a run directory is fresh and has no audit entry, or a `swarm.py` process is visible in the pod. `plan` is a dry run and does not count.
 - Results are written to `results/<id>.json`. The executor also writes `catalog.json` and `heartbeat.json` on every tick.
 - Child processes (`swarm.py` and the Claude CLI) run inside the `realm-exec` container, so its memory limit must cover them.
@@ -71,7 +71,7 @@ Give the owner a read-mostly view of the swarm (the quest board, the world snaps
 
 ## Acceptance Criteria
 
-- [ ] Offline, in `dsm-realm`: the executor tests refuse each of an unknown verb, a bad id, a stale command, a task that is not in the catalog for that repo, a repo missing from `SWARM_ALLOWED_REPOS`, a repo missing from `MAINT_ALLOWED_REPOS` for `maint-run`, a `run` or `maint-run` without `confirm: true`, a repeated command id, and `maint-suspend` without `REALM_ALLOW_CRON_SWITCH=1`. Each refusal writes exactly one result with the expected state.
+- [ ] Offline, in `dsm-realm`: the executor tests refuse each of an unknown verb, a bad id, a stale command, a task that is not in the catalog for that repo, a repo missing from `SWARM_ALLOWED_REPOS`, a repo missing from `MAINT_ALLOWED_REPOS` for `maint-run`, a `run` or `maint-run` without `confirm: true`, a repeated command id, and `maint-suspend` or `maint-resume` (always refused). Each refusal writes exactly one result with the expected state.
 - [ ] Offline, in `dsm-realm`: a second `run` while one is in progress is refused `busy`, and a `plan` is not.
 - [ ] Offline, in `dsm-realm`: the server answers 403 to every command when `REALM_TOKEN` is unset, and to a missing or wrong token, and writes no file in those cases.
 - [ ] `kubectl kustomize deploy/realm` renders, every resource is in namespace `hermes`, and the Deployment has `runAsNonRoot`, a read-only root filesystem, all capabilities dropped, `automountServiceAccountToken: false` and no `app.kubernetes.io/name: hermes` label.

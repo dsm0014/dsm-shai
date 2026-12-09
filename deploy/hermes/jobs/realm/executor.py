@@ -25,6 +25,50 @@ ID_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
 PLAN_VERBS_NOT_BUSY = ("plan",)  # a dry run spends nothing and the per-task lock already guards it
 
 
+
+PLAN_MAX_STEPS = 12
+RUN_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]+")
+
+
+def clean(value, limit):
+    """Text from the swarm: control characters become spaces, at most `limit` characters."""
+    return CONTROL.sub(" ", str(value)).strip()[:limit]
+
+
+def bounded_plan(state_dir, run_id, task):
+    """The dry-run plan the swarm left in runs/<run_id>/plan.json, cut to what the realm may show (spec 10): at most PLAN_MAX_STEPS
+    steps, each with an id, a title of at most 80 characters, a tag and the ids it depends on. None when it is missing, unreadable
+    or outside the runs directory. Nothing else of the file is passed on."""
+    if not isinstance(run_id, str) or not RUN_RE.match(run_id) or run_id in (".", ".."):
+        return None
+    base = os.path.realpath(os.path.join(state_dir, "runs"))
+    path = os.path.realpath(os.path.join(base, run_id, "plan.json"))
+    if os.path.dirname(os.path.dirname(path)) != base:
+        return None
+    try:
+        with open(path, encoding="utf-8") as fh:
+            raw = json.load(fh).get("steps")
+    except (OSError, ValueError, AttributeError):
+        return None
+    if not isinstance(raw, list):
+        return None
+    steps = []
+    for st in raw:
+        if not isinstance(st, dict) or not isinstance(st.get("id"), str) or not st["id"]:
+            continue
+        deps = [clean(d, 40) for d in (st.get("deps") or []) if isinstance(d, str)][:PLAN_MAX_STEPS]
+        steps.append({"id": clean(st["id"], 40), "title": clean(st.get("title", st["id"]), 80), "tag": clean(st.get("tag", "normal"), 20), "deps": deps})
+        if len(steps) == PLAN_MAX_STEPS:
+            break
+    return {"task": clean(task, 64) if task else None, "steps": steps}
+
+
+def lines_of(path, **kw):
+    """The lines of a text file, closing it when the loop ends or is left early."""
+    with open(path, **kw) as f:
+        yield from f
+
 def env(name, default=""):
     return os.environ.get(name, default)
 
@@ -41,7 +85,6 @@ def config(overrides=None):
         "ttl": int(env("REALM_COMMAND_TTL", "120") or 120),
         "fresh": int(env("REALM_RUN_FRESH_SECONDS", "3600") or 3600),
         "tick": float(env("REALM_TICK", "1.0") or 1.0),
-        "allow_cron_switch": env("REALM_ALLOW_CRON_SWITCH") == "1",
         "hermes_bin": env("REALM_HERMES_BIN", "hermes"),
         "retention": 86400,
     }
@@ -54,7 +97,7 @@ def parse_top_level(path):
     """Top-level `key: value` scalars of a restricted-YAML task file. Nothing nested, nothing executed."""
     out = {}
     try:
-        for line in open(path, encoding="utf-8"):
+        for line in lines_of(path, encoding="utf-8"):
             if not line or line[0] in " \t#-\n":
                 continue
             k, sep, v = line.partition(":")
@@ -87,7 +130,7 @@ def load_maint_modes(cfg):
     """`owner/name:` sections of repo-maintainer/repos.yaml with their `mode:` value (observe, merge, merge-and-run)."""
     modes, repo = {}, None
     try:
-        for line in open(os.path.join(cfg["jobs"], "repo-maintainer", "repos.yaml"), encoding="utf-8"):
+        for line in lines_of(os.path.join(cfg["jobs"], "repo-maintainer", "repos.yaml"), encoding="utf-8"):
             m = re.match(r"^([A-Za-z0-9._-]+/[A-Za-z0-9._-]+):\s*$", line)
             if m:
                 repo = m.group(1)
@@ -125,8 +168,8 @@ def validate(cmd, catalog, cfg, now=None):
     if now - ts > cfg["ttl"] or ts - now > 60:
         return False, "stale command (older than %ds)" % cfg["ttl"], None
     needs_repo, needs_task, spends = VERBS[verb]
-    if verb in ("maint-suspend", "maint-resume") and not cfg["allow_cron_switch"]:
-        return False, "cron switches are not enabled (needs the Kubernetes API; use make maint-suspend)", None
+    if verb in ("maint-suspend", "maint-resume"):      # spec 12, option C: the realm never changes the maintainer
+        return False, "the realm does not change the maintainer; run make maint-suspend or make maint-resume in dsm-shai", None
     if spends and cmd.get("confirm") is not True:
         return False, "this verb spends Haiku calls and needs confirm:true", None
     entry = None
@@ -154,7 +197,8 @@ def swarm_pids():
         for p in os.listdir("/proc"):
             if p.isdigit() and int(p) != os.getpid():
                 try:
-                    cmd = open("/proc/%s/cmdline" % p, "rb").read().split(b"\0")
+                    with open("/proc/%s/cmdline" % p, "rb") as fh:
+                        cmd = fh.read().split(b"\0")
                 except OSError:
                     continue
                 if any(a.endswith(b"swarm.py") for a in cmd[:4]):
@@ -168,7 +212,7 @@ def fresh_unfinished_runs(cfg, now):
     """Run dirs with a plan, no audit line for their run id, touched within the freshness window (same rule as the server)."""
     done = set()
     try:
-        for line in open(os.path.join(cfg["state"], "audit.jsonl")):
+        for line in lines_of(os.path.join(cfg["state"], "audit.jsonl")):
             try:
                 rid = json.loads(line).get("run_id")
             except ValueError:
@@ -233,7 +277,10 @@ class Executor:
     def start(self, cid, argv, task, log_name):
         os.makedirs(self.cfg["state"], exist_ok=True)
         log = open(os.path.join(self.cfg["state"], log_name), "ab")
-        child = self.popen(argv, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+        try:
+            child = self.popen(argv, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+        finally:
+            log.close()                                   # the child has its own copy of the descriptor
         self.children[cid] = (child, task)
         return child
 
@@ -244,7 +291,7 @@ class Executor:
         path = os.path.join(self.cfg["jobs"], entry["dir"], "task.yaml")
         rid = self.run_id(entry["name"], "plan-")
         self.start(cid, ["bash", self.cfg["swarm_run"], path, "--dry-run", "--run-id", rid], entry["name"], entry["name"] + ".log")
-        self.result(cid, "running", "dry run started (spends nothing); run %s" % rid, run_id=rid)
+        self.result(cid, "running", "dry run started (spends nothing); run %s" % rid, run_id=rid, kind="plan", task=entry["name"])
         return "running"
 
     def do_run(self, cid, cmd, entry, now):
@@ -304,10 +351,16 @@ class Executor:
             msg = {0: "finished ok", 3: "finished: capped"}.get(rc, "exited with code %s" % rc)
             old = {}
             try:
-                old = json.load(open(self.p("results", cid + ".json")))
+                with open(self.p("results", cid + ".json")) as fh:
+                    old = json.load(fh)
             except (OSError, ValueError):
                 pass
-            self.result(cid, "done" if rc in (0, 3) else "failed", msg, **{k: v for k, v in old.items() if k == "run_id"})
+            extra = {k: v for k, v in old.items() if k in ("run_id", "kind", "task")}
+            if old.get("kind") == "plan" and rc == 0:       # a finished dry run carries its plan, bounded (spec 10)
+                plan = bounded_plan(self.cfg["state"], old.get("run_id"), old.get("task"))
+                if plan is not None:
+                    extra["plan"] = plan
+            self.result(cid, "done" if rc in (0, 3) else "failed", msg, **extra)
             del self.children[cid]
 
     def tick(self, now=None):
@@ -325,7 +378,8 @@ class Executor:
             if not ID_RE.match(cid) or os.path.exists(self.p("results", cid + ".json")):
                 continue
             try:
-                cmd = json.load(open(os.path.join(cdir, n)))
+                with open(os.path.join(cdir, n)) as fh:
+                    cmd = json.load(fh)
             except (OSError, ValueError):
                 self.result(cid, "refused", "unreadable command file") if ID_RE.match(cid) else None
                 continue
