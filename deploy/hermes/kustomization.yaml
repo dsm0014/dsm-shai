@@ -96,6 +96,10 @@ configMapGenerator:
   - name: hermes-claude-haiku
     files:
       - claude-haiku.sh=jobs/claude-haiku/claude-haiku.sh
+  # Spec 17 realm executor: /opt/jobs/realm/executor.py, read-only. Tests stay out.
+  - name: hermes-realm-exec
+    files:
+      - executor.py=jobs/realm/executor.py
   # Spec 11 settings. The job fails closed while NIGHTLY_REPO is empty or the token is missing. It points at the
   # private rehearsal copy dsm0014/claude-specter-auto; switch to the real repo only after the rehearsal passes.
   - name: nightly-specter-env
@@ -110,3 +114,7 @@ configMapGenerator:
       - NIGHTLY_MAX_REPOS=5
       - NIGHTLY_MAX_SPECS=3
       - NIGHTLY_WALL_SECONDS=5400
+
+# Spec 17: the realm-exec container and the shared process namespace (deploy/hermes/realm-exec.patch.md).
+patches:
+  - path: realm-exec-patch.yaml
