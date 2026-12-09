@@ -211,3 +211,9 @@ class SkillMarkers(unittest.TestCase):
         task, _ = self.pick("- [ ] [swarm] **A:** edit `docs/a.md`", "- [ ] [swarm-skill:new-spec] **B:** edit `docs/b.md`")
         self.assertEqual(task["files"], ["docs/a.md"])
 
+
+    def test_a_directory_is_not_a_file(self):
+        # a backticked directory (trailing slash) crashed a real run: open() on it raised IsADirectoryError
+        self.assertEqual(pick_task.paths_in("tidy `.specter/policy/` and edit `docs/a.md`"), ["docs/a.md"])
+        task, _ = self.pick("- [ ] [swarm] **A:** edit `.specter/policy/`")
+        self.assertIsNone(task)

@@ -18,6 +18,8 @@ def paths_in(text):
     for m in PATH_RE.findall(text):
         if m.startswith(("http", "make", "git ")):
             continue
+        if m.endswith("/"):
+            continue  # a directory is not a file the worker can write (a trailing slash crashed the run on open(), 2026-12-08)
         if ("/" in m or m in BARE_NAMES or re.search(r"\.[A-Za-z0-9]{1,5}$", m)) and ".." not in m.split("/") and not m.startswith("/"):
             if m not in out and m not in NEVER_WORKER_PATHS:
                 out.append(m)
