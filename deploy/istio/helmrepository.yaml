@@ -3,6 +3,10 @@ kind: HelmRepository
 metadata:
   name: istio
   namespace: flux-system
+# Istio retired the classic HTTP chart repo (istio-release.storage.googleapis.com now
+# returns 403 AccessDenied). Charts are read from the OCI registry instead; the
+# HelmReleases keep chart names and the pinned 1.30.8 version unchanged.
 spec:
+  type: oci
   interval: 1h
-  url: https://istio-release.storage.googleapis.com/charts
+  url: oci://ghcr.io/istio/release/charts
