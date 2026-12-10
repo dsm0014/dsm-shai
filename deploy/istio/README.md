@@ -12,6 +12,10 @@ Ambient, with no sidecars. Sidecars cost roughly 50 to 100 MB per pod, which doe
 - Traffic capture: after enrolment, the ztunnel access log shows `src.workload` and `dst` for Prometheus, kube-state-metrics and the LLM traffic. This is the evidence that the pods' traffic is intercepted.
 - Application checks passed after enrolment: Hermes to LiteLLM, LiteLLM to Ollama, Open WebUI through the ingress, OpenViking memory search, Prometheus scraping.
 
+### WSL keep-alive (2026-12-09)
+
+WSL powers the Debian distro off when its last login session closes. That stops systemd, k3s and every pod, and the mesh then needs the recovery below. `windows/install-keepalive.ps1` registers the Windows scheduled task `WSL-Debian-KeepAlive`, which runs `wsl.exe -d Debian --exec /bin/sleep infinity` at logon and keeps a session open. Check it with `wsl.exe -l -v` (Debian should be Running after a closed terminal) and `powershell.exe -c "Get-ScheduledTask WSL-Debian-KeepAlive"`. A power-off is still possible from a Windows restart or `wsl --shutdown`; the recovery below still applies to those.
+
 ### Restart recovery (after `wsl --shutdown`, 2026-11-16)
 
 - ztunnel does not re-enrol pods that were already running when it restarted. Their access log shows `connection refused` (HBONE, port 15008) or `connection reset by peer` from the clients, and the pod never logs `pod received, starting proxy`.
