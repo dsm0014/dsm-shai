@@ -89,7 +89,7 @@ No GPU memory is used by the stack. The exporter only runs `nvidia-smi`.
 ```sh
 kubectl apply -k deploy/monitoring/extras        # dashboards, alerts, Grafana route
 kubectl apply -k deploy/monitoring/gpu-exporter  # exporter
-kubectl -n istio-system port-forward svc/istio-ingressgateway 8080:80   # then open http://grafana.localhost:8080
+# then open http://grafana.localhost (the gateway is a k3s ServiceLB LoadBalancer on port 80)
 ```
 
 ## Applied through Flux

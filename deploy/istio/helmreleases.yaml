@@ -143,7 +143,9 @@ spec:
       retries: 3
       remediateLastFailure: true
   values:
-    # Traefik is disabled and this gateway is the single entry point (spec 08). ClusterIP keeps it off the LAN;
-    # spec 05 publishes it host-local.
+    # Traefik is disabled and this gateway is the single entry point (spec 08). k3s ServiceLB binds the
+    # LoadBalancer ports (80, 443, 15021) on the node, so http://<name>.localhost works from WSL and, through
+    # WSL2 localhost forwarding, from Windows. WSL2 runs in NAT mode, so the node IP is not on the LAN: this stays
+    # host-local as spec 05 requires. If WSL switches to mirrored networking, revisit this.
     service:
-      type: ClusterIP
+      type: LoadBalancer

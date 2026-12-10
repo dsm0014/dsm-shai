@@ -1,5 +1,5 @@
 # Host-local ingress for the realm UI through the Istio ingress gateway (spec 17), the same pattern as deploy/open-webui/istio.yaml.
-# The gateway Service stays ClusterIP; reach it from the host with a loopback port-forward (deploy/realm/README.md).
+# The gateway Service is a k3s ServiceLB LoadBalancer on port 80 (host-local under WSL2 NAT); see README.
 apiVersion: networking.istio.io/v1
 kind: Gateway
 metadata:
