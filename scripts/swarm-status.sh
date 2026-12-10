@@ -72,6 +72,6 @@ section "Next steps"
 now=$(date -u +%s)
 next_q=$(( (now / 900 + 1) * 900 ))
 echo "  next maintainer tick (every 15 min, UTC): $(date -u -d @$next_q '+%Y-%m-%d %H:%M UTC') in $(( (next_q - now) / 60 )) min"
-echo "  per tick: merges maintainer-approved swarm PRs, then starts repo-work on the first queued task if no swarm PR is open"
+echo "  per tick: merges maintainer-approved swarm PRs, then starts repo-work in every repo with no swarm PR open (in parallel)"
 echo "  health check (every 30 min): $(systemctl --user list-timers dsm-shai-health.timer --no-legend --no-pager 2>/dev/null | head -1 | awk '{print $1" "$2" "$3" "$4" ("$5" "$6")"}')"
 echo "  legacy Hermes cron swarm-repo-work: paused (the maintainer starts repo-work)"

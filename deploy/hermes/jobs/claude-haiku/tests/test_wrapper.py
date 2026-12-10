@@ -52,6 +52,20 @@ class Wrapper(unittest.TestCase):
         self.assertIn("--tools", line)
         self.assertIn("--model haiku", line)
 
+    def test_parallel_calls_are_all_counted(self):
+        self.write_fake("sleep 0.2; cat")
+        with __import__("concurrent.futures").futures.ThreadPoolExecutor(8) as ex:
+            rs = list(ex.map(lambda _: self.run_w(CLAUDE_HAIKU_PARALLEL="8"), range(8)))
+        self.assertEqual([r.returncode for r in rs], [0] * 8)
+        day = [f for f in os.listdir(self.state) if f.startswith("calls-")]
+        self.assertEqual(slurp(os.path.join(self.state, day[0])).strip(), "8", "a parallel call was not counted")
+
+    def test_cap_holds_under_parallel_calls(self):
+        self.write_fake("sleep 0.2; cat")
+        with __import__("concurrent.futures").futures.ThreadPoolExecutor(6) as ex:
+            rs = list(ex.map(lambda _: self.run_w(CLAUDE_HAIKU_PARALLEL="6", CLAUDE_HAIKU_DAILY_CALLS="3"), range(6)))
+        self.assertEqual(sorted(r.returncode for r in rs), [0, 0, 0, 5, 5, 5])
+
     def test_api_key_is_unset_before_the_call(self):
         r = self.run_w(ANTHROPIC_API_KEY="sk-ant-api-must-not-leak", ANTHROPIC_AUTH_TOKEN="x")
         self.assertEqual(r.returncode, 0)
