@@ -18,8 +18,10 @@ while read -r zt node started; do
   enrolled=$($KUBECTL -n istio-system logs "$zt" 2>/dev/null | grep -o 'pod received, starting proxy.*' | grep -o 'name="[^"]*" namespace="[^"]*"' | sort -u || true)
   for ns in $ambient_ns; do
     $KUBECTL -n "$ns" get pods --field-selector="spec.nodeName=$node,status.phase=Running" \
-      -o jsonpath='{range .items[*]}{.metadata.name}{" "}{.status.startTime}{" "}{.spec.hostNetwork}{" "}{.metadata.ownerReferences[0].kind}{"\n"}{end}' 2>/dev/null |
-    while read -r pod pstart hostnet owner; do
+      -o jsonpath='{range .items[*]}{.metadata.name}{"|"}{.status.startTime}{"|"}{.spec.hostNetwork}{"|"}{.metadata.ownerReferences[0].kind}{"\n"}{end}' 2>/dev/null |
+    # "|" separators: hostNetwork is empty for most pods, and whitespace IFS would collapse the empty field and
+    # shift the owner into hostnet, which made every non-host pod look ownerless and skipped (2026-12-09).
+    while IFS='|' read -r pod pstart hostnet owner; do
       [ -n "$pod" ] || continue
       [ "$hostnet" = "true" ] && continue
       [ -n "$owner" ] || continue
