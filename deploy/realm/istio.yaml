@@ -50,3 +50,23 @@ spec:
             principals: ["cluster.local/ns/istio-system/sa/istio-ingressgateway"]
       to:
         - operation: {ports: ["8080"]}
+---
+# Spec 16 (realm observability): Prometheus scrapes GET /api/metrics (ServiceMonitor realm, servicemonitor.yaml). The mesh is
+# ambient (ztunnel, L4 only), so the rule is by principal and port; a path rule needs a waypoint. The route needs no token and
+# exposes no repository names. Nothing else may reach the realm.
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: realm-metrics-from-prometheus
+  namespace: hermes
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: realm
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals: ["cluster.local/ns/monitoring/sa/kube-prometheus-stack-prometheus"]
+      to:
+        - operation: {ports: ["8080"]}
