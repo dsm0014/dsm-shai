@@ -39,16 +39,18 @@ Then add `realm-token.sops.yaml` to `deploy/secrets/kustomization.yaml`, and cop
 
 ## The image
 
-The image is built from `dsm-realm` and pinned by digest. It has no registry, so it is loaded into k3s, the same way as the Hermes image in `scripts/build-hermes-image.sh`. The tag and digest must match `deploy/realm/realm.yaml`.
+The image is built from `dsm-realm` and pinned by digest in `deploy/realm/realm.yaml` (`dsm-shai/realm:TAG@sha256:...`). It has no registry, so it is loaded into k3s. Use the script, not a plain `docker save | ctr images import`:
 
 ```sh
 # from a checkout of dsm0014/dsm-realm, with its Dockerfile
-docker build -t dsm-shai/realm:0.1.0 .
-docker save dsm-shai/realm:0.1.0 | sudo k3s ctr images import -
-sudo k3s ctr images ls | grep dsm-shai/realm     # copy the sha256 digest from the DIGEST column
+docker build -t dsm-shai/realm:0.2.0 .
+# then, from this repo
+scripts/load-realm-image.sh 0.2.0
 ```
 
-Put the 64-hex-digit digest in `deploy/realm/realm.yaml` in place of `REPLACE_WITH_BUILT_DIGEST`, and only then add the stage to `clusters/dsm-shai/kustomization.yaml`. The placeholder is deliberately not a valid digest, so the pod fails to start rather than running an unpinned image.
+Why a script: a plain import registers only `docker.io/dsm-shai/realm:0.2.0`. The kubelet resolves the pinned reference `docker.io/dsm-shai/realm@sha256:...`, which containerd does not know, so the pod sits in ImagePullBackOff. The script saves the image, adds a second entry to the tar's `index.json` for the same manifest named `docker.io/dsm-shai/realm@<digest>` (`scripts/realm_image_tar.py`, tested in `deploy/realm/tests`), and imports it with `sudo /usr/local/bin/k3s ctr images import -`, the only import command the sudo rule allows. It then checks with `sudo /usr/local/bin/k3s ctr images ls` that both names exist, and prints the `image:` line to paste into `realm.yaml`. The digest is the manifest digest from `index.json`, the one containerd reports.
+
+To roll out a new build, put the printed digest and tag in `deploy/realm/realm.yaml` and let Flux apply it. Keep the pin in the `TAG@sha256:...` form; an unpinned tag is not acceptable.
 
 ## Checks
 
