@@ -7,6 +7,7 @@ The realm (spec 17) is the read-mostly view of the swarm and its command server,
 - Deployment `realm`, Service `realm` (port 8080), ServiceAccount `realm` (no RBAC, no token automount).
 - The Hermes data PVC `hermes-home`: read-only at `/opt/data`, and writable only at `/opt/realm-spool` (`subPath: realm`).
 - Ingress: Gateway `realm` for `realm.localhost`, with an AuthorizationPolicy that admits only the Istio ingress gateway.
+- ServiceMonitor `realm` (`/api/metrics`, 30 s) with AuthorizationPolicy `realm-metrics-from-prometheus` (Prometheus principal, port 8080).
 - NetworkPolicy `realm-egress`: DNS, Prometheus on 9090 and the HBONE tunnel. Nothing else.
 
 The realm server executes nothing. It writes command files to the spool and returns 202. The executor reads them, applies the allowlists and the fail-closed rules, and runs the same scripts as `make swarm-*`.

@@ -44,6 +44,7 @@ Give the owner a read-mostly view of the swarm (the quest board, the world snaps
 **Network**
 - Ingress: Gateway `realm` (host `realm.localhost`, port 80) and a VirtualService to `realm.hermes.svc.cluster.local:8080`. The Istio ingress gateway stays ClusterIP, so the UI is reached only through a loopback port-forward, as in `deploy/open-webui/README.md`.
 - AuthorizationPolicy `realm-from-ingress` in namespace `hermes` allows only `cluster.local/ns/istio-system/sa/istio-ingressgateway` on port 8080. The `hermes` deny-all baseline stays in place.
+- Metrics (dsm-realm spec 16): ServiceMonitor `realm` scrapes `GET /api/metrics` (no token) every 30 s, and AuthorizationPolicy `realm-metrics-from-prometheus` lets only `cluster.local/ns/monitoring/sa/kube-prometheus-stack-prometheus` reach realm port 8080. The mesh is ambient (L4), so the rule is by principal and port, not path.
 - NetworkPolicy `realm-egress` allows cluster DNS, Prometheus on port 9090 in the `monitoring` namespace, and the ambient HBONE tunnel on 15008 that every mesh pod needs. Nothing else, including the internet, the egress proxy and LiteLLM.
 
 **The one change to the Hermes pod**
