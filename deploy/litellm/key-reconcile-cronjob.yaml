@@ -1,0 +1,70 @@
+# Reconciles LiteLLM virtual-key model allowlists from Git (deploy/litellm/key-reconcile/keys.json). A key's allowlist lives in
+# Postgres, so this job is the declarative path: Git holds the intent, the job applies it with POST /key/update. Idempotent.
+# It has its own ServiceAccount so the mesh can allow exactly this identity to call the gateway (deploy/istio/policies).
+# The master key comes from litellm-secrets (SOPS, decrypted by Flux); it is never written to the image, the ConfigMap or the logs.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: litellm-key-reconcile
+  namespace: litellm
+automountServiceAccountToken: false
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: litellm-key-reconcile
+  namespace: litellm
+  labels:
+    app.kubernetes.io/name: litellm-key-reconcile
+spec:
+  schedule: "*/30 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0                # a failed pass is reported; the next tick retries
+      activeDeadlineSeconds: 300     # a hung gateway cannot block the next tick (concurrencyPolicy: Forbid)
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: litellm-key-reconcile
+        spec:
+          restartPolicy: Never
+          serviceAccountName: litellm-key-reconcile
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10000
+            runAsGroup: 10000
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: reconcile
+              image: dsm-shai/hermes:v0.23.1-1   # has python3; the repo-maintainer uses the same image
+              imagePullPolicy: IfNotPresent
+              command: ["python3", "-I", "/opt/key-reconcile/reconcile_keys.py"]
+              env:
+                - name: LITELLM_MASTER_KEY
+                  valueFrom: {secretKeyRef: {name: litellm-secrets, key: master-key}}
+                - {name: LITELLM_URL, value: "http://litellm.litellm.svc:4000"}
+                - {name: KEYS_FILE, value: /opt/key-reconcile/keys.json}
+                - {name: PYTHONDONTWRITEBYTECODE, value: "1"}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests: {cpu: 10m, memory: 32Mi}
+                limits: {cpu: 200m, memory: 128Mi}
+              volumeMounts:
+                - {name: key-reconcile, mountPath: /opt/key-reconcile, readOnly: true}
+          volumes:
+            - name: key-reconcile
+              configMap:
+                name: litellm-key-reconcile
+                defaultMode: 0555
+                items:
+                  - {key: reconcile_keys.py, path: reconcile_keys.py}
+                  - {key: keys.json, path: keys.json}
