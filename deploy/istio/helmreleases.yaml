@@ -144,8 +144,9 @@ spec:
       remediateLastFailure: true
   values:
     # Traefik is disabled and this gateway is the single entry point (spec 08). k3s ServiceLB binds the
-    # LoadBalancer ports (80, 443, 15021) on the node, so http://<name>.localhost works from WSL and, through
-    # WSL2 localhost forwarding, from Windows. WSL2 runs in NAT mode, so the node IP is not on the LAN: this stays
+    # LoadBalancer ports (80, 443, 15021) on the node, so http://<name>.localhost works from WSL. Windows localhost
+    # does not reach it (iptables only, no listening socket for WSL2 to forward; see deploy/open-webui/README.md).
+    # WSL2 runs in NAT mode, so the node IP is not on the LAN: this stays
     # host-local as spec 05 requires. If WSL switches to mirrored networking, revisit this.
     service:
       type: LoadBalancer
