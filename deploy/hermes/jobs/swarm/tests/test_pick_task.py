@@ -217,3 +217,57 @@ class SkillMarkers(unittest.TestCase):
         self.assertEqual(pick_task.paths_in("tidy `.specter/policy/` and edit `docs/a.md`"), ["docs/a.md"])
         task, _ = self.pick("- [ ] [swarm] **A:** edit `.specter/policy/`")
         self.assertIsNone(task)
+
+
+class WriteTargets(unittest.TestCase):
+    """Only the files a task writes become worker steps. The etsy Margin calculator task named docs/golive-plan.md and
+    .specter/market/etsy-fees.md as sources; the picker made them edit steps, and the worker replied with prose."""
+
+    MARGIN = ("create the new file `scripts/margin.py`, a standard-library-only module with one pure function "
+              "`price_for_margin(supplier_cost, shipping, target_margin, listing_fee=0.20, etsy_fee_rate=0.10, payment_rate=0.03, "
+              "payment_flat=0.25)` that returns the price from the formula in `docs/golive-plan.md` section 4. Use the fee values in "
+              "`.specter/policy/` and `.specter/market/etsy-fees.md` as the documented defaults and cite them.")
+
+    def test_reference_only_paths_are_not_write_targets(self):
+        self.assertEqual(pick_task.write_paths(self.MARGIN), ["scripts/margin.py"])
+
+    def test_edit_verbs_pick_the_target(self):
+        self.assertEqual(pick_task.write_paths("edit `Makefile` so the test target runs `python3 scripts/check-skills.py`"), ["Makefile"])
+        self.assertEqual(pick_task.write_paths("Rewrite the intro in `docs/a.md`"), ["docs/a.md"])
+
+    def test_without_any_verb_every_eligible_path_still_counts(self):
+        self.assertEqual(pick_task.write_paths("Fix `docs/b.md` too"), ["docs/b.md"])
+        self.assertEqual(pick_task.write_paths("Note `docs/a.md` and `docs/b.md`"), ["docs/a.md", "docs/b.md"])
+
+    def test_pick_uses_write_targets_for_allowed_paths(self):
+        md = "- [ ] [swarm] **Margin calculator (S):** " + self.MARGIN
+        task, _ = pick_task.pick(md)
+        self.assertEqual(task["files"], ["scripts/margin.py"])
+
+
+class AfterDependencies(unittest.TestCase):
+    """`(S, after X)` waits for X. claude-specter's "Run the spec lint" was picked while X (the spec index lint, needs-owner)
+    was unfinished, so its make test edit named a script that did not exist (2026-12-10)."""
+
+    def test_task_waiting_on_an_unfinished_task_is_skipped(self):
+        md = _list("- [ ] [needs-owner] **Spec index lint (S, after the Makefile):** create `scripts/check-specs.py`",
+                   "- [ ] [swarm] **Run the spec lint (S, after the spec index lint):** edit `Makefile`")
+        task, skipped = pick_task.pick(md)
+        self.assertIsNone(task)
+        self.assertEqual(skipped[-1][0], 2)
+        self.assertTrue(skipped[-1][1].startswith("waits on unfinished"))
+
+    def test_task_proceeds_once_its_prerequisite_is_done(self):
+        md = _list("- [x] [swarm] **Spec index lint (S):** create `scripts/check-specs.py`",
+                   "- [ ] [swarm] **Run the spec lint (S, after the spec index lint):** edit `Makefile`")
+        task, _ = pick_task.pick(md)
+        self.assertEqual(task["line"], 2)
+        self.assertEqual(task["files"], ["Makefile"])
+
+    def test_later_task_is_picked_when_an_earlier_one_waits(self):
+        md = _list("- [ ] [needs-owner] **Margin calculator (S):** create `scripts/margin.py`",
+                   "- [ ] [swarm] **Margin tests (S, after Margin calculator):** create `tests/test_margin.py`",
+                   "- [ ] [swarm] **Catalog schema (S):** create `docs/catalog-schema.md`")
+        task, skipped = pick_task.pick(md)
+        self.assertEqual(task["files"], ["docs/catalog-schema.md"])
+        self.assertEqual(skipped[0][0], 2)
