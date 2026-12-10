@@ -24,8 +24,18 @@ def untrusted(label, text):
     return "%s %s\n%s\n%s" % (MARK_OPEN, label, text, MARK_CLOSE)
 
 
+CHAT_ATTEMPTS = 3      # a LiteLLM restart or a mesh gap lasts seconds: three tries, then the task fails as before
+CHAT_RETRY_SLEEP = 5  # seconds to wait after a failed attempt
+
+
+def _retryable(code):
+    """Connection errors (code None), 429 and 5xx are transient. Other statuses (for example 403, a key that may not use the
+    model) cannot be fixed by waiting and fail at once."""
+    return code is None or code == 429 or code >= 500
+
+
 def call_chat(prompt, timeout=180, json_mode=False):
-    """Return (text, usage_dict). Never retried here; the scheduler owns retries."""
+    """Return (text, usage_dict). Up to CHAT_ATTEMPTS tries, sleeping CHAT_RETRY_SLEEP seconds after each transient failure."""
     key = os.environ.get("LITELLM_HERMES_KEY", "")
     max_tokens = int(os.environ.get("SWARM_CHAT_MAX_TOKENS", "8000"))  # thinking is on: a small cap can leave the reply empty
     payload = {"model": "chat", "messages": [{"role": "user", "content": prompt}], "max_tokens": max_tokens}
@@ -34,12 +44,17 @@ def call_chat(prompt, timeout=180, json_mode=False):
     body = json.dumps(payload).encode()
     req = urllib.request.Request(LITELLM + "/chat/completions", data=body,
                                  headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"})
-    try:
-        r = json.load(urllib.request.urlopen(req, timeout=timeout))
-    except urllib.error.HTTPError as e:
-        raise WorkerError("chat HTTP %d" % e.code, e.code)
-    except (urllib.error.URLError, OSError, ValueError) as e:
-        raise WorkerError("chat unreachable: %s" % type(e).__name__)
+    for attempt in range(1, CHAT_ATTEMPTS + 1):
+        try:
+            r = json.load(urllib.request.urlopen(req, timeout=timeout))
+            break
+        except urllib.error.HTTPError as e:
+            err = WorkerError("chat HTTP %d" % e.code, e.code)
+        except (urllib.error.URLError, OSError, ValueError) as e:
+            err = WorkerError("chat unreachable: %s" % type(e).__name__)
+        if attempt == CHAT_ATTEMPTS or not _retryable(err.code):
+            raise err
+        time.sleep(CHAT_RETRY_SLEEP)
     try:
         return (r["choices"][0]["message"].get("content") or "", r.get("usage") or {})
     except (KeyError, IndexError, TypeError, AttributeError):
