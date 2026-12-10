@@ -1,6 +1,6 @@
 # deploy/realm
 
-The realm (spec 17) is the read-mostly view of the swarm and its command server, in namespace `hermes`. The app lives in `dsm0014/dsm-realm`. This directory deploys it. Its executor runs in the Hermes pod as the `realm-exec` container (see `deploy/hermes/realm-exec.patch.md`). Status: **planned**; the Flux stage (`clusters/dsm-shai/realm.yaml`) is not yet listed in `clusters/dsm-shai/kustomization.yaml`.
+The realm (spec 17) is the read-mostly view of the swarm and its command server, in namespace `hermes`. The app lives in `dsm0014/dsm-realm`. This directory deploys it. Its executor runs in the Hermes pod as the `realm-exec` container (see `deploy/hermes/realm-exec.patch.md`). Status: **deployed** by Flux (stage `clusters/dsm-shai/realm.yaml`), image `dsm-shai/realm:0.2.0` pinned by digest.
 
 ## What is deployed
 
