@@ -18,14 +18,7 @@ Open WebUI (spec 05), namespace `open-webui`. Host name `open-webui.localhost`, 
 ## Ingress
 
 - `Gateway open-webui` (selector `istio: ingressgateway`, HTTP port 80, host `open-webui.localhost`) and `VirtualService open-webui` routing to `open-webui.open-webui.svc.cluster.local:8080`. Only Open WebUI is routed. Ollama, OpenViking, LiteLLM and Hermes have no Ingress, Gateway or VirtualService and are ClusterIP only.
-- The `istio-ingressgateway` Service stays ClusterIP. To reach it from the host, run a loopback port-forward:
-
-  ```sh
-  kubectl -n istio-system port-forward svc/istio-ingressgateway 8080:80
-  # then open http://open-webui.localhost:8080 (browsers resolve *.localhost to 127.0.0.1)
-  ```
-
-  `kubectl port-forward` listens on 127.0.0.1 only, so the gateway is not on a LAN interface. The Windows browser reaches it through WSL2 localhost forwarding. Note: this needs a running port-forward process; a persistent host listener would need a different mechanism and is not set up.
+- The `istio-ingressgateway` Service is a `LoadBalancer` served by k3s ServiceLB, which binds ports 80, 443 and 15021 on the node. Open http://open-webui.localhost (browsers resolve `*.localhost` to 127.0.0.1); no port-forward is needed. WSL2 runs in NAT mode, so the node IP is internal to the Windows host and the gateway is not on a LAN interface; the Windows browser reaches it through WSL2 localhost forwarding. (Until 2026-12-09 the Service was ClusterIP and needed `kubectl -n istio-system port-forward svc/istio-ingressgateway 8080:80`.)
 
 ## Verification (done, 2026-11-16, through the ingress)
 
