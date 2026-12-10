@@ -18,3 +18,4 @@ resources:
   - egress.yaml
   - hermes.yaml
   - envhealth-rbac.yaml
+  - realm.yaml

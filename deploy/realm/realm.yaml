@@ -40,9 +40,9 @@ spec:
           type: RuntimeDefault
       containers:
         - name: realm
-          # Built from dsm0014/dsm-realm and loaded into k3s (deploy/realm/README.md). Replace the placeholder with the digest
-          # of the image you loaded before this stage is added to clusters/dsm-shai/kustomization.yaml.
-          image: dsm-shai/realm:0.1.0@sha256:REPLACE_WITH_BUILT_DIGEST
+          # Built from dsm0014/dsm-realm tag v0.2.0 and loaded into k3s (deploy/realm/README.md); pinned by the digest that
+          # `k3s ctr images ls` reports for it.
+          image: dsm-shai/realm:0.2.0@sha256:20ef18e7e7da389bea5ad7cf97e10a6a98293a8eb4bf5feab399ef1118406191
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
