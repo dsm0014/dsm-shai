@@ -59,15 +59,17 @@ class FullRun(unittest.TestCase):
         self.assertEqual(last["status"], "ok", last)
         self.assertEqual(last["reason"], "")
         # chat: never more than two in flight, never a 429
-        self.assertGreaterEqual(env.gateway.chat_calls, 6)
+        # (a step that finds both local slots taken overflows to Haiku, spec 13 amendment 2026-12-10, so local + overflow == 6)
+        over = last["overflow_calls"]
+        self.assertEqual(env.gateway.chat_calls + over, 6)
         self.assertLessEqual(env.gateway.peak, 2)
         self.assertEqual(env.gateway.rejected, 0)
         # haiku: never more than SWARM_HAIKU_PARALLEL (default 2) at once
         starts, peak = env.haiku_events()
-        self.assertEqual(starts, 2)  # planner and merge
+        self.assertEqual(starts, 2 + over)  # planner and merge, plus overflow
         self.assertLessEqual(peak, 2)
         # counts and records
-        self.assertEqual(last["haiku_calls"], 2)
+        self.assertEqual(last["haiku_calls"], 2 + over)
         self.assertEqual(last["chat_calls"], env.gateway.chat_calls)
         self.assertEqual(len(last["steps"]), 7)
         for s in last["steps"]:
