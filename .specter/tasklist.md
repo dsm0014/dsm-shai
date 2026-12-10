@@ -54,8 +54,9 @@ Why: shai should be able to generate art for projects in an automated way. **Not
 
 ## 0d. Spec 17: realm rollout (PR 213 merged the spec and the inert files)
 
-The rollout is done: realm 0.2.0 is pinned by digest and the Flux stage is wired (2026-12-10). What remains is a live check.
+The rollout is done: realm 0.2.0 is pinned by digest and the Flux stage is wired (2026-12-10). What remains is a live check (the other live checks passed 2026-12-10; see specs/17-realm.md).
 
+- [ ] [needs-owner] **Spec 17 live checks left (S):** with one real `swarm-example`, send a second realm `run` within a few seconds of the first (it must be refused `busy`), then a realm `stop` (the swarm must end); and, as a separate run, start a swarm with `make swarm-run` and send a realm `run` (refused `busy`). The example swarm lasts about 25 s.
 - [ ] [needs-owner] **Verify the concurrent-swarm cap (S):** does a second swarm process share the 2-slot local cap? The realm allows one swarm at a time until this is known.
 
 ## 3. Real work I can do without you
