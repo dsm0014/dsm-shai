@@ -8,6 +8,7 @@ import lib, route, verifiers, workers
 
 MAX_PLAN_STEPS = 12
 CHAT_PARALLEL = 2
+STEP_PARALLEL = 4  # default steps in flight per run: the two local slots plus two Haiku overflow slots
 CTX_CHARS = 40000  # about 10K tokens of context per step, under the 16K budget
 
 
@@ -232,6 +233,16 @@ class Run:
             refuse("SWARM_ORCHESTRATOR must be haiku or chat")
         self.haiku_par = envint("SWARM_HAIKU_PARALLEL", 2)
         self.max_steps = int(task.get("max_steps", 12))
+        # Steps in flight at once (spec 13 amendment 2026-12-10, second). Task key max_parallel_steps, else SWARM_STEP_PARALLEL, else 4.
+        # Bounded by what can run: the local slots plus the Haiku slots (only the local slots under SWARM_ORCHESTRATOR=chat, which never
+        # overflows), so the extra steps always have somewhere to go and the daily and per-run Haiku caps still apply per call.
+        try:
+            want = int(task.get("max_parallel_steps") or envint("SWARM_STEP_PARALLEL", STEP_PARALLEL))
+        except (TypeError, ValueError):
+            want = STEP_PARALLEL
+        want = want if want >= 1 else STEP_PARALLEL
+        room = CHAT_PARALLEL + (self.haiku_par if self.orch != "chat" else 0)
+        self.step_par = max(1, min(want, room, MAX_PLAN_STEPS))
         self.max_haiku = int(task.get("max_haiku_calls", 10))
         self.deadline = time.time() + float(task.get("timeout_minutes", 30)) * 60
         self.dir = os.path.join(lib.STATE, "runs", self.id)
@@ -411,7 +422,7 @@ class Run:
     def execute(self, plan, items):
         pending = {s["id"]: s for s in plan["steps"]}
         running, done = {}, set()
-        with cf.ThreadPoolExecutor(max_workers=CHAT_PARALLEL + self.haiku_par) as ex:
+        with cf.ThreadPoolExecutor(max_workers=self.step_par) as ex:
             err = None
             while (pending or running) and err is None:
                 if paused() or lib.disabled_reason(self.orch != "chat"):
