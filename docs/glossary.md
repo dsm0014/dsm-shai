@@ -24,23 +24,4 @@
 
 ## Unlinked terms
 
-- **ambient mesh**
-- **auto_queue**
-- **Flux**
-- **Haiku wrapper**
-- **Hermes**
-- **LiteLLM**
-- **merge**
-- **merge-and-run**
-- **[needs-owner]**
-- **observe**
-- **OpenViking**
-- **orchestrator**
-- **realm**
-- **repo maintainer**
-- **repo-work**
-- **SOPS**
-- **Squid egress proxy**
-- **[swarm]**
-- **swarm**
-- **worker**
+Every term is defined in the list above.
