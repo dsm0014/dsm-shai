@@ -1,0 +1,5 @@
+{
+  "keys": [
+    {"key_alias": "openviking", "models": ["chat", "embed", "vision"]}
+  ]
+}

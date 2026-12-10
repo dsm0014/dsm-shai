@@ -5,8 +5,14 @@ resources:
   - postgres.yaml
   - litellm.yaml
   - egress-networkpolicy.yaml
+  - key-reconcile-cronjob.yaml
 configMapGenerator:
   - name: litellm-config
     files:
       - config.yaml
       - ministral_tools.py
+  # Spec: declarative virtual-key allowlists. The script and the desired state; tests stay out.
+  - name: litellm-key-reconcile
+    files:
+      - reconcile_keys.py=key-reconcile/reconcile_keys.py
+      - keys.json=key-reconcile/keys.json

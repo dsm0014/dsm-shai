@@ -1,3 +1,4 @@
+#!/usr/bin/env bash
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
 export ENVHEALTH_STATE="${ENVHEALTH_STATE:-/opt/data/envhealth}"

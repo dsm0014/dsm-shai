@@ -46,6 +46,7 @@ spec:
               - "cluster.local/ns/openviking/sa/default"
               - "cluster.local/ns/hermes/sa/hermes"
               - "cluster.local/ns/hermes/sa/env-health"   # env-health checks /health/liveliness (spec env-health)
+              - "cluster.local/ns/litellm/sa/litellm-key-reconcile"  # declarative key allowlists (deploy/litellm/key-reconcile)
               - "cluster.local/ns/monitoring/sa/kube-prometheus-stack-prometheus"
       to:
         - operation: {ports: ["4000"]}
