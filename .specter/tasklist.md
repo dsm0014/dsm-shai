@@ -8,7 +8,6 @@ Markers: `[swarm]` = queued for the Hermes swarm (small, one named file; a local
 
 The swarm takes the first eligible task in file order and skips a task whose title says "after X" while a task titled X is still open; the maintainer merges its pull request before the next starts. Only the edited file is in backticks. The worker sees only that file and the Haiku reviewer sees only the diff and the task, so each task states every fact the file needs. The two runbooks failed three local attempts on 2026-12-08 (the reviewer could not confirm the make targets and found a TODO line); they now go to Haiku with the facts written in.
 
-- [ ] [needs-owner] **Glossary without the unlinked list (XS):** edit `docs/glossary.md`: the last section, headed "## Unlinked terms", is a bulleted list of 20 bold term names that repeat the glossary above with no definitions. Keep the heading line "## Unlinked terms" exactly as it is (the swarm's size check requires every heading to survive). Delete the blank line and all 20 bullets under it, and put in their place one blank line and this single line: "Every term is defined in the list above." The result ends with that line. Change nothing else; every other line of the file is copied unchanged.
 
 ## 0a. Left over from the realm rollout (2026-12-10)
 
