@@ -1,0 +1,17 @@
+# Stage "envhealth-rbac": read-only Roles for the env-health ServiceAccount (deploy/envhealth-rbac). No dependsOn: a RoleBinding may
+# name a ServiceAccount that is created later by the hermes stage.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: envhealth-rbac
+  namespace: flux-system
+spec:
+  interval: 10m0s
+  path: ./deploy/envhealth-rbac
+  prune: true
+  wait: false
+  timeout: 5m0s
+  retryInterval: 2m0s
+  sourceRef:
+    kind: GitRepository
+    name: flux-system

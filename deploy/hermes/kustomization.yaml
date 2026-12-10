@@ -6,6 +6,8 @@ resources:
   - egress-networkpolicy.yaml
   - metrics-service.yaml
   - maintainer-cronjob.yaml
+  - envhealth-cronjob.yaml
+  - envhealth-networkpolicy.yaml
 configMapGenerator:
   - name: hermes-config
     files:
@@ -96,6 +98,11 @@ configMapGenerator:
   - name: hermes-claude-haiku
     files:
       - claude-haiku.sh=jobs/claude-haiku/claude-haiku.sh
+  # Env health (2-hourly): /opt/jobs/env-health, read-only. Tests stay out. Stdlib only, no swarm modules needed.
+  - name: hermes-env-health
+    files:
+      - envhealth.py=jobs/env-health/envhealth.py
+      - run.sh=jobs/env-health/run.sh
   # Spec 17 realm executor: /opt/jobs/realm/executor.py, read-only. Tests stay out.
   - name: hermes-realm-exec
     files:

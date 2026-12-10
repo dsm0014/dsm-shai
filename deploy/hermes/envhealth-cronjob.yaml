@@ -1,0 +1,105 @@
+# Environment health (env-health): every two hours the pass checks Flux, hermes, realm, LiteLLM, OpenViking, the Squid egress path,
+# the maintainer and repo-work audit logs and pod health in eight namespaces. It writes /opt/data/envhealth/audit.jsonl and opens one
+# PR per warning (docs/health/ finding file). It merges only PRs whose every file is on the docs/health allowlist and whose checks
+# pass (deploy/hermes/jobs/env-health/README.md). Same shape as maintainer-cronjob.yaml. Kill switches: /opt/data/ESTOP,
+# /opt/data/envhealth/disabled (no action), /opt/data/envhealth/no-merge (no merge).
+#
+# Identity: the pod runs as the env-health ServiceAccount (read-only RBAC in deploy/envhealth-rbac/, Flux stage envhealth-rbac).
+# Its mesh identity is cluster.local/ns/hermes/sa/env-health, which deploy/istio/egress and deploy/istio/policies allow for
+# squid, LiteLLM, OpenViking and realm. The Kubernetes API is reached through the envhealth-apiserver-egress NetworkPolicy.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: env-health
+  namespace: hermes
+  labels:
+    app.kubernetes.io/name: env-health
+automountServiceAccountToken: false    # the token is mounted explicitly below, projected and short-lived
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: env-health
+  namespace: hermes
+  labels:
+    app.kubernetes.io/name: env-health
+spec:
+  schedule: "17 */2 * * *"
+  concurrencyPolicy: Forbid          # one pass at a time
+  startingDeadlineSeconds: 600
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 3
+  suspend: false
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 7500    # same as the maintainer; the script stops itself at ENVHEALTH_WALL_SECONDS (3600)
+      backoffLimit: 0                # a failed pass is reported, not retried in a loop
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: hermes          # matches the hermes NetworkPolicy and the hermes mesh rules
+            app.kubernetes.io/component: env-health # keeps this pod out of the hermes Deployment selectors
+        spec:
+          restartPolicy: Never
+          serviceAccountName: env-health
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10000
+            runAsGroup: 10000
+            fsGroup: 10000
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: env-health
+              image: dsm-shai/hermes:v0.23.1-1
+              imagePullPolicy: IfNotPresent
+              command: ["bash", "/opt/jobs/env-health/run.sh"]
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              env:
+                - name: GITHUB_TOKEN
+                  valueFrom: {secretKeyRef: {name: hermes-github, key: token, optional: true}}
+                - {name: HERMES_HOME, value: /opt/data}
+                - {name: HOME, value: /opt/data/home}
+                - {name: ENVHEALTH_REPO, value: dsm0014/dsm-shai}
+                - {name: ENVHEALTH_WALL_SECONDS, value: "3600"}
+                # Cluster fixes (delete squid or failed Job pods) stay off: the env-health Role has no delete verb.
+                # Setting this to 1 needs a reviewed RBAC change first (see the env-health README, owner decisions).
+                - {name: ENVHEALTH_CLUSTER_FIXES, value: "0"}
+                - {name: HTTPS_PROXY, value: "http://squid.egress-proxy.svc:3128"}
+                - {name: https_proxy, value: "http://squid.egress-proxy.svc:3128"}
+                - {name: NO_PROXY, value: ".svc,.cluster.local,localhost,127.0.0.1,10.42.0.0/16,10.43.0.0/16"}
+                - {name: no_proxy, value: ".svc,.cluster.local,localhost,127.0.0.1,10.42.0.0/16,10.43.0.0/16"}
+              resources:
+                requests: {cpu: 50m, memory: 128Mi}
+                limits: {cpu: "1", memory: 512Mi}
+              volumeMounts:
+                - {name: home, mountPath: /opt/data}
+                - {name: tmp, mountPath: /tmp}
+                - {name: env-health-job, mountPath: /opt/jobs/env-health, readOnly: true}
+                - {name: kube-api-token, mountPath: /var/run/secrets/kubernetes.io/serviceaccount, readOnly: true}
+          volumes:
+            - name: home
+              persistentVolumeClaim: {claimName: hermes-home}
+            - name: tmp
+              emptyDir: {sizeLimit: 512Mi}
+            - name: env-health-job
+              configMap:
+                name: hermes-env-health
+                defaultMode: 0555
+                items:
+                  - {key: envhealth.py, path: envhealth.py}
+                  - {key: run.sh, path: run.sh}
+            - name: kube-api-token
+              projected:
+                defaultMode: 0444
+                sources:
+                  - serviceAccountToken: {path: token, expirationSeconds: 3600}
+                  - configMap: {name: kube-root-ca.crt, items: [{key: ca.crt, path: ca.crt}]}
+                  - downwardAPI:
+                      items:
+                        - {path: namespace, fieldRef: {fieldPath: metadata.namespace}}

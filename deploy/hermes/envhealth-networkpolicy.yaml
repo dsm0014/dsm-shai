@@ -1,0 +1,22 @@
+# Egress for the env-health pod only (NetworkPolicies are additive, so hermes-egress still applies to it). It needs the Kubernetes
+# API to read pods, jobs, cronjobs and kustomizations. Port 6443 is the k3s server port on the node; 10.43.0.1:443 is the
+# kubernetes Service. The 0.0.0.0/0 rule is limited to those ports; narrow it to the node IP once it is known (owner decision).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: envhealth-apiserver-egress
+  namespace: hermes
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/component: env-health
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - ipBlock: {cidr: 10.43.0.1/32}
+      ports:
+        - {protocol: TCP, port: 443}
+    - to:
+        - ipBlock: {cidr: 0.0.0.0/0}
+      ports:
+        - {protocol: TCP, port: 6443}

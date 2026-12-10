@@ -45,6 +45,7 @@ spec:
               - "cluster.local/ns/open-webui/sa/default"
               - "cluster.local/ns/openviking/sa/default"
               - "cluster.local/ns/hermes/sa/hermes"
+              - "cluster.local/ns/hermes/sa/env-health"   # env-health checks /health/liveliness (spec env-health)
               - "cluster.local/ns/monitoring/sa/kube-prometheus-stack-prometheus"
       to:
         - operation: {ports: ["4000"]}
@@ -80,15 +81,30 @@ spec:
         - source:
             principals:
               - "cluster.local/ns/hermes/sa/hermes"
+              - "cluster.local/ns/hermes/sa/env-health"  # env-health checks /health (spec env-health)
               - "cluster.local/ns/litellm/sa/default"   # the LiteLLM MCP gateway (spec 09)
       to:
         - operation: {ports: ["1933"]}
 ---
-# ---- hermes: no inbound services at all
+# ---- hermes: no inbound services at all, except the two read-only health probes below
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
 metadata: {name: deny-all, namespace: hermes}
 spec: {}
+---
+# env-health (every two hours) calls realm's /api/health and nothing else in hermes.
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata: {name: realm-health-from-envhealth, namespace: hermes}
+spec:
+  selector:
+    matchLabels: {app.kubernetes.io/name: realm}
+  action: ALLOW
+  rules:
+    - from:
+        - source: {principals: ["cluster.local/ns/hermes/sa/env-health"]}
+      to:
+        - operation: {ports: ["8080"]}   # L4 only; the path is not checked here (no waypoint)
 ---
 # Spec 11: Prometheus scrapes the nightly job's metrics exporter (port 9101). Nothing else may call the hermes pod.
 apiVersion: security.istio.io/v1
