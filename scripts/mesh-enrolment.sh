@@ -2,7 +2,7 @@
 # Find ambient-mesh pods that ztunnel did not enrol after it last started (the "Restart recovery" gap in deploy/istio/README.md).
 # A pod that was already running when ztunnel restarted is never enrolled: its traffic is plaintext and STRICT mTLS rejects it.
 # Default: report only. --apply deletes the flagged pods so their controllers recreate them (PVCs are kept).
-# Pods on host networking, pods without a controller, and pods in namespaces not labelled istio.io/dataplane-mode=ambient are skipped.
+# Pods on host networking, pods labelled istio.io/dataplane-mode=none, pods without a controller, and pods in namespaces not labelled istio.io/dataplane-mode=ambient are skipped.
 # Usage: bash scripts/mesh-enrolment.sh [--apply]
 set -euo pipefail
 apply=0
@@ -18,10 +18,14 @@ while read -r zt node started; do
   enrolled=$($KUBECTL -n istio-system logs "$zt" 2>/dev/null | grep -o 'pod received, starting proxy.*' | grep -o 'name="[^"]*" namespace="[^"]*"' | sort -u || true)
   for ns in $ambient_ns; do
     $KUBECTL -n "$ns" get pods --field-selector="spec.nodeName=$node,status.phase=Running" \
-      -o jsonpath='{range .items[*]}{.metadata.name}{" "}{.status.startTime}{" "}{.spec.hostNetwork}{" "}{.metadata.ownerReferences[0].kind}{"\n"}{end}' 2>/dev/null |
-    while read -r pod pstart hostnet owner; do
+      -o jsonpath='{range .items[*]}{.metadata.name}{"|"}{.status.startTime}{"|"}{.spec.hostNetwork}{"|"}{.metadata.ownerReferences[0].kind}{"|"}{.metadata.labels.istio\.io/dataplane-mode}{"\n"}{end}' 2>/dev/null |
+    # "|" separators: hostNetwork is empty for most pods, and whitespace IFS would collapse the empty field and
+    # shift the owner into hostnet, which made every non-host pod look ownerless and skipped (2026-12-09).
+    while IFS='|' read -r pod pstart hostnet owner mode; do
       [ -n "$pod" ] || continue
       [ "$hostnet" = "true" ] && continue
+      # Opted out of the mesh on purpose (for example the Prometheus operator): never enrolled, so not a gap.
+      [ "$mode" = "none" ] && continue
       [ -n "$owner" ] || continue
       # Started after ztunnel: enrolled on arrival, so not a gap.
       [[ "$pstart" > "$started" ]] && continue
