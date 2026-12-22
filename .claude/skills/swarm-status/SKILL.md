@@ -37,7 +37,7 @@ Run this only when the script found a problem, and only if the owner asked for r
 
 ## Notes
 
-- The maintainer runs every 15 minutes (`:00`, `:15`, `:30`, `:45` UTC). A tick merges any swarm PR that passes its gates, then starts repo-work on the first queued task if no swarm PR is open.
+- The maintainer runs every 15 minutes (`:00`, `:15`, `:30`, `:45` UTC). A tick merges any swarm PR that passes its gates, then starts repo-work on the first queued task of every repository with no swarm PR open. The repositories run in parallel; the tick waits for all of them.
 - The OpenViking extraction watch exits non-zero on purpose when it finds failed extractions. The script shows its last message on its own line, and that is not an unhealthy pod.
 - Known-safe fixes, which need owner approval before running: `make mesh-enrolment-fix` (deletes ambient pods that ztunnel did not enrol), and removing a kill-switch file on the Hermes pod.
 - The script is `scripts/swarm-status.sh`. The health check that runs every 30 minutes is `scripts/swarm-health.sh`; use its log at `~/.local/state/dsm-shai/swarm-health.log` if the owner asks what it found.

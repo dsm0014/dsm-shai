@@ -1,21 +1,21 @@
 # Task List: Remaining Work
 
-**As of 2026-12-06.** Only work still to do. Legend: `[ ]` not started, `[~]` started. Remove an item when it is done. Sizes: S under an hour, M a session, L several sessions or needs you.
+**As of 2026-12-10.** Only work still to do. Legend: `[ ]` not started, `[~]` started. Remove an item when it is done. Sizes: XS a few lines, S under an hour, M a session, L several sessions or needs you.
 
-Markers: `[swarm]` = queued for the Hermes swarm (small, one named file; the repo maintainer merges what it opens); `[needs-owner]` = not for the swarm (needs the cluster, a second device, a decision, or a file too large for a worker). Section S is the swarm queue; the maintainer's `auto_queue` may add `[swarm]` to short tasks that name one to three small existing files.
-
-## P. Priority (from Hermes's own state, 2026-11-25)
-
-Ordered by what the Hermes state database shows going wrong or being asked for. Work top to bottom.
-
+Markers: `[swarm]` = queued for the Hermes swarm (small, one named file; a local model writes it and Haiku steps in after two closed attempts; the repo maintainer merges what it opens); `[swarm-skill]` = the same, but Haiku writes it from the first attempt (for tasks the local model failed, and for code); `[needs-owner]` = not for the swarm (needs the cluster, a second device, a decision, a change to the swarm's own code, or a file too large for a worker). Section S is the swarm queue; the maintainer's `auto_queue` may add `[swarm]` to short tasks that name one to three small existing files.
 
 ## S. Swarm queue (small tasks the swarm does, one file each)
 
-Order matters only where a task says "after"; the swarm takes the first queued task and the maintainer merges its pull request before the next starts. Only the edited file is in backticks.
+The swarm takes the first eligible task in file order and skips a task whose title says "after X" while a task titled X is still open; the maintainer merges its pull request before the next starts. Only the edited file is in backticks. The worker sees only that file and the Haiku reviewer sees only the diff and the task, so each task states every fact the file needs. The two runbooks failed three local attempts on 2026-12-08 (the reviewer could not confirm the make targets and found a TODO line); they now go to Haiku with the facts written in.
 
-- [ ] [needs-owner] **Tracking a repository (S):** create the new file `docs/tracking-a-repo.md`, a runbook for adding a repository to the swarm: the repo needs a task list at .specter/tasklist.md with the marker legend; add it to SWARM_ALLOWED_REPOS in the swarm-env ConfigMap and MAINT_ALLOWED_REPOS in the maintainer-env ConfigMap, both in deploy/hermes/kustomization.yaml; add a section to deploy/hermes/jobs/repo-maintainer/repos.yaml with a mode (observe, merge, merge-and-run) and caps; the maintainer runs make test on each pull request head, or reports no test command; start with a low merges-per-day cap; enable branch protection on main first; to stop, remove the repo from both allowlists. List the three repositories tracked now (dsm0014/dsm-shai, dsm0014/dsm-realm, dsm0014/claude-specter) with their modes. Relative links only, to files that exist.
 
-- [ ] [needs-owner] **Swarm operations runbook (S):** create the new file `docs/swarm-operations.md`, a one-page runbook: see what the swarm and the maintainer are doing (`make swarm-status`, `make maint-status`), run or plan one task (`make swarm-plan`, `make swarm-run`), stop (`make swarm-stop`, `make maint-suspend`, and `make hermes-pause` with REASON as the emergency stop, `make hermes-resume` to lift it, `make maint-resume`), the kill switches (SWARM_REPO_WORK in the swarm-env ConfigMap, a repo's mode in the maintainer's repos.yaml, removing a repo from the allowlists), where the audit and digest live, and what a failed or closed swarm pull request means (never force-pushed; the maintainer marks a repeatedly failing task [needs-owner]). Relative links only, to files that exist.
+## 0a. Left over from the realm rollout (2026-12-10)
+
+- [ ] [needs-owner] **Re-enrol the gpu-exporter (XS, needs you):** it sits at up=0 after a restart (not re-enrolled in the mesh), so the realm's river reads "GPU memory: unknown". Run `kubectl -n monitoring delete pod -l app.kubernetes.io/name=gpu-exporter`, then check that `up` for the exporter is 1 and the realm's river shows a level. The auto-mode classifier refused the delete for Claude.
+- [ ] [needs-owner] **Hand-off audit events (M, swarm code):** the realm draws a lane mark when the audit has `{"event":"handoff","from","to","ts"}` records; the swarm writes none, so none appear live. Have the swarm write one when a step moves from the local model to Haiku. The swarm may not edit its own code, so this is a `/do-spec` or hand change with offline tests.
+- [ ] [needs-owner] **Picker: "after X" matches its own title (XS, swarm code):** `pick_task.pick` skips a task while any open task's title starts with X, including the waiting task itself, so "Margin calculator tests (S, after Margin calculator)" could never run (etsy-fishing-shop, renamed 2026-12-10). Exclude the task's own line from `unfinished` and add a test.
+- [ ] [needs-owner] **Open pull requests (XS):** #340 (mesh-enrolment parses pod fields with a bar so non-host pods are not skipped) and #332 (env-health flux) are open; the health timer runs mesh-enrolment from the /mnt/c working copy, so merge #340 between the :00 and :30 runs.
+- [ ] [needs-owner] **Remove the leftover worktrees (XS):** `dsm-shai-realm-rollout`, `dsm-shai-realm-scrape` and `dsm-shai-realm-image-load` next to this checkout are merged; remove them with `git worktree remove`.
 
 ## 0. Swarms (specs 12, 13, 14)
 

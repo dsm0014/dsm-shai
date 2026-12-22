@@ -572,8 +572,28 @@ def start_repo_work(settings):
     open(tf, "w").write("name: repo-work-%s\nkind: repo_work\nrepo: %s\ngoal: Complete the next [swarm] task from the repository task list.\n"
                         "max_steps: 6\nmax_haiku_calls: 8\ntimeout_minutes: 60\nmin_chars: 20\n" % (re.sub(r"[^a-z0-9]+", "-", repo.lower()), repo))
     env = dict(os.environ, SWARM_REPO_WORK="1")
-    p = subprocess.run([sys.executable, "-I", os.path.join(SWARM_DIR, "swarm.py"), tf], env=env, capture_output=True, text=True, timeout=envint("MAINT_WORK_TIMEOUT", 7200))
-    return lib.redact((p.stdout.strip().splitlines() or [""])[-1])[:200]
+    out = tf[:-len(".yaml")] + ".out"
+    with open(out, "w") as o, open(out[:-len(".out")] + ".err", "w") as e:
+        # runs start in the same second now, so the run id (its run dir and clone dir) also names the repository
+        run_id = (time.strftime("%Y%m%dT%H%M%S") + "-" + re.sub(r"[^a-z0-9]+", "-", repo.lower()))[:64].rstrip("-")
+        p = subprocess.Popen([sys.executable, "-I", os.path.join(SWARM_DIR, "swarm.py"), tf, "--run-id", run_id], env=env, stdout=o, stderr=e, text=True)
+    return {"proc": p, "out": out, "deadline": time.time() + envint("MAINT_WORK_TIMEOUT", 7200)}
+
+
+def finish_repo_work(work):
+    """Wait for a run started by start_repo_work and return the last line of its output. The maintainer starts every repo's run
+    before it waits for any, so repositories are worked in parallel; it must still wait, because the CronJob pod ends with it."""
+    p = work["proc"]
+    try:
+        p.wait(timeout=max(1, work["deadline"] - time.time()))
+    except subprocess.TimeoutExpired:
+        p.kill(); p.wait()
+        return "repo-work timed out"
+    try:
+        lines = open(work["out"]).read().strip().splitlines()
+    except OSError:
+        lines = []
+    return lib.redact((lines or [""])[-1])[:200]
 
 
 # ---- one repository ----------------------------------------------------------------------------------------------------------
@@ -678,6 +698,12 @@ def preflight():
     return rc
 
 
+def record_run(rep, plan, counters):
+    repo = rep["repo"]
+    audit({"event": "run", "status": "ok", "plan": plan, "repo": repo, "mode": rep["mode"], "merged": rep["merged"], "closed": rep["closed"], "prs": rep["prs"], "haiku_calls": counters["haiku"], "work": rep.get("work", "")})
+    digest("%s %s%s: %d merged, %d closed, %d PRs seen%s" % (repo, rep["mode"], " plan" if plan else "", rep["merged"], rep["closed"], len(rep["prs"]), (", work: " + rep["work"]) if rep.get("work") else ""))
+
+
 def main(argv):
     if argv[:1] == ["--preflight"]:
         return preflight()
@@ -694,7 +720,7 @@ def main(argv):
     os.makedirs(os.path.join(STATE, "locks"), exist_ok=True)
     if os.path.exists(os.path.join(STATE, "disabled")) or os.path.exists(os.path.join(os.environ.get("HERMES_HOME", "/opt/data"), "ESTOP")):
         print("skipped: disabled or hermes paused"); audit({"event": "run", "status": "skipped", "reason": "disabled"}); return 0
-    rc, results, counters = 0, [], {"haiku": 0}
+    rc, results, counters, pending = 0, [], {"haiku": 0}, []
     for repo, settings in repos.items():
         if only and repo != only:
             continue
@@ -712,13 +738,19 @@ def main(argv):
         try:
             rep = maintain_repo(settings, plan, counters)
             results.append(rep)
-            audit({"event": "run", "status": "ok", "plan": plan, "repo": repo, "mode": rep["mode"], "merged": rep["merged"], "closed": rep["closed"], "prs": rep["prs"], "haiku_calls": counters["haiku"], "work": rep.get("work", "")})
-            digest("%s %s%s: %d merged, %d closed, %d PRs seen%s" % (repo, rep["mode"], " plan" if plan else "", rep["merged"], rep["closed"], len(rep["prs"]), (", work: " + rep["work"]) if rep.get("work") else ""))
+            if isinstance(rep.get("work"), dict):  # a repo-work run is going: record this repo once it ends, holding its lock till then
+                pending.append((rep, lock, plan))
+            else:
+                record_run(rep, plan, counters)
         except (Refused, urllib.error.URLError, OSError, KeyError, ValueError) as e:
             audit({"event": "run", "status": "failed", "plan": plan, "repo": repo, "reason": lib.redact("%s: %s" % (type(e).__name__, e))[:200]})
             digest("%s failed: %s: %s" % (repo, type(e).__name__, e)); rc = max(rc, 1)
             if not plan:
                 remember_outcome(repo, None, "", "failed", lib.redact("%s: %s" % (type(e).__name__, e))[:200])
+    for rep, lock, was_plan in pending:
+        rep["work"] = finish_repo_work(rep["work"])
+        record_run(rep, was_plan, counters)
+        lock.close()
     write_metrics()
     if plan:
         print(json.dumps(results, indent=1))

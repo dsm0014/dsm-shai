@@ -13,7 +13,7 @@ metadata:
     app.kubernetes.io/name: repo-maintainer
 spec:
   schedule: "*/15 * * * *"
-  concurrencyPolicy: Forbid          # one pass at a time; the per-repo lock backs this up
+  concurrencyPolicy: Forbid          # one pass at a time (its repo-work runs go in parallel); the per-repo lock backs this up
   startingDeadlineSeconds: 600
   successfulJobsHistoryLimit: 2
   failedJobsHistoryLimit: 3

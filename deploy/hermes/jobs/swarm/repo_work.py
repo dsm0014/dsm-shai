@@ -436,7 +436,7 @@ def main(task, run, swarm, lockf, state_name):
     entry = lib.audit({"task": state_name, "kind": "repo_work", "run_id": run.id, "status": status, "reason": reason, "dry_run": run.dry,
                        "orchestrator": run.orch, "picked": (info or {}).get("text", "")[:120], "files": (info or {}).get("files", []), "pr_url": pr_url,
                        "remembered": remembered, "recalled": len(history), "skill": (skill or {}).get("name"), "skill_sha": (skill or {}).get("sha"),
-                       "steps": run.steps, "chat_calls": run.calls["chat"], "haiku_calls": run.calls["haiku"], "bytes_in": run.bytes["in"],
+                       "steps": run.steps, "chat_calls": run.calls["chat"], "haiku_calls": run.calls["haiku"], "overflow_calls": run.calls["overflow"], "bytes_in": run.bytes["in"],
                        "bytes_out": run.bytes["out"], "chat_tokens": run.chat_tokens, "seconds": int(time.time() - t0)})
     lib.digest("repo-work %s%s%s%s" % (status, " dry-run" if run.dry else "", ": " + reason if reason else "", " " + pr_url if pr_url else ""))
     lib.write_metrics()

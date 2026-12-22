@@ -45,7 +45,11 @@ done
 
 IN="$(mktemp)"; trap 'rm -f "$IN"' EXIT; cat > "$IN"
 bytes=$(wc -c < "$IN"); t0=$(date +%s%3N)
-echo $((n+1)) > "$CNT"
+# Count the call under a lock: callers in parallel (the maintainer starts one repo-work run per repo) must not lose counts.
+exec 7>"$STATE/calls.lock"; flock 7
+n=$(cat "$CNT" 2>/dev/null || echo 0)
+[ "$n" -ge "$DAILY" ] && { flock -u 7; echo "claude-haiku: daily cap $DAILY reached" >&2; audit capped; exit 5; }
+echo $((n+1)) > "$CNT"; flock -u 7
 # --tools "": no tools. Telemetry and auto-update off; settings isolated on the PVC.
 # Default: no tools, text in and text out. Research mode (CLAUDE_HAIKU_WEB=1, spec 15): only WebSearch and WebFetch exist
 # (--tools limits the built-in set; --allowedTools only pre-approves), nothing else can prompt (dontAsk), and the CLI uses the

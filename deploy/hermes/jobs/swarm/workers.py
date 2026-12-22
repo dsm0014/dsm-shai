@@ -17,6 +17,10 @@ class HaikuUnavailable(WorkerError):
     """Disabled flag (4), daily cap (5) or not configured (3): not retryable, the task falls to `capped`."""
 
 
+class ChatBusy(WorkerError):
+    """LiteLLM answered 429 (its `chat` slots are full) and the caller asked not to wait: raised on the first 429, no retry."""
+
+
 def untrusted(label, text):
     while MARK_OPEN in text or MARK_CLOSE in text:  # repeat: removing one marker can splice a new one together
         text = text.replace(MARK_OPEN, "").replace(MARK_CLOSE, "")
@@ -34,8 +38,10 @@ def _retryable(code):
     return code is None or code == 429 or code >= 500
 
 
-def call_chat(prompt, timeout=180, json_mode=False):
-    """Return (text, usage_dict). Up to CHAT_ATTEMPTS tries, sleeping CHAT_RETRY_SLEEP seconds after each transient failure."""
+def call_chat(prompt, timeout=180, json_mode=False, busy_raises=False):
+    """Return (text, usage_dict). Up to CHAT_ATTEMPTS tries, sleeping CHAT_RETRY_SLEEP seconds after each transient failure.
+    With busy_raises, the first 429 raises ChatBusy at once (no sleep, no retry) so the caller can send the call elsewhere;
+    connection errors and 5xx keep the retry behaviour."""
     key = os.environ.get("LITELLM_HERMES_KEY", "")
     max_tokens = int(os.environ.get("SWARM_CHAT_MAX_TOKENS", "8000"))  # thinking is on: a small cap can leave the reply empty
     payload = {"model": "chat", "messages": [{"role": "user", "content": prompt}], "max_tokens": max_tokens}
@@ -49,6 +55,8 @@ def call_chat(prompt, timeout=180, json_mode=False):
             r = json.load(urllib.request.urlopen(req, timeout=timeout))
             break
         except urllib.error.HTTPError as e:
+            if e.code == 429 and busy_raises:
+                raise ChatBusy("chat HTTP 429 (slots full)", 429)
             err = WorkerError("chat HTTP %d" % e.code, e.code)
         except (urllib.error.URLError, OSError, ValueError) as e:
             err = WorkerError("chat unreachable: %s" % type(e).__name__)

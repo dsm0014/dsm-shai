@@ -8,6 +8,7 @@ import lib, route, verifiers, workers
 
 MAX_PLAN_STEPS = 12
 CHAT_PARALLEL = 2
+STEP_PARALLEL = 4  # default steps in flight per run: the two local slots plus two Haiku overflow slots
 CTX_CHARS = 40000  # about 10K tokens of context per step, under the 16K budget
 
 
@@ -232,12 +233,22 @@ class Run:
             refuse("SWARM_ORCHESTRATOR must be haiku or chat")
         self.haiku_par = envint("SWARM_HAIKU_PARALLEL", 2)
         self.max_steps = int(task.get("max_steps", 12))
+        # Steps in flight at once (spec 13 amendment 2026-12-10, second). Task key max_parallel_steps, else SWARM_STEP_PARALLEL, else 4.
+        # Bounded by what can run: the local slots plus the Haiku slots (only the local slots under SWARM_ORCHESTRATOR=chat, which never
+        # overflows), so the extra steps always have somewhere to go and the daily and per-run Haiku caps still apply per call.
+        try:
+            want = int(task.get("max_parallel_steps") or envint("SWARM_STEP_PARALLEL", STEP_PARALLEL))
+        except (TypeError, ValueError):
+            want = STEP_PARALLEL
+        want = want if want >= 1 else STEP_PARALLEL
+        room = CHAT_PARALLEL + (self.haiku_par if self.orch != "chat" else 0)
+        self.step_par = max(1, min(want, room, MAX_PLAN_STEPS))
         self.max_haiku = int(task.get("max_haiku_calls", 10))
         self.deadline = time.time() + float(task.get("timeout_minutes", 30)) * 60
         self.dir = os.path.join(lib.STATE, "runs", self.id)
         self.sem = {"chat": threading.BoundedSemaphore(CHAT_PARALLEL), "haiku": threading.BoundedSemaphore(self.haiku_par)}
         self.lock = threading.Lock()
-        self.calls = {"chat": 0, "haiku": 0}
+        self.calls = {"chat": 0, "haiku": 0, "overflow": 0}
         self.bytes = {"in": 0, "out": 0}
         self.chat_tokens = 0
         self.steps, self.outputs, self.stop = [], {}, False
@@ -254,16 +265,81 @@ class Run:
             else:
                 self.calls["chat"] += 1
             self.bytes["in"] += len(prompt)
+        if tier == "chat" and self.orch != "chat":  # spec 13 amendment 2026-12-10: overflow only when the owner did not choose local-only
+            text = self.chat_or_overflow(prompt, json_mode)
+        else:
+            text = self.call_tier(tier, prompt, json_mode)
+        with self.lock:
+            self.bytes["out"] += len(text)
+        return text
+
+    def call_tier(self, tier, prompt, json_mode=False, busy_raises=False):
         with self.sem[tier]:  # the scheduler is the only flow control; 429s are never used for it
             try:
-                text, usage = workers.call_haiku(prompt) if tier == "haiku" else workers.call_chat(prompt, json_mode=json_mode)
+                text, usage = workers.call_haiku(prompt) if tier == "haiku" else workers.call_chat(prompt, json_mode=json_mode, busy_raises=busy_raises)
             except workers.HaikuUnavailable as e:
                 if tier == "haiku":
                     with self.lock:
                         self.calls["haiku"] -= 1  # a refused call did not reach Anthropic
                 raise Capped(str(e))
         with self.lock:
-            self.bytes["out"] += len(text)
+            self.chat_tokens += int(usage.get("total_tokens", 0) or 0)
+        return text
+
+    def overflow(self, prompt, json_mode):
+        """Send a chat-tier call to Haiku at once because the local slots are full. Returns the text, or None when Haiku may not or
+        cannot take it (max_haiku_calls, daily cap, disabled, no free Haiku slot, a failed call, an unparseable JSON reply); the caller
+        then takes the local path. The call counts as a Haiku call and not as a chat call."""
+        if not self.sem["haiku"].acquire(blocking=False):
+            return None
+        counted = False
+        try:
+            with self.lock:
+                if self.calls["haiku"] >= self.max_haiku:
+                    return None
+                self.calls["haiku"] += 1
+                self.calls["chat"] -= 1  # counted as a chat call by call(); it is a Haiku call now
+                counted = True
+            try:
+                text, _ = workers.call_haiku(prompt)
+            except workers.HaikuUnavailable:
+                with self.lock:  # a refused call did not reach Anthropic
+                    self.calls["haiku"] -= 1
+                    self.calls["chat"] += 1
+                return None
+            except workers.WorkerError:
+                with self.lock:  # the wrapper ran, so the Haiku call stays counted; the local path is a new chat call
+                    self.calls["chat"] += 1
+                return None
+            if json_mode and json_in(text) is None:  # Haiku has no json_mode: the prompt asks for JSON, so check it parses
+                with self.lock:
+                    self.calls["chat"] += 1
+                return None
+            with self.lock:
+                self.calls["overflow"] += 1
+            return text
+        finally:
+            self.sem["haiku"].release()
+
+    def chat_or_overflow(self, prompt, json_mode):
+        if not self.sem["chat"].acquire(blocking=False):  # the swarm's own two slots are taken
+            text = self.overflow(prompt, json_mode)
+            if text is not None:
+                return text
+            self.sem["chat"].acquire()
+        try:
+            try:
+                text, usage = workers.call_chat(prompt, json_mode=json_mode, busy_raises=True)
+            except workers.ChatBusy:  # LiteLLM's slots are taken (extraction, another swarm)
+                text = None
+        finally:
+            self.sem["chat"].release()
+        if text is None:
+            text = self.overflow(prompt, json_mode)
+            if text is not None:
+                return text
+            return self.call_tier("chat", prompt, json_mode)  # old path: wait for the semaphore, retry the 429s
+        with self.lock:
             self.chat_tokens += int(usage.get("total_tokens", 0) or 0)
         return text
 
@@ -346,7 +422,7 @@ class Run:
     def execute(self, plan, items):
         pending = {s["id"]: s for s in plan["steps"]}
         running, done = {}, set()
-        with cf.ThreadPoolExecutor(max_workers=CHAT_PARALLEL + self.haiku_par) as ex:
+        with cf.ThreadPoolExecutor(max_workers=self.step_par) as ex:
             err = None
             while (pending or running) and err is None:
                 if paused() or lib.disabled_reason(self.orch != "chat"):
@@ -438,7 +514,7 @@ def main(argv):
     remembered = run.remember(name, report) if (status == "ok" and not run.dry and report) else False
     entry = lib.audit({"task": name, "run_id": run.id, "status": status, "reason": reason, "dry_run": run.dry,
                        "orchestrator": run.orch, "plan_steps": len(plan["steps"]), "steps": run.steps,
-                       "chat_calls": run.calls["chat"], "haiku_calls": run.calls["haiku"], "bytes_in": run.bytes["in"],
+                       "chat_calls": run.calls["chat"], "haiku_calls": run.calls["haiku"], "overflow_calls": run.calls["overflow"], "bytes_in": run.bytes["in"],
                        "bytes_out": run.bytes["out"], "chat_tokens": run.chat_tokens, "remembered": remembered,
                        "seconds": int(time.time() - t0)})
     lib.digest("%s %s%s%s (chat %d, haiku %d)" % (name, status, " dry-run" if run.dry else "", ": " + reason if reason else "",

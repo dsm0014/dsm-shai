@@ -4,8 +4,11 @@ This guide is for people who write tasks that the swarm picks up.
 
 ## Markers
 
-- Tasks marked [swarm] are eligible for the swarm.
-- Tasks marked [needs-owner] are not picked. They wait for a human owner.
+- Tasks marked [swarm] are eligible for the swarm. A local model writes the file; after two closed attempts Haiku writes it instead.
+- Tasks marked [swarm-skill] are eligible the same way, but Haiku writes the file from the first attempt. Use it for code and for tasks the local model failed.
+- Tasks marked [swarm-skill:NAME] also hand Haiku the text of the skill NAME from the claude-specter repository as instructions. The skill is read, never run.
+- Tasks marked [swarm-deploy] may also edit manifests and mesh or egress configuration.
+- Tasks marked [needs-owner] are not picked. They wait for a human owner. The maintainer adds this marker after three closed attempts.
 
 ## What the picker reads
 
@@ -21,6 +24,14 @@ This guide is for people who write tasks that the swarm picks up.
 - Name the target file in backticks, and name no other file. Every backticked path in a task becomes an allowed path, so a second path would give the swarm access to that file too.
 - Write the rest of the task without backticks. Only the target path and the acceptance command go in backticks.
 - The acceptance command may refer only to the target file.
+
+## What the worker and the reviewer see
+
+The worker sees only the target file, never the rest of the repository, and the reviewer sees only the task and the diff. So write every fact the file needs into the task (exact text, names, numbers, function signatures), and never ask the worker to look something up, because it will guess and the reviewer will close the pull request.
+
+## Order and dependencies
+
+The picker takes the first eligible task in file order. A task whose bold title contains "after X" (for example "(S, after Margin calculator)") is skipped while any open task's title starts with X, so X must not be the start of the waiting task's own title. When a prerequisite is marked [needs-owner], everything after it waits, so write the prerequisite by hand or remove the waiting task.
 
 ## Size and change limits
 

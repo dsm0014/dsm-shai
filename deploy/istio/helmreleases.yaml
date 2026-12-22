@@ -56,6 +56,7 @@ spec:
     profile: ambient
     global:
       platform: k3s
+      hub: docker.io/istio # the 1.30 default, registry.istio.io/release, was retired on 2026-12-16
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -86,6 +87,7 @@ spec:
     profile: ambient
     global:
       platform: k3s
+      hub: docker.io/istio # the 1.30 default, registry.istio.io/release, was retired on 2026-12-16
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -116,6 +118,7 @@ spec:
     profile: ambient
     global:
       platform: k3s
+      hub: docker.io/istio # the 1.30 default, registry.istio.io/release, was retired on 2026-12-16
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -148,5 +151,8 @@ spec:
     # does not reach it (iptables only, no listening socket for WSL2 to forward; see deploy/open-webui/README.md).
     # WSL2 runs in NAT mode, so the node IP is not on the LAN: this stays
     # host-local as spec 05 requires. If WSL switches to mirrored networking, revisit this.
+    # The proxy image comes from istiod's global.hub at injection. The chart default (Always) made a restart depend on
+    # the registry even with the image cached (2026-12-22).
+    imagePullPolicy: IfNotPresent
     service:
       type: LoadBalancer
