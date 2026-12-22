@@ -1,8 +1,8 @@
 # Environment health (env-health): every two hours the pass checks Flux, hermes, realm, LiteLLM, OpenViking, the Squid egress path,
-# the maintainer and repo-work audit logs and pod health in eight namespaces. It writes /opt/data/envhealth/audit.jsonl and opens one
-# PR per warning (docs/health/ finding file). It merges only PRs whose every file is on the docs/health allowlist and whose checks
-# pass (deploy/hermes/jobs/env-health/README.md). Same shape as maintainer-cronjob.yaml. Kill switches: /opt/data/ESTOP,
-# /opt/data/envhealth/disabled (no action), /opt/data/envhealth/no-merge (no merge).
+# the maintainer and repo-work audit logs and pod health in eight namespaces. When something stays broken it opens one PR per root
+# cause with a manifest change that fixes it; when the cluster is healthy it opens nothing and closes its own open PRs. It never
+# merges and never changes the cluster (deploy/hermes/jobs/env-health/README.md). Kill switches: /opt/data/ESTOP,
+# /opt/data/envhealth/disabled.
 #
 # Identity: the pod runs as the env-health ServiceAccount (read-only RBAC in deploy/envhealth-rbac/, Flux stage envhealth-rbac).
 # Its mesh identity is cluster.local/ns/hermes/sa/env-health, which deploy/istio/egress and deploy/istio/policies allow for
@@ -67,9 +67,6 @@ spec:
                 - {name: HOME, value: /opt/data/home}
                 - {name: ENVHEALTH_REPO, value: dsm0014/dsm-shai}
                 - {name: ENVHEALTH_WALL_SECONDS, value: "3600"}
-                # Cluster fixes (delete squid or failed Job pods) stay off: the env-health Role has no delete verb.
-                # Setting this to 1 needs a reviewed RBAC change first (see the env-health README, owner decisions).
-                - {name: ENVHEALTH_CLUSTER_FIXES, value: "0"}
                 - {name: HTTPS_PROXY, value: "http://squid.egress-proxy.svc:3128"}
                 - {name: https_proxy, value: "http://squid.egress-proxy.svc:3128"}
                 - {name: NO_PROXY, value: ".svc,.cluster.local,localhost,127.0.0.1,10.42.0.0/16,10.43.0.0/16"}

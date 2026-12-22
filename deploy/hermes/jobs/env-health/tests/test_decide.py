@@ -1,198 +1,148 @@
-"""Decision logic for env-health: findings, the plan, failed-job targets and the parsers (offline)."""
+"""Decision logic of env-health: what counts as broken, the grouping into causes, and the plan (offline)."""
 import unittest
 
-from helpers import envhealth as eh
-
-NOW = 1_800_000_000
-HEALTHY_HTTP = {"realm": 200, "litellm": 200, "openviking": 200}
+from helpers import envhealth as eh, cond, job, pod, raw, resolve, ZTUNNEL_RESTARTED, ZTUNNEL_FRESH
 
 
-def pod(name, phase="Running", owner=None, labels=None, waiting=None):
-    meta = {"name": name, "labels": labels or {}}
-    if owner:
-        meta["ownerReferences"] = [{"kind": owner[0], "name": owner[1]}]
-    st = {"phase": phase}
-    if waiting:
-        st["containerStatuses"] = [{"state": {"waiting": {"reason": waiting}}}]
-    return {"metadata": meta, "status": st}
+def keys(r):
+    return [c["key"] for c in resolve(r)]
 
 
-def job(name, cron, succeeded=0, failed=0, created="2026-12-09T00:00:00Z"):
-    return {"metadata": {"name": name, "creationTimestamp": created, "ownerReferences": [{"kind": "CronJob", "name": cron}]},
-            "status": {"succeeded": succeeded, "failed": failed}}
+class Healthy(unittest.TestCase):
+    """Nothing here may lead to a PR."""
+
+    def quiet(self, r):
+        problems, _, unknown = eh.find_problems(r)
+        self.assertEqual((problems, unknown), ([], []))
+        self.assertEqual(eh.find_causes(problems, r), [])
+
+    def test_all_healthy(self):
+        self.quiet(raw())
+
+    def test_leftover_failed_pods_are_history(self):
+        self.quiet(raw(
+            pods={"hermes": [pod("m-1-x", "Failed", ("Job", "m-1"))], "ollama": [pod("ollama-old", "Failed", ("ReplicaSet", "ollama-1")), pod("ollama-new")]},
+            jobs={"hermes": [job("m-1", "m", failed=1, created="2026-12-22T01:00:00Z"), job("m-2", "m", succeeded=1, created="2026-12-22T02:00:00Z")]},
+            cronjobs={"hermes": [{"metadata": {"name": "m"}}]}))
+
+    def test_ztunnel_restart_alone_is_no_problem(self):
+        self.quiet(raw(pods={"istio-system": [ZTUNNEL_RESTARTED]}))
+
+    def test_running_cronjob_pod_is_no_problem(self):
+        self.quiet(raw(pods={"hermes": [pod("m-3-x", "Pending", ("Job", "m-3"), waiting="ContainerCreating")]}))
+
+    def test_extraction_watch_is_a_note(self):
+        r = raw(jobs={"openviking": [job("w-1", "openviking-extraction-watch", failed=1)]},
+                cronjobs={"openviking": [{"metadata": {"name": "openviking-extraction-watch"}}]})
+        problems, notes, _ = eh.find_problems(r)
+        self.assertEqual(problems, [])
+        self.assertEqual(len(notes), 1)
 
 
-def raw(**kw):
-    ready = {"metadata": {"name": "h"}, "status": {"phase": "Running", "conditions": [{"type": "Ready", "status": "True"}]}}
-    base = {"now": NOW, "flux": [], "hermes_pods": [ready],
-            "http": dict(HEALTHY_HTTP), "squid": "HTTP/1.1 200 Connection established",
-            "maintainer_entries": [{"event": "run", "status": "ok", "ts": NOW - 600}],
-            "swarm_entries": [], "pods": {ns: [] for ns in eh.NAMESPACES},
-            "jobs": {ns: [] for ns in eh.NAMESPACES}, "cronjobs": {ns: [] for ns in eh.NAMESPACES}}
-    base.update(kw)
-    return base
+class Broken(unittest.TestCase):
+    def incident(self):
+        """2026-12-22: ztunnel restarted, LiteLLM could not reach Postgres, six stages waited, and the gateway image was gone."""
+        wait = "dependency 'flux-system/litellm' is not ready"
+        return raw(
+            http={"realm": 200, "litellm": "error: ConnectionResetError", "openviking": "error: ConnectionResetError"},
+            flux=[cond("litellm", "health check failed after 15m0s"), cond("hermes", wait), cond("realm", wait)],
+            maintainer_entries=[{"event": "run", "status": "failed", "ts": 1_800_000_000 - 60, "reason": "URLError"}],
+            pods={"litellm": [pod("litellm-abc-1", waiting="CrashLoopBackOff", message="back-off", started="2026-12-10T01:00:00Z")],
+                  "istio-system": [ZTUNNEL_RESTARTED, pod("istio-ingressgateway-1", waiting="ImagePullBackOff",
+                                   message="403 Forbidden", image="registry.istio.io/release/proxyv2:1.30.8-distroless")]})
 
+    def test_the_2026_12_22_incident_is_two_causes_not_ten(self):
+        c = resolve(self.incident())
+        self.assertEqual([(x["key"], x["fix"]) for x in c], [("mesh-gap", "mesh"), ("image-pull-istio-system", "haiku")])
+        self.assertEqual(len(c[0]["problems"]), 7)
+        self.assertIn("403 Forbidden", c[1]["problems"][0]["message"])
 
-def by_key(findings):
-    return {f["key"]: f for f in findings}
+    def test_mesh_gap_not_blamed_with_a_fresh_ztunnel(self):
+        r = self.incident()
+        r["pods"]["istio-system"] = [ZTUNNEL_FRESH]
+        self.assertEqual(keys(r), ["pod-litellm"])
+
+    def test_mesh_gap_not_blamed_for_a_new_pod(self):
+        r = self.incident()
+        r["pods"]["litellm"] = [pod("litellm-new-1", waiting="CrashLoopBackOff", started="2026-12-23T00:00:00Z")]
+        self.assertNotIn("mesh-gap", keys(r))
+
+    def test_key_survives_a_new_pod_name(self):
+        a = raw(pods={"litellm": [pod("litellm-a", waiting="CrashLoopBackOff")]})
+        b = raw(pods={"litellm": [pod("litellm-b", ready=False)]})
+        self.assertEqual(keys(a), keys(b))
+
+    def test_squid(self):
+        r = raw(squid="HTTP/1.1 503 Service Unavailable",
+                maintainer_entries=[{"event": "run", "status": "failed", "ts": 1_800_000_000 - 60}])
+        c = resolve(r)
+        self.assertEqual([(x["key"], x["fix"], len(x["problems"])) for x in c], [("squid", "squid", 2)])
+
+    def test_flux_failure_of_its_own(self):
+        r = raw(flux=[cond("realm", "kustomize build failed: bad yaml"), cond("x", "dependency 'flux-system/realm' is not ready")])
+        self.assertEqual(keys(r), ["flux-realm"])
+
+    def test_failing_cronjob(self):
+        r = raw(jobs={"litellm": [job("k-1", "k", succeeded=1, created="2026-12-22T01:00:00Z"), job("k-2", "k", failed=1, created="2026-12-22T02:00:00Z")]},
+                cronjobs={"litellm": [{"metadata": {"name": "k"}}]})
+        self.assertEqual(keys(r), ["cronjob-k"])
+
+    def test_checks_that_cannot_run_are_unknown(self):
+        problems, _, unknown = eh.find_problems(raw(flux=None, hermes_pods=None, pods={"hermes": None}))
+        self.assertEqual(problems, [])
+        self.assertEqual(unknown, ["flux", "hermes", "pods-hermes"])
 
 
 class Parsers(unittest.TestCase):
     def test_connect_status(self):
         self.assertEqual(eh.parse_connect_status("HTTP/1.1 200 Connection established"), 200)
-        self.assertEqual(eh.parse_connect_status("HTTP/1.1 503 Service Unavailable"), 503)
         self.assertIsNone(eh.parse_connect_status("error: ConnectionRefusedError"))
         self.assertIsNone(eh.parse_connect_status(""))
 
-    def test_flux(self):
-        items = [{"metadata": {"name": "a"}, "status": {"conditions": [{"type": "Ready", "status": "True"}]}},
-                 {"metadata": {"name": "b"}, "status": {"conditions": [{"type": "Ready", "status": "False"}]}},
-                 {"metadata": {"name": "c"}, "status": {}}]
-        self.assertEqual(eh.flux_not_ready(items), ["b", "c"])
-
-    def test_pod_problem(self):
-        self.assertIsNone(eh.pod_problem(pod("p", "Running")))
-        self.assertIsNone(eh.pod_problem(pod("p", "Succeeded")))
-        self.assertEqual(eh.pod_problem(pod("p", "Failed")), "Error")
-        self.assertEqual(eh.pod_problem(pod("p", "Running", waiting="CrashLoopBackOff")), "CrashLoopBackOff")
-        self.assertEqual(eh.pod_problem(pod("p", "Pending")), "Pending")
-
-    def test_hermes_ready(self):
-        ready = {"status": {"phase": "Running", "conditions": [{"type": "Ready", "status": "True"}]}}
-        notready = {"status": {"phase": "Running", "conditions": [{"type": "Ready", "status": "False"}]}}
-        self.assertTrue(eh.hermes_ready([notready, ready]))
-        self.assertFalse(eh.hermes_ready([notready]))
-        self.assertFalse(eh.hermes_ready([]))
-
     def test_maintainer_status(self):
-        self.assertEqual(eh.maintainer_status([], NOW)[0], "unknown")
-        self.assertEqual(eh.maintainer_status([{"event": "run", "status": "ok", "ts": NOW - 60}], NOW)[0], "ok")
-        self.assertEqual(eh.maintainer_status([{"event": "run", "status": "failed", "ts": NOW - 60, "reason": "x"}], NOW)[0], "warn")
-        self.assertEqual(eh.maintainer_status([{"event": "run", "status": "ok", "ts": NOW - 3 * 3600}], NOW)[0], "warn")
-        self.assertEqual(eh.maintainer_status([{"event": "pass", "status": "ok", "ts": NOW}], NOW)[0], "unknown")
+        now = 1_800_000_000
+        for entries, level in (([], "unknown"), ([{"event": "run", "status": "ok", "ts": now - 60}], "ok"),
+                               ([{"event": "run", "status": "failed", "ts": now - 60}], "warn"),
+                               ([{"event": "run", "status": "ok", "ts": now - 3 * 3600}], "warn")):
+            self.assertEqual(eh.maintainer_status(entries, now)[0], level)
 
     def test_repo_work_failures_window(self):
         runs = [{"kind": "repo_work", "status": "failed"}] * 4 + [{"kind": "repo_work", "status": "ok"}]
         self.assertEqual(eh.repo_work_failures(runs), (4, 5))
-        self.assertEqual(eh.repo_work_failures([{"kind": "other", "status": "failed"}]), (0, 0))
-
-
-class FailedJobs(unittest.TestCase):
-    def test_old_failed_pods_of_cronjob_with_succeeded_latest_run(self):
-        jobs = [job("c-1", "c", failed=1, created="2026-12-09T01:00:00Z"),
-                job("c-2", "c", failed=1, created="2026-12-09T02:00:00Z"),
-                job("c-3", "c", succeeded=1, created="2026-12-09T03:00:00Z")]
-        cron = [{"metadata": {"name": "c"}, "spec": {"failedJobsHistoryLimit": 1}}]
-        pods = [pod("c-1-x", "Failed", ("Job", "c-1")), pod("c-2-x", "Failed", ("Job", "c-2")),
-                pod("c-3-x", "Succeeded", ("Job", "c-3"))]
-        # newest job succeeded; failed jobs newest first are c-2, c-1; history 1 keeps c-2 and deletes c-1
-        self.assertEqual(eh.failed_job_targets(jobs, cron, pods), ["c-1-x"])
-
-    def test_no_targets_when_latest_run_failed(self):
-        jobs = [job("c-1", "c", failed=1, created="2026-12-09T01:00:00Z"),
-                job("c-2", "c", failed=1, created="2026-12-09T02:00:00Z")]
-        cron = [{"metadata": {"name": "c"}, "spec": {"failedJobsHistoryLimit": 0}}]
-        pods = [pod("c-1-x", "Failed", ("Job", "c-1")), pod("c-2-x", "Failed", ("Job", "c-2"))]
-        self.assertEqual(eh.failed_job_targets(jobs, cron, pods), [])
-
-    def test_never_targets_non_job_or_non_error_pods(self):
-        jobs = [job("c-1", "c", failed=1, created="2026-12-09T01:00:00Z"), job("c-2", "c", succeeded=1, created="2026-12-09T02:00:00Z")]
-        cron = [{"metadata": {"name": "c"}, "spec": {"failedJobsHistoryLimit": 0}}]
-        pods = [pod("c-1-x", "Failed", ("Job", "c-1")), pod("c-1-running", "Running", ("Job", "c-1")),
-                pod("loose", "Failed"), pod("rs-pod", "Failed", ("ReplicaSet", "c-1"))]
-        self.assertEqual(eh.failed_job_targets(jobs, cron, pods), ["c-1-x"])
-
-    def test_deletable_guards(self):
-        self.assertTrue(eh.deletable(pod("s", labels={"app.kubernetes.io/name": "squid"}), "delete-squid-pod", "egress-proxy"))
-        self.assertFalse(eh.deletable(pod("s", labels={"app.kubernetes.io/name": "squid"}), "delete-squid-pod", "hermes"))
-        self.assertFalse(eh.deletable(pod("h", labels={"app.kubernetes.io/name": "hermes"}), "delete-squid-pod", "egress-proxy"))
-        self.assertTrue(eh.deletable(pod("j", "Failed", ("Job", "x")), "delete-failed-job-pods", "hermes"))
-        self.assertFalse(eh.deletable(pod("j", "Running", ("Job", "x")), "delete-failed-job-pods", "hermes"))
-        self.assertFalse(eh.deletable(pod("j", "Failed"), "delete-failed-job-pods", "hermes"))
-        self.assertFalse(eh.deletable(pod("j", "Failed", ("Job", "x")), "something-else", "hermes"))
-
-
-class Evaluate(unittest.TestCase):
-    def test_all_healthy(self):
-        f = by_key(eh.evaluate(raw()))
-        self.assertEqual({v["status"] for k, v in f.items() if k != "mesh"}, {"ok"})
-        self.assertEqual(f["mesh"]["status"], "unknown")
-
-    def test_squid_failure_is_a_fix_class_with_squid_targets(self):
-        sq = pod("squid-abc", labels={"app.kubernetes.io/name": "squid"})
-        f = by_key(eh.evaluate(raw(squid="error: ConnectionRefusedError", pods={"egress-proxy": [sq]})))
-        self.assertEqual(f["squid"]["status"], "warn")
-        self.assertEqual(f["squid"]["fix"], "delete-squid-pod")
-        self.assertEqual(f["squid"]["targets"], ["egress-proxy/squid-abc"])
-
-    def test_squid_failure_without_pod_has_no_fix(self):
-        f = by_key(eh.evaluate(raw(squid="HTTP/1.1 502 Bad Gateway", pods={"egress-proxy": []})))
-        self.assertEqual(f["squid"]["status"], "warn")
-        self.assertIsNone(f["squid"]["fix"])
-
-    def test_unreachable_collectors_are_unknown_not_warn(self):
-        f = by_key(eh.evaluate(raw(flux=None, hermes_pods=None, pods={"hermes": None})))
-        self.assertEqual(f["flux"]["status"], "unknown")
-        self.assertEqual(f["hermes"]["status"], "unknown")
-        self.assertEqual(f["pods-hermes"]["status"], "unknown")
-
-    def test_unhealthy_service_and_pods_with_job_fix(self):
-        jobs = {"hermes": [job("c-1", "c", failed=1, created="2026-12-09T01:00:00Z"),
-                           job("c-2", "c", succeeded=1, created="2026-12-09T02:00:00Z")]}
-        cron = {"hermes": [{"metadata": {"name": "c"}, "spec": {"failedJobsHistoryLimit": 0}}]}
-        pods = {"hermes": [pod("c-1-x", "Failed", ("Job", "c-1"))]}
-        f = by_key(eh.evaluate(raw(http={"realm": 503, "litellm": 200, "openviking": 200}, pods=pods, jobs=jobs, cronjobs=cron)))
-        self.assertEqual(f["realm"]["status"], "warn")
-        self.assertEqual(f["pods-hermes"]["status"], "warn")
-        self.assertEqual(f["pods-hermes"]["fix"], "delete-failed-job-pods")
-        self.assertEqual(f["pods-hermes"]["targets"], ["hermes/c-1-x"])
-
-    def test_repo_work_threshold(self):
-        bad = [{"kind": "repo_work", "status": "failed"}] * 5
-        self.assertEqual(by_key(eh.evaluate(raw(swarm_entries=bad)))["repo-work"]["status"], "warn")
-        self.assertEqual(by_key(eh.evaluate(raw(swarm_entries=bad[:2])))["repo-work"]["status"], "ok")
 
 
 class Plan(unittest.TestCase):
-    def warn(self, key, fix=None, targets=None):
-        return {"key": key, "status": "warn", "detail": "d", "fix": fix, "targets": targets or []}
+    NOW = 1_800_000_000
 
-    def test_one_pr_per_warning_and_fix_carried(self):
-        acts = eh.plan([self.warn("squid", "delete-squid-pod", ["egress-proxy/s"]), self.warn("realm")], set(), {}, NOW)
-        prs = [a for a in acts if a["kind"] == "pr"]
-        self.assertEqual([a["key"] for a in prs], ["squid", "realm"])
-        self.assertEqual(prs[0]["fix"], "delete-squid-pod")
-        self.assertEqual(prs[0]["targets"], ["egress-proxy/s"])
+    def why(self, n=1, open_keys=frozenset(), handled=None):
+        return [w for _, w in eh.plan([{"key": "k%d" % i} for i in range(n)], open_keys, handled or {}, self.NOW)]
 
-    def test_no_second_pr_while_one_is_open(self):
-        acts = eh.plan([self.warn("squid")], {"squid"}, {}, NOW)
-        self.assertEqual(acts, [{"kind": "skip", "key": "squid", "why": "PR already open"}])
+    def test_act_or_skip(self):
+        self.assertEqual(self.why(), [None])
+        self.assertEqual(self.why(open_keys={"k0"}), ["PR already open"])
+        self.assertEqual(self.why(open_keys=None), ["open PRs unknown"])
+        self.assertIn("cooldown", self.why(handled={"k0": self.NOW - 60})[0])
+        self.assertEqual(self.why(handled={"k0": self.NOW - eh.COOLDOWN_SECONDS - 1}), [None])
+        self.assertEqual(self.why(n=5).count(None), eh.MAX_PRS_PER_PASS)
 
-    def test_cooldown(self):
-        acts = eh.plan([self.warn("squid")], set(), {"squid": NOW - 60}, NOW)
-        self.assertEqual(acts[0]["kind"], "skip")
-        acts = eh.plan([self.warn("squid")], set(), {"squid": NOW - eh.COOLDOWN_SECONDS - 1}, NOW)
-        self.assertEqual(acts[0]["kind"], "pr")
+    def test_only_causes_seen_twice(self):
+        self.assertEqual(eh.confirmed([{"key": "a"}, {"key": "b"}], [{"key": "b", "x": 1}, {"key": "c"}]), [{"key": "b", "x": 1}])
 
-    def test_unknown_open_prs_open_nothing(self):
-        acts = eh.plan([self.warn("squid")], None, {}, NOW)
-        self.assertEqual(acts[0]["kind"], "skip")
+    def pr(self, ref, repo=eh.REPO, title="env-health: x"):
+        return {"title": title, "head": {"ref": ref, "repo": {"full_name": repo}}}
 
-    def test_per_pass_cap(self):
-        fs = [self.warn("k%d" % i) for i in range(5)]
-        acts = eh.plan(fs, set(), {}, NOW)
-        self.assertEqual(sum(1 for a in acts if a["kind"] == "pr"), eh.MAX_PRS_PER_PASS)
+    def test_pr_key(self):
+        self.assertEqual(eh.pr_key(self.pr("env-health/pods-hermes-202612100817")), "pods-hermes")
+        self.assertIsNone(eh.pr_key(self.pr("env-health/pods-hermes-202612100817", repo="someone/fork")))
+        self.assertIsNone(eh.pr_key(self.pr("swarm/x-202612100817")))
+        self.assertIsNone(eh.pr_key(self.pr("env-health/my-own-branch")))
+        self.assertIsNone(eh.pr_key(self.pr("env-health/a-202612100817", title="mine")))
 
-    def test_ok_and_unknown_findings_do_nothing(self):
-        fs = [{"key": "a", "status": "ok", "detail": "", "fix": None, "targets": []},
-              {"key": "b", "status": "unknown", "detail": "", "fix": None, "targets": []}]
-        self.assertEqual(eh.plan(fs, set(), {}, NOW), [])
-
-    def test_pr_key_and_paths(self):
-        self.assertEqual(eh.pr_key("env-health: pods-hermes"), "pods-hermes")
-        self.assertIsNone(eh.pr_key("swarm: x"))
-        self.assertEqual(eh.finding_path("pods-hermes", "2026-12-09"), "docs/health/2026-12-09-pods-hermes.md")
-        self.assertTrue(eh.path_allowed(eh.finding_path("Pods/Hermes!", "2026-12-09")))
+    def test_stale_prs(self):
+        a, b = self.pr("env-health/a-202612100817"), self.pr("env-health/b-202612100817")
+        mine = self.pr("feat/env-health")
+        self.assertEqual(eh.stale_prs([a, b, mine], [{"key": "a"}], []), [b])
+        self.assertEqual(eh.stale_prs([a, b], [], ["flux"]), [])      # a blind pass closes nothing
 
 
 if __name__ == "__main__":
