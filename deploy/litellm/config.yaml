@@ -19,6 +19,13 @@ model_list:
       model: ollama_chat/qwen2.5vl:3b
       api_base: http://ollama.ollama.svc:11434
       timeout: 180
+  - model_name: hermes                      # spec 21: the Hermes AGENT (it has a terminal), not a bare model. Only the open-webui key may use it.
+    litellm_params:
+      model: openai/hermes
+      api_base: http://hermes-api.hermes.svc:8642/v1
+      api_key: os.environ/HERMES_API_KEY
+      timeout: 900                          # one agent turn is several chat calls plus tool runs
+      stream_timeout: 900
 
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY

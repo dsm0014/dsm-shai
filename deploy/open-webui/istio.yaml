@@ -15,6 +15,7 @@ spec:
         protocol: HTTP
       hosts:
         - open-webui.localhost
+        - "*.ts.net"          # spec 21: tailscale serve keeps the tailnet Host header; the wildcard keeps the real name out of this public repo
 ---
 apiVersion: networking.istio.io/v1
 kind: VirtualService
@@ -24,6 +25,7 @@ metadata:
 spec:
   hosts:
     - open-webui.localhost
+    - "*.ts.net"
   gateways:
     - open-webui/open-webui
   http:

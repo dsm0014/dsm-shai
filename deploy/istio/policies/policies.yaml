@@ -87,7 +87,7 @@ spec:
       to:
         - operation: {ports: ["1933"]}
 ---
-# ---- hermes: no inbound services at all, except the two read-only health probes below
+# ---- hermes: no inbound calls except the explicit rules below
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
 metadata: {name: deny-all, namespace: hermes}
@@ -107,7 +107,7 @@ spec:
       to:
         - operation: {ports: ["8080"]}   # L4 only; the path is not checked here (no waypoint)
 ---
-# Spec 11: Prometheus scrapes the nightly job's metrics exporter (port 9101). Nothing else may call the hermes pod.
+# Spec 11: Prometheus scrapes the nightly job's metrics exporter (port 9101).
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
 metadata: {name: hermes-metrics-from-prometheus, namespace: hermes}
@@ -120,6 +120,20 @@ spec:
         - source: {principals: ["cluster.local/ns/monitoring/sa/kube-prometheus-stack-prometheus"]}
       to:
         - operation: {ports: ["9101"]}
+---
+# Spec 21: LiteLLM calls the Hermes API server (port 8642) for the model alias "hermes". Nothing else may.
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata: {name: hermes-api-from-litellm, namespace: hermes}
+spec:
+  selector:
+    matchLabels: {app.kubernetes.io/name: hermes}
+  action: ALLOW
+  rules:
+    - from:
+        - source: {principals: ["cluster.local/ns/litellm/sa/default"]}
+      to:
+        - operation: {ports: ["8642"]}
 ---
 # ---- open-webui: only the Istio ingress gateway
 apiVersion: security.istio.io/v1

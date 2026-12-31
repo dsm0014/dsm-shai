@@ -47,3 +47,20 @@ sudo systemctl daemon-reload && sudo systemctl enable --now gateway-forward
 ```
 
 Check with `systemctl status gateway-forward` and `journalctl -u gateway-forward`. If the gateway Service is ever recreated with a new ClusterIP, set `Environment=GATEWAY_FORWARD_TARGET=<ip>:80` in the unit.
+
+# Tailscale (user service, spec 21)
+
+`tailscaled.service` runs Tailscale without root, in userspace networking mode, and publishes Open WebUI to the tailnet over HTTPS. The binaries are the official static build from https://pkgs.tailscale.com/stable/ (check the published sha256) in `~/.local/bin`. They do not update themselves.
+
+```sh
+mkdir -p -m 700 ~/.local/share/tailscale
+cp scripts/systemd/tailscaled.service ~/.config/systemd/user/
+systemctl --user daemon-reload && systemctl --user enable --now tailscaled
+alias ts='tailscale --socket=$XDG_RUNTIME_DIR/tailscaled.sock'
+ts up --hostname=dsm-shai --accept-dns=false      # prints a login link
+ts serve --bg http://127.0.0.1:80                 # needs gateway-forward.service (above)
+ts serve status                                   # shows the https://<name>.ts.net address
+```
+
+- Do not use `tailscale funnel`: it publishes to the internet.
+- **Limit the open ports.** In userspace mode, tailscaled forwards an incoming tailnet connection on any port to the same port on WSL's 127.0.0.1. Loopback-only services (Ollama on 11434, for example) are therefore reachable from your other tailnet devices. Restrict this node to port 443 in the tailnet access controls.

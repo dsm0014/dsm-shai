@@ -1,0 +1,11 @@
+[Unit]
+Description=Tailscale node agent (userspace networking, no root)
+After=network-online.target
+
+[Service]
+ExecStart=%h/.local/bin/tailscaled --tun=userspace-networking --statedir=%h/.local/share/tailscale --socket=%t/tailscaled.sock --port=0
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
