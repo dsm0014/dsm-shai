@@ -1,5 +1,6 @@
 {
   "keys": [
-    {"key_alias": "openviking", "models": ["chat", "embed", "vision"]}
+    {"key_alias": "openviking", "models": ["chat", "embed", "vision"]},
+    {"key_alias": "open-webui", "models": ["chat", "vision", "hermes"]}
   ]
 }

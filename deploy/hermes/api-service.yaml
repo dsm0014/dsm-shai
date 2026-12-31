@@ -1,0 +1,12 @@
+# Spec 21: the Hermes API server (OpenAI-compatible). The only caller is LiteLLM (mesh policy hermes-api-from-litellm), with a bearer key.
+apiVersion: v1
+kind: Service
+metadata:
+  name: hermes-api
+  namespace: hermes
+  labels: {app.kubernetes.io/name: hermes-api}
+spec:
+  type: ClusterIP
+  selector: {app.kubernetes.io/name: hermes}
+  ports:
+    - {name: http, port: 8642, targetPort: api}

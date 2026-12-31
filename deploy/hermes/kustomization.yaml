@@ -5,6 +5,7 @@ resources:
   - hermes.yaml
   - egress-networkpolicy.yaml
   - metrics-service.yaml
+  - api-service.yaml
   - maintainer-cronjob.yaml
   - envhealth-cronjob.yaml
   - envhealth-networkpolicy.yaml

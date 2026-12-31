@@ -67,6 +67,8 @@ spec:
           # Skip the s6 /init (root PID 1). The init container has already set ownership and seeded config.
           command: ["/opt/hermes/docker/main-wrapper.sh"]
           args: ["gateway", "run"]             # headless: long-lived foreground gateway (recommended for containers)
+          ports:
+            - {name: api, containerPort: 8642}  # spec 21
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true       # tested 2026-11-16: only /tmp, /opt/data and /workspace are written
@@ -83,6 +85,17 @@ spec:
                 secretKeyRef:
                   name: hermes-secrets
                   key: openviking-key
+            # Spec 21: OpenAI-compatible API server on 8642, called only by LiteLLM (mesh policy hermes-api-from-litellm). It starts
+            # only when the key is present, so a missing Secret leaves the gateway as it was.
+            - name: API_SERVER_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: hermes-api
+                  key: api-key
+                  optional: true
+            - {name: API_SERVER_HOST, value: "0.0.0.0"}
+            - {name: API_SERVER_PORT, value: "8642"}
+            - {name: API_SERVER_MODEL_NAME, value: "hermes"}
             - name: GITHUB_TOKEN                # spec 11: optional, so the pod starts without it; the job fails closed
               valueFrom:
                 secretKeyRef:

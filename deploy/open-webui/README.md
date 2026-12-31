@@ -8,7 +8,7 @@ Open WebUI (spec 05), namespace `open-webui`. Host name `open-webui.localhost`, 
 
 ## Configuration
 
-- `OPENAI_API_BASE_URL=http://litellm.litellm.svc:4000/v1`, key from `open-webui-secrets` (virtual key `open-webui`, allowlist `chat` and `vision`, budget 20, 120 rpm). `/api/models` lists only those two.
+- `OPENAI_API_BASE_URL=http://litellm.litellm.svc:4000/v1`, key from `open-webui-secrets` (virtual key `open-webui`, allowlist `chat`, `vision` and, since spec 21, `hermes`, set in `deploy/litellm/key-reconcile/keys.json`; budget 20, 120 rpm). `hermes` is the agent with its tools, not a bare model.
 - Ollama is not used directly (`ENABLE_OLLAMA_API=False`). No cloud model endpoint.
 - `WEBUI_AUTH=True`, `ENABLE_SIGNUP=False`: the first account becomes admin, and later signups return 403. `WEBUI_SECRET_KEY` is from the same Secret.
 - `ENABLE_WEB_SEARCH=False`: the SearXNG decision is **skip** (the spec default). No SearXNG resources exist.

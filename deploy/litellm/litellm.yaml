@@ -36,6 +36,12 @@ spec:
                   key: db-password
             - name: DATABASE_URL
               value: postgresql://litellm:$(DB_PASSWORD)@postgres.litellm.svc:5432/litellm
+            - name: HERMES_API_KEY              # spec 21: model "hermes"; the same value as Secret hermes-api in namespace hermes
+              valueFrom:
+                secretKeyRef:
+                  name: litellm-hermes-api
+                  key: api-key
+                  optional: true
             - name: DISABLE_ADMIN_UI
               value: "true"
           resources:
