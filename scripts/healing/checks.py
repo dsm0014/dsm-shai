@@ -24,7 +24,7 @@ OK, BROKEN, NOT_CONFIGURED, OFF, STARTING, UNKNOWN = "ok", "broken", "not_config
 
 # Deployments that the watchdog may restart. Nothing that holds a database (Postgres, Prometheus), nothing of Flux, Istio or k3s.
 RESTARTABLE = {"hermes/hermes", "hermes/hermes-next", "hermes/hermes-tasks", "hermes/realm", "openviking/openviking", "litellm/litellm",
-               "open-webui/open-webui", "ollama/ollama", "egress-proxy/squid", "ops/ops", "monitoring/gpu-exporter"}
+               "open-webui/open-webui", "ollama/ollama", "egress-proxy/squid", "ops/ops", "monitoring/gpu-exporter", "ops/canary"}
 # A restart cannot help these: the pod cannot even be created from its manifest.
 NO_RESTART_REASONS = ("ImagePullBackOff", "ErrImagePull", "InvalidImageName", "ErrImageNeverPull", "CreateContainerConfigError",
                       "CreateContainerError", "Pending", "Unschedulable")
@@ -35,6 +35,9 @@ MIN_FREE_GB = {"/": 50, "/mnt/c": 30}                    # the backup refuses to
 BACKUP_MAX_AGE, DRILL_MAX_AGE, HEARTBEAT_MAX_AGE = 26 * HOUR, 35 * DAY, 10 * 60
 MODEL_STUCK_AFTER = 15 * 60
 LOGIN_WARN_DAYS = 5
+# Two parts that do nothing, for the monthly fire drill (drill.py). The watchdog repairs them even in report-only mode: that is the drill.
+CANARY_UNIT = "dsm-shai-canary.service"
+CANARIES = ("unit:" + CANARY_UNIT, "service:ops/canary")
 # (deployment, the listener it may use): who can test the egress proxy, in this order. Never hermes-next: that is the owner's private chat,
 # and the watchdog only looks at whether its pod is ready.
 PROXY_CLIENTS = (("hermes", 3128), ("hermes-tasks", 3130))
@@ -357,14 +360,16 @@ def check_remote_control(now):
 
 def check_units():
     out = []
-    for unit, fix in (("hermes-control.service", "restart-unit hermes-control.service"), ("tailscaled.service", None), ("ollama-forward.socket", None)):
+    for unit, fix in (("hermes-control.service", "restart-unit hermes-control.service"), ("tailscaled.service", None), ("ollama-forward.socket", None),
+                      (CANARY_UNIT, "restart-unit " + CANARY_UNIT)):
         code, text, _ = run(["systemctl", "--user", "show", unit, "-p", "LoadState", "-p", "ActiveState"])
         props = dict(l.split("=", 1) for l in text.splitlines() if "=" in l)
         key = "unit:" + unit
         if code or not props:
             out.append(result(key, UNKNOWN, "systemd does not answer"))
         elif props.get("LoadState") != "loaded":
-            out.append(result(key, NOT_CONFIGURED, unit + " is not installed"))
+            if unit != CANARY_UNIT:
+                out.append(result(key, NOT_CONFIGURED, unit + " is not installed"))
         elif props.get("ActiveState") in ("active", "activating", "reloading"):
             out.append(result(key, OK, unit + " runs"))
         else:
@@ -441,6 +446,37 @@ def check_backups(now, offsite_configured=None):
     return out + [drill]
 
 
+def check_scheduled(now):
+    """The audits, the full test and the drill (job.py): one that failed, one that did not run and one that never ended are all faults."""
+    import job
+    code, text, _ = run(["systemctl", "--user", "list-unit-files", "dsm-shai-job@*.timer", "--no-legend", "--plain"])
+    if code not in (0, 1):
+        return [result("scheduled-jobs", UNKNOWN, "systemd does not answer")]
+    on = {l.split("@", 1)[1].split(".timer")[0] for l in text.splitlines() if "@" in l and l.split()[1:2] == ["enabled"]}
+    runs, out = job.last_runs(now - 70 * DAY), []
+    seen = {n: t for n, t in common.read_json("jobs-seen.json", {}).items() if n in on}     # when a timer was first seen: it gets one period to run
+    fresh = dict(seen, **{n: int(now) for n in on if n not in seen})
+    if fresh != common.read_json("jobs-seen.json", {}):
+        common.write_json("jobs-seen.json", fresh)
+    paused = common.read_json("paused.json", None)
+    for name, (_, _, oldest, longest, _) in job.JOBS.items():
+        key, look = "scheduled:" + name, "journalctl --user -u dsm-shai-job@%s -n 50" % name
+        start, end = runs.get(name, (None, None))
+        last = start["at"] if start else fresh.get(name, now)
+        if name not in on:
+            continue
+        if start and not end and now - last > longest:
+            out.append(result(key, BROKEN, "the job %s started %s ago and never finished" % (name, age_text(now - last)), None, look))
+        elif now - last > oldest and not paused:
+            out.append(result(key, BROKEN, "the job %s has not run for %s" % (name, age_text(now - last)), None, look))
+        elif end and not end["ok"]:
+            out.append(result(key, BROKEN, "the job %s: %s" % (name, end["text"][:700]), None, look))
+    missing = sorted(set(job.JOBS) - on)
+    if missing:
+        out.append(result("scheduled-jobs", NOT_CONFIGURED, "no timer installed for: " + ", ".join(missing)))
+    return out or [result("scheduled-jobs", OK, "%d jobs ran on time" % len(on))]
+
+
 def check_pause():
     p = common.read_json("paused.json", None)
     return [result("autonomous-work", OFF, "paused since %s" % time.strftime("%b %d %H:%M", time.localtime(p.get("at", 0))), None, "bash scripts/pause-all.sh --resume")] if p else []
@@ -469,7 +505,8 @@ def run_all(now=None):
         out += guarded("flux", check_flux, flux) if flux else [result("flux", UNKNOWN, "cannot list the Flux objects")]
         out += guarded("mesh", check_mesh) + guarded("squid", check_proxy, items) + guarded("model", check_model, items or [], now)
     for name, check, args in (("disk", check_disk, ()), ("gpu", check_gpu, ()), ("remote-control", check_remote_control, (now,)), ("units", check_units, ()),
-                              ("telegram", check_telegram, ()), ("heartbeat", check_heartbeat, (now,)), ("backups", check_backups, (now,)), ("pause", check_pause, ())):
+                              ("telegram", check_telegram, ()), ("heartbeat", check_heartbeat, (now,)), ("backups", check_backups, (now,)),
+                              ("scheduled-jobs", check_scheduled, (now,)), ("pause", check_pause, ())):
         out += guarded(name, check, *args)
     return out
 

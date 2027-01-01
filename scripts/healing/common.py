@@ -98,7 +98,7 @@ def lock(name, wait=0):
 
 SECRET_RE = re.compile(r"gh[pousr]_\w{20,}|github_pat_\w{20,}|sk-[\w-]{16,}|\b\d{8,10}:[\w-]{30,}|eyJ[\w-]{10,}\.[\w.-]{10,}"
                        r"|(?i:bearer|token|password|secret|api[_-]?key)[\"']?\s*[=:]\s*[\"']?[^\s\"',;]{6,}"
-                       r"|[\w.+-]+@[\w-]+\.[\w.-]+|[\w.-]+\.ts\.net|AGE-SECRET-KEY-\w+")
+                       r"|[\w.+-]+@(?:[\w-]+\.)+[A-Za-z]{2,}\b|[\w.-]+\.ts\.net|AGE-SECRET-KEY-\w+")
 
 
 def redact(text):

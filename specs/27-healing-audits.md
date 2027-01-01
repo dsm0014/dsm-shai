@@ -29,6 +29,27 @@ Phase 5 of the redesign approved on 2027-01-01. Scripts do the checking, Claude 
 - The CronJobs are not suspended, because Flux would undo that. They start, see the emergency stop, and end.
 - In `hermes-next` only the stop switch is used. Its sessions are not read.
 
+### Part C: capped Claude runs, diagnosis, audits, tests
+
+**One wrapper.** `scripts/claude-run.sh` is the only way that a script on this PC starts Claude.
+- 3 runs a day, at most 2 of them audits, so one is always left for a repair. One run at a time. It refuses while work is paused.
+- Claude gets the tools Read, Glob and Grep for one folder, and Edit and Write only for a diagnosis. No shell, network, cluster, plugins, hooks, memory or CLAUDE.md. Flags: `--restricted --safe-mode --strict-mcp-config --tools <list>`. No flag that skips permission checks.
+- `claude-runs.jsonl` records the start and end of each run, with its cost figure. The plan-use audit and the digest read it.
+- `claude -p` uses the plan login from `claude /login`. An `ANTHROPIC_API_KEY` in the environment would win over it, so the wrapper passes no keys on. `--bare` ignores the plan login and needs an API key. Anthropic's documentation says `--bare` will become the default for `-p` in a future release; then these runs stop working, and the failure is reported.
+- The swarm in the live Hermes pod has its own wrapper (`claude-haiku.sh`) and its own daily cap. It is **not** part of the 3. The audit shows its count. It goes away with the swarm in phase 6.
+
+**Diagnosis.** When the two repairs did not help, `HEAL_MODE=auto` is set and nothing is paused, the watchdog starts `diagnose.py` (at most once a day per fault).
+- The script, not Claude, reads the cluster, redacts what it read and puts it into a new worktree. Claude (Opus) reads that as data.
+- Collected: status, events, disk, memory, and the logs of the Flux controllers. Never collected: anything of `hermes-next`, and logs of services that can quote a chat or show visited sites.
+- The script checks the change: existing `deploy/**.yaml` files only, at most 4 files and 120 lines, no secrets, permissions, policies, namespaces, Flux files, security settings or addresses, and the repository's checks pass. Then it opens a pull request on a `diagnosis/` branch, which no automation merges. Anything else is refused and the worktree is kept.
+- The explanation goes to Telegram and to `~/.local/state/dsm-shai/diagnoses/`, not into the pull request, because this repository is public.
+
+**Scheduled jobs.** `job.py` runs the audits, the full test and the drill (times in `scripts/systemd/README.md`) and records a start and an end. The watchdog reports a job that failed, never ended or did not run, all in the same way.
+
+**Fire drill.** Two canaries that do nothing: a user service and the deployment `ops/canary`. The drill breaks both, and the real watchdog must repair them and send the message. The canaries are repaired in report-only mode too. This proves the machinery, not the repair of Hermes, the model, the proxy or Remote Control.
+
+**Independent review.** Prompt and setup steps are in `docs/independent-review.md`. The owner creates it.
+
 ### One repairer
 | Checker | Until now | From this spec |
 |---|---|---|
@@ -53,6 +74,15 @@ Part A, tested 2027-01-01:
 - [x] Pause, live on `hermes-tasks` only (2027-01-01): about 2 s; new tasks are refused; resume restores it; a stop set by hand before the pause is still there after the resume.
 - [ ] Pause, live: a delegated task that is running stops. Waits for a moment when the model trial does not need the GPU.
 - [ ] `/pause` from the chat, on everything. (Owner, or the coordinator at a quiet moment: it also stops the live Hermes.)
+- [x] Claude's limits, live (2027-01-01, Claude Code 2.1.358): on the plan login with no key in the environment, it could read and write its folder, and was refused `/etc/hostname` and a file outside. It had exactly the 5 file tools, and ignored the folder's CLAUDE.md.
+- [x] One real diagnosis, live, for an invented fault: 22 s, and it said correctly that nothing was broken and proposed no change.
+- [x] On a fake Claude: the cap, the reserved repair run, refusal while paused, a run that hangs, and six kinds of forbidden change that are not proposed.
+- [x] Security and plan-use audits, live and read-only. All 18 kustomizations were equal to git, and a changed test copy was reported as drift.
+- [ ] The full test, live. Waits for the model trial to leave the GPU.
+- [ ] The fire drill, live, with both canaries installed. (After the merge.)
+- [ ] The drill's message arrives on the owner's Telegram. (Needs the bot.)
+- [ ] The memory audit and the memory part of the full test. Written against the relay of spec 24, never run against it.
+- [ ] The phase 5 gate: a dead Hermes, a stuck model, a blocked proxy and a stopped Remote Control, live. Passed on fakes only.
 - [ ] The timer has run for a clean period in report-only mode, and then `HEAL_MODE=auto` is set.
 - [ ] `/fix` answers from the chat.
 - [ ] An alert arrives on the owner's Telegram. (Needs the bot.)

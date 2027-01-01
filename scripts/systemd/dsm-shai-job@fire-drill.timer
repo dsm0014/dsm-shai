@@ -1,0 +1,10 @@
+[Unit]
+Description=dsm-shai job fire-drill: monthly, the 3rd
+
+[Timer]
+OnCalendar=*-*-03 12:10:00
+Persistent=true
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target

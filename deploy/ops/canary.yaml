@@ -1,0 +1,50 @@
+# Spec 27: does nothing. The monthly fire drill makes it "not ready" by creating /tmp/broken, and the watchdog must restart it.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: canary
+  namespace: ops
+  labels: {app.kubernetes.io/name: canary}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: canary}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: canary}
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 1
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10000
+        runAsGroup: 10000
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: canary
+          image: docker.io/library/busybox:1.37.0
+          command: ["sleep", "infinity"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          resources:
+            requests: {cpu: 1m, memory: 4Mi}
+            limits: {cpu: 50m, memory: 16Mi}
+          readinessProbe:
+            exec: {command: ["test", "!", "-e", "/tmp/broken"]}
+            periodSeconds: 10
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: tmp
+          emptyDir: {medium: Memory, sizeLimit: 1Mi}
+---
+# No network at all.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: canary-no-network, namespace: ops}
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: canary}
+  policyTypes: ["Ingress", "Egress"]
