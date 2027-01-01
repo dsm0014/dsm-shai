@@ -1,6 +1,6 @@
 # Spec 22 — Model Slot Status and Release
 
-**Status:** IN PROGRESS (built; live checks open)
+**Status:** DONE (verified live 2027-01-01)
 
 ## Purpose
 
@@ -16,6 +16,6 @@ Free a stuck model slot, and see why a chat hangs, from the phone. Depends on sp
 
 ## Acceptance Criteria
 
-- [ ] `status` and `free` answer through LiteLLM with the `open-webui` key.
-- [ ] `free` during a long generation leaves Ollama idle.
-- [ ] A pod other than LiteLLM cannot connect to `ops.ops.svc:8080`.
+- [x] `status` and `free` answer through LiteLLM with the `open-webui` key.
+- [x] `free` during a long generation leaves Ollama idle.
+- [x] A pod other than LiteLLM cannot connect to `ops.ops.svc:8080`.
