@@ -3,6 +3,7 @@ kind: Kustomization
 namespace: monitoring
 resources:
   - alerts.yaml
+  - job-alerts.yaml
   - grafana-route.yaml
   - nightly-alerts.yaml
   - swarm-alerts.yaml

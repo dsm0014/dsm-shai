@@ -1,0 +1,13 @@
+[Unit]
+Description=dsm-shai heartbeat to the outside monitor (spec 23)
+# Skipped without an error until scripts/setup-heartbeat.sh has written this file.
+ConditionPathExists=%h/.config/dsm-shai/heartbeat.env
+
+[Service]
+Type=oneshot
+TimeoutStartSec=55
+# One start and one stop line a minute would fill the journal. The script's own failures are still logged.
+LogLevelMax=notice
+SyslogLevel=warning
+Environment=PATH=/home/dsm0014/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/bin/bash /mnt/c/Users/danth/Code/dsm-shai/scripts/heartbeat.sh

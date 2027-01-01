@@ -20,6 +20,7 @@ spec:
   suspend: false
   jobTemplate:
     spec:
+      ttlSecondsAfterFinished: 172800   # Kubernetes removes the finished Job, and its pod, after 2 days
       activeDeadlineSeconds: 7500    # a little over MAINT_WALL_SECONDS (7200)
       backoffLimit: 0                # a failed pass is reported, not retried in a loop
       template:

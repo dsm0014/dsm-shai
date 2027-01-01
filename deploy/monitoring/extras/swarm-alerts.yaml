@@ -16,10 +16,5 @@ spec:
           annotations:
             summary: "Last swarm run failed or was capped"
             description: "Check /opt/data/swarm/digest.log and audit.jsonl in the hermes pod (make swarm-status)."
-        - alert: SwarmStale
-          # Only once a run has succeeded; a swarm that never ran writes 0 and is covered by SwarmLastRunFailed.
-          expr: (time() - swarm_last_success_timestamp > 3 * 86400) and swarm_last_success_timestamp > 0
-          for: 10m
-          labels: {severity: warning}
-          annotations:
-            summary: "Swarm has not succeeded for 3 days"
+        # There is no "no success for N days" rule: with no eligible task the swarm correctly does nothing. A swarm that is no longer
+        # started at all shows up as MaintainerStale, since the maintainer starts it.

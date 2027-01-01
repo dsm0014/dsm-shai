@@ -25,7 +25,7 @@ Status as of 2026-11-20. "DONE" means every acceptance criterion is verified. "P
 | 20 | [Richer Task-List Workloads](./20-richer-task-workloads.md) | PLANNED | Proposed: read-only context files, task dependencies, one repair round, skill follow-ups with a depth limit; five owner decisions open. Nothing built. |
 | 21 | [Hermes from the Phone (Tailscale and Open WebUI)](./21-hermes-phone-access.md) | IN PROGRESS | Manifests written; live checks open |
 | 22 | [Model Slot Status and Release](./22-ops-slot-control.md) | DONE | Verified live 2027-01-01 |
-| 23 | [Safety Net: Off-PC Backup and Alerts](./23-safety-net.md) | IN PROGRESS | Off-PC copy and restore drill built and tested 2027-01-01. Open: first scheduled copy and drill, alerts (part B) |
+| 23 | [Safety Net: Off-PC Backup and Alerts](./23-safety-net.md) | IN PROGRESS | Off-PC copy, restore drill and alerts built and tested 2027-01-01. Open: first scheduled copy and drill; the owner's Telegram bot and outside monitor, then the live test alert |
 
 ## Measured footprint (2026-11-16)
 

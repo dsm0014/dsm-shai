@@ -30,9 +30,7 @@ text="[$mark] $title"
 # Retries cover refused connections and 5xx, not a wrong token.
 reply="$(printf 'url = "%s/bot%s/sendMessage"\ndata-urlencode = "chat_id=%s"\n' "$API" "$token" "$chat" \
   | curl -sS -K - --max-time 20 --retry 3 --retry-connrefused --data-urlencode "text@"<(printf '%s' "${text:0:3800}") 2>&1)"
-case "$reply" in
-  *'"ok":true'*) record sent; exit 0;;
-esac
+if grep -qE '^\{"ok": ?true' <<<"$reply"; then record sent; exit 0; fi
 reply="${reply//"$token"/<token>}"
 record "FAILED(${reply:0:200})"
 echo "telegram delivery failed: ${reply:0:200}" >&2

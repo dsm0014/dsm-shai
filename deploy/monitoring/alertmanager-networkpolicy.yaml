@@ -1,0 +1,25 @@
+# Alertmanager may reach cluster DNS and Telegram's servers, nothing else (spec 23). Alerts go straight to Telegram: not through
+# Hermes, and not through the Squid proxy, so a fault in either can still be reported. NetworkPolicy cannot match hostnames, so the
+# rule is the one address block that holds api.telegram.org, from https://core.telegram.org/resources/cidr.txt (2027-01-01).
+# If Telegram moves it, delivery stops and AlertmanagerFailedToSendAlerts fires in Prometheus.
+# Inbound: only Prometheus, by the mesh policy monitoring-from-prometheus (deploy/istio/policies/policies.yaml).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: alertmanager-egress
+  namespace: monitoring
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: alertmanager}
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+          podSelector: {matchLabels: {k8s-app: kube-dns}}
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    - to:
+        - ipBlock: {cidr: 149.154.160.0/20}
+      ports:
+        - {protocol: TCP, port: 443}

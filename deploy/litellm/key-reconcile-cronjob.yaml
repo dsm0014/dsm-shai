@@ -23,6 +23,7 @@ spec:
   failedJobsHistoryLimit: 3
   jobTemplate:
     spec:
+      ttlSecondsAfterFinished: 172800   # Kubernetes removes the finished Job, and its pod, after 2 days
       backoffLimit: 0                # a failed pass is reported; the next tick retries
       activeDeadlineSeconds: 300     # a hung gateway cannot block the next tick (concurrencyPolicy: Forbid)
       template:

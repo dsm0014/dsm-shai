@@ -1,6 +1,5 @@
 # Alerts for the Hermes nightly specter job (spec 11). The metrics come from the read-only exporter on port 9101 in the
-# hermes pod (Service hermes-metrics). There is no Alertmanager: the daily digest line is the primary alert, these rules
-# are for Prometheus and Grafana.
+# hermes pod (Service hermes-metrics).
 apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
 metadata:
