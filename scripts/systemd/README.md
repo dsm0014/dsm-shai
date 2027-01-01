@@ -89,3 +89,24 @@ ts serve status                                   # shows the https://<name>.ts.
 
 - Do not use `tailscale funnel`: it publishes to the internet.
 - **Limit the open ports.** In userspace mode, tailscaled forwards an incoming tailnet connection on any port to the same port on WSL's 127.0.0.1. Loopback-only services (Ollama on 11434, for example) are therefore reachable from your other tailnet devices. Restrict this node to port 443 in the tailnet access controls.
+
+# Claude Code Remote Control (user service, spec 24)
+
+`claude-remote-control@<repo>.service` runs `claude remote-control` in `/mnt/c/Users/danth/Code/<repo>`, so the Claude app can open sessions in that repository. One instance per repository, starting with `dsm-shai`.
+
+```sh
+install -m 644 scripts/systemd/claude-remote-control@.service ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now claude-remote-control@dsm-shai
+bash scripts/remote-control-status.sh dsm-shai    # one JSON line; exit 0 = healthy
+```
+
+Before adding a repository, run `claude` in that folder once and accept the trust question: the service has no terminal to ask on. Use the `/mnt/c/Users/danth/Code` spelling (trust is stored per path).
+
+- **Sessions never start in the main checkout.** `--spawn worktree --no-create-session-in-dir` gives each one a worktree under `.claude/worktrees/`. The price: stopping the service archives its sessions in the app.
+- **Permission prompts stay on** (`--permission-mode default`). Do not add a flag that skips them.
+- **Plan login only.** The unit drops API key, token and provider variables. Log in with `claude auth login`; `login_expires_at` in the status line says when the login ends, and after that only a new login helps.
+- **Restarts.** It restarts 20 seconds after any exit, including Claude Code's own exit after about 10 minutes without network. After a clean restart it serves again in about 5 seconds. After a hard kill, claude.ai holds the folder for up to about 3 minutes ("already served by a terminal"); the service retries until it gets it back.
+- It opens no port. Session transcripts are stored by Anthropic while connected. Turn on **Require trusted devices** in the Claude account settings.
+
+Linger (`loginctl enable-linger`, above) lets it start without an open terminal.

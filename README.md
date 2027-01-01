@@ -15,7 +15,7 @@ dsm-shai is a local autonomous AI stack that runs on k3s inside WSL2. It combine
 
 ## Hardware
 
-The stack targets one NVIDIA RTX 4080 with 16 GB VRAM. Everything runs locally, with one exception that uses Haiku.
+The stack targets one NVIDIA RTX 4080 with 16 GB VRAM. Hermes and the cluster run on local models. Two things use the owner's Claude plan (no API key): Claude Code over Remote Control, which is the front door ([spec 24](./specs/24-front-door-memory.md)), and the Haiku wrapper (spec 12). Private work stays on local Hermes.
 
 ## How work gets done
 
