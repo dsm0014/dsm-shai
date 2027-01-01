@@ -41,8 +41,8 @@ Consumer keys (`hermes`, `openviking`, `open-webui`) are issued when their consu
 
 ## Timeouts and Ollama outage
 
-- `chat` and `vision` use `timeout: 180` (covers a cold swap, a long prompt, and generation). `embed` uses 60 s. The cold-swap time for `llama3.1:8b` is about 4 s after a VLM eviction and about 40 s from a cold start.
-- **Deviation:** an Ollama outage is not an instant failure. The `ollama` Service has no endpoints, and kube-proxy drops the SYN rather than rejecting it, so a raw TCP connect hangs for about 133 s. LiteLLM therefore fails after the total `timeout` (verified: a 60 s setting returned HTTP 408 after 60.6 s). With 180 s, the worst case is about 3 minutes. No fallback is attempted (verified in the log: `No fallback was attempted`). A proper fail-fast needs a REJECT rule or a readiness-gated connect, which is outside this spec.
+- `chat` uses `timeout: 1800`, and Hermes waits as long for one call (`providers.custom.stale_timeout_seconds`). The `hermes` model (a whole agent turn) uses 3600 s, `vision` 180 s, `embed` 60 s. A stuck `chat` call can hold one of the two slots for up to 30 minutes. The cold-swap time for `llama3.1:8b` is about 4 s after a VLM eviction and about 40 s from a cold start.
+- **Deviation:** an Ollama outage is not an instant failure. The `ollama` Service has no endpoints, and kube-proxy drops the SYN rather than rejecting it, so a raw TCP connect hangs for about 133 s. LiteLLM therefore fails after the total `timeout` (verified: a 60 s setting returned HTTP 408 after 60.6 s). For `chat`, the worst case is therefore 30 minutes. No fallback is attempted (verified in the log: `No fallback was attempted`). A proper fail-fast needs a REJECT rule or a readiness-gated connect, which is outside this spec.
 
 ## Metrics (spec 06)
 

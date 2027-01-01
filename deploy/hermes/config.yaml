@@ -8,6 +8,13 @@ model:
   context_length: 65536                          # = OLLAMA_CONTEXT_LENGTH; Hermes floor is 64K
   streaming: false                               # kept off so that a rollback to ministral-3 works (its LiteLLM tool-call hook needs non-streamed replies)
 
+# Hermes drops a non-streamed model call after 90s by default and asks again. A long thinking reply from Qwen 3.8 takes longer,
+# and Ollama keeps generating the dropped one, so the retries queued behind it and a chat looked hung (2027-01-01).
+# 1800s = the LiteLLM "chat" timeout (spec 09).
+providers:
+  custom:
+    stale_timeout_seconds: 1800
+
 # Agent behaviour. Qwen 3.8 picks tools with thinking ON (40/40 natural requests, ministral-3:14b 17/40; spec 02 amendment 2026-12-31).
 # A rollback to ministral-3:14b must set reasoning_effort back to "none": that model rejects any other value with HTTP 400.
 # The built-in memory toolset is disabled so that OpenViking is the only memory backend (spec 04).
