@@ -17,6 +17,7 @@ import checks
 import claude_run
 import common
 import diagnose
+import digest
 import drill
 import fulltest
 import job
@@ -342,6 +343,46 @@ class DrillTest(Base):
         common.write_json("watchdog.json", {"at": 1, "results": []})
         self.swap(drill, "run", None)
         self.assertFalse(drill.fire_drill(0, 0)[0])
+
+
+class DigestTest(Base):
+    def setUp(self):
+        super().setUp()
+        self.swap(digest, "pulls", lambda: (["#1 a"], 2))
+        self.swap(audits, "haiku_calls", lambda: 7)
+
+    def compose(self, *results, at=None):
+        common.write_json("watchdog.json", {"at": at or time.time(), "mode": "report", "results": list(results)})
+        return digest.compose(time.time())
+
+    def test_what_is_broken_comes_first(self):
+        level, title, body = self.compose(checks.result("squid", checks.BROKEN, "the proxy is down"), checks.result("telegram", checks.NOT_CONFIGURED, "no bot yet"))
+        self.assertEqual((level, title.endswith("1 thing broken")), ("warn", True))
+        self.assertTrue(body.startswith("BROKEN (1)"))
+        self.assertGreater(body.index("NOT SET UP YET"), body.index("Backups"))
+
+    def test_a_blind_spot_is_not_everything_works(self):
+        self.assertIn("could be checked", self.compose(checks.result("gpu", checks.UNKNOWN, "no answer"))[1])
+        self.assertIn("everything works", self.compose(checks.result("gpu", checks.OK, "fine"))[1])
+
+    def test_a_dead_watchdog_is_not_everything_works(self):
+        self.assertEqual(self.compose(at=time.time() - 7200)[0], "warn")
+        os.remove(common.path("watchdog.json"))
+        self.assertIn("NOT RUNNING", digest.compose(time.time())[2])
+
+    def test_counts_and_length(self):
+        for i in range(2):
+            common.append_jsonl("claude-runs.jsonl", event="start", id=i, kind="repair", purpose="diagnosis")
+        common.append_jsonl("jobs.jsonl", event="end", job="security", ok=False, text="x")
+        body = self.compose(*[checks.result("a%d" % i, checks.BROKEN, "x" * 900) for i in range(40)])[2]
+        self.assertLessEqual(len(body), digest.MAX)
+        for part in ("last day: 2 (cap 3", "FAILED: security", "today: 7", "2 merged"):
+            self.assertIn(part, body)
+
+    def test_it_runs_while_paused(self):
+        common.write_json("paused.json", {"at": 1, "parts": {}})
+        self.swap(digest, "notify", lambda *a: "sent")
+        self.assertIn("PAUSED since", job.perform("digest")[1])
 
 
 if __name__ == "__main__":
