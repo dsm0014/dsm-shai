@@ -44,6 +44,12 @@ agent:
 terminal:
   cwd: "/workspace"
 
+# Open WebUI cannot show or answer an approval prompt, but its streamed requests make Hermes think someone can, so it
+# waited the default 300s on every flagged command (2027-01-01: five stalls in one chat). Nobody answers prompts on this
+# deployment: give up after 5s, which refuses the command.
+approvals:
+  timeout: 5
+
 # OpenViking as memory/knowledge backend over MCP (spec 04). Direct to OpenViking for now: the LiteLLM MCP
 # gateway registration (spec 09) is not yet in place. Key is the tenant user key for account "hermes".
 mcp_servers:
