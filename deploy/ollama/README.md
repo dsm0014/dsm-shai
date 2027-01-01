@@ -6,7 +6,7 @@ Ollama inference (spec 02). Single replica, `Recreate`, RTX 4080 via `RuntimeCla
 
 | Role | Tag | Notes |
 |---|---|---|
-| Chat | `ministral-3:14b` (Q4_K_M, 9.1 GB, no thinking mode) | 64K served in 11 GB at 100% GPU with `q4_0` KV cache; replaces `qwen3.5:9b` (see "Decision: Ministral 3 14B" below) |
+| Chat | `hf.co/unsloth/Qwen3.8-27B-GGUF:UD-IQ3_XXS` (3-bit, thinking on by default) | 64K served in 12.2 GB at 100% GPU with `q4_0` KV cache; replaces `ministral-3:14b` (see "Decision: Qwen 3.8 27B" below) |
 | Embedding | `nomic-embed-text:v1.5` | 768-dim; pinned resident |
 | VLM | `qwen2.5vl:3b` | image description verified |
 
@@ -14,13 +14,35 @@ Models live on the `ollama-models` PVC (50Gi, `local-path` on the WSL ext4 volum
 
 ## Scheduling
 
-- `OLLAMA_CONTEXT_LENGTH=65536`, flash attention on, KV cache `q8_0`, `NUM_PARALLEL=1`, `MAX_LOADED_MODELS=2`, `KEEP_ALIVE=10m`.
+- `OLLAMA_CONTEXT_LENGTH=65536`, flash attention on, KV cache `q4_0`, `NUM_PARALLEL=1`, `MAX_LOADED_MODELS=2`, `KEEP_ALIVE=10m`.
 - `ollama-preload` Job pulls the three models and warms them. Idempotent: a re-run with models present completes in seconds with no re-download.
 - `ollama-embed-pin` CronJob (every 5 min) re-pins the embedding model with `keep_alive: -1`. Needed because `/v1/embeddings` has no keep-alive parameter, so any embedding call resets the model to the default 10m.
 
+## Decision: Qwen 3.8 27B (2026-12-31)
+
+**The chat model is now Qwen 3.8 27B** (`hf.co/unsloth/Qwen3.8-27B-GGUF:UD-IQ3_XXS`). Same card, same 65536 context and `q4_0` KV cache.
+
+| Test | `ministral-3:14b` | Qwen 3.8, thinking on | Qwen 3.8, thinking off |
+|---|---|---|---|
+| Hermes first tool choice, original 40 requests | 39 | 38 | not run |
+| Hermes first tool choice, 40 requests in natural wording | 17 | 40 | not run |
+| Swarm replay: 26 steps from merged PRs, usable on the first try | 24 | 21 (16 within the 8000-token and 180 s limits) | 24 (26 passed the old checks, but 2 held the file twice) |
+| Swarm step, median / longest | 15 s / 61 s | 154 s / 348 s | 29 s / 160 s |
+| OpenViking extraction, 11 test notes: notes with every checked fact stored | 8 | 11 | 6 |
+| OpenViking extraction per note | 1 to 30 s | 35 to 161 s | 2 to 27 s |
+| Speed | about 63 tokens/s | about 46 tokens/s | about 46 tokens/s |
+| Peak GPU memory (of 16376 MiB) | 13673 MiB | 14829 MiB | not measured |
+
+- **Thinking is set per consumer:** on for Hermes (`medium`) and OpenViking (it sends nothing, and the model thinks by default), off for the swarm (`none`). With thinking on, the model used all 16000 test tokens thinking on 5 swarm steps (4 check scripts and `pure/decor.js`) and returned nothing.
+- **Doubled files:** with thinking off, 2 of 26 swarm replies held the file twice. The same two steps were clean on 8 of 8 repeats, so the `file_block` verifier now rejects such a reply and the normal retry handles it.
+- **Cost:** one generation runs at a time, so a Hermes message can wait behind a memory extraction, which now takes about a minute instead of seconds. The first request after 10 idle minutes also waits 60 to 85 s for the model to load.
+- **Limits of the evidence:** each step and note was run once per setup, the test notes were invented, and long multi-step Hermes tasks were not compared.
+- **The tag is not a digest:** Hugging Face can replace the file behind it. Ollama only re-downloads it when the preload Job runs again.
+- **Rollback:** revert the pull request. `ministral-3:14b` stays on the volume.
+
 ## Decision: Ministral 3 14B (2026-11-20)
 
-**The chat model is now `ministral-3:14b`.** Benchmark (21 recorded swarm worker steps, production verifiers, first-try pass): `ministral-3:14b` 21/21 (mean 44 s), `gemma4:12b` 11/21 (48 s; empty replies and missing code blocks), `ministral-3:8b` 0 of 8 run (it never names the file), `qwen3.5:9b` 5/21 (99 s). The other candidates and the older models were deleted from the volume (about 42 GB).
+**Superseded 2026-12-31 (above).** The chat model was `ministral-3:14b`. Benchmark (21 recorded swarm worker steps, production verifiers, first-try pass): `ministral-3:14b` 21/21 (mean 44 s), `gemma4:12b` 11/21 (48 s; empty replies and missing code blocks), `ministral-3:8b` 0 of 8 run (it never names the file), `qwen3.5:9b` 5/21 (99 s). The other candidates and the older models were deleted from the volume (about 42 GB).
 
 | Measurement (65536 context, embed resident) | Result |
 |---|---|

@@ -80,6 +80,10 @@ def v_file_block(text, ctx):
     body = text[m.end():end] if m and end >= m.end() - 1 else ""
     if not body.strip():
         return (False, "no fenced file block")
+    # Qwen 3.8 with thinking off sometimes writes the file twice (2 of 26 replayed steps): a second opening fence or a stray </think> in the body
+    old = set((ctx.get("orig_text") or "").splitlines())
+    if any((l.startswith("```file") or l.strip() == "</think>") and l not in old for l in body.splitlines()):
+        return (False, "the reply holds more than one copy of the file; return it once, in one fenced block")
     return (len(body.splitlines()) <= int(ctx.get("max_file_lines", 2000)), "file block too long")
 
 

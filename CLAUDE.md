@@ -12,8 +12,8 @@
 
 ## Design Constraints
 
-- One 16 GB GPU is shared by all models: chat model (~14B Q4), embedding model, and a small VLM. Budget VRAM explicitly; models swap via Ollama keep-alive.
-- Models of 30B+ do not fit and are out of scope.
+- One 16 GB GPU is shared by all models: chat model (27B at 3 bits, or ~14B at Q4), embedding model, and a small VLM. Budget VRAM explicitly; models swap via Ollama keep-alive.
+- Models of 30B+ do not fit and are out of scope. The 27B chat model fits because it is a 3-bit file.
 - Agent context needs 32k-64k tokens; KV cache counts against the VRAM budget.
 - Everything runs locally; no cloud model providers. One exception (spec 12): Claude Haiku through the Claude Code CLI on the owner's subscription (no API key, no API credits), callable only from the Hermes pod via `claude-haiku.sh`; LiteLLM never gets an Anthropic provider. Spec 15 adds a research mode to that wrapper (only `WebSearch` and `WebFetch`, through an open-web proxy listener), and Discord as the chat interface (outbound only, owner allowlist).
 - Istio (ambient mode) provides mTLS, authorization, the single ingress gateway and hostname-level egress control (spec 08). The hermes pod leaves the cluster only through the Squid proxy (`deploy/istio/egress/`): a restricted listener (GitHub, Anthropic, Discord) and an open-web listener used only by Haiku research. Traefik is disabled.
