@@ -13,6 +13,7 @@ spec:
   failedJobsHistoryLimit: 2
   jobTemplate:
     spec:
+      ttlSecondsAfterFinished: 172800   # Kubernetes removes the finished Job, and its pod, after 2 days
       backoffLimit: 1
       # Caps a run that hangs during an outage so it cannot block the next tick (concurrencyPolicy: Forbid).
       activeDeadlineSeconds: 240

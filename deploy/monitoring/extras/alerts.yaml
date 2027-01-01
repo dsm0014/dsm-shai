@@ -1,4 +1,4 @@
-# Alert rules (spec 06). Evaluated by Prometheus; visible in Prometheus and Grafana. No Alertmanager (spec 06).
+# Alert rules (spec 06). Evaluated by Prometheus; Alertmanager sends them to Telegram (spec 23).
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:

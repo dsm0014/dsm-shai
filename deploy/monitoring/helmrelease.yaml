@@ -1,5 +1,5 @@
 # Spec 06 part A: Prometheus Operator (+ CRDs), Prometheus, Grafana, node-exporter, kube-state-metrics.
-# Alertmanager and control-plane scrapes are off: k3s does not expose etcd/scheduler/controller-manager metrics.
+# Alertmanager sends to Telegram (spec 23). Control-plane scrapes are off: k3s does not expose etcd/scheduler/controller-manager metrics.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -28,8 +28,56 @@ spec:
   values:
     crds:
       enabled: true
+    defaultRules:
+      disabled:
+        KubeJobFailed: true   # replaced by extras/job-alerts.yaml, which clears when the CronJob recovers
     alertmanager:
-      enabled: false
+      enabled: true
+      alertmanagerSpec:
+        automountServiceAccountToken: false
+        resources:
+          requests: {cpu: 10m, memory: 32Mi}
+          limits: {memory: 128Mi}
+        # The Secret is optional: until scripts/setup-telegram.sh adds it, Alertmanager runs and is Ready but cannot deliver.
+        # Once it exists, the kubelet fills the files in within about a minute. Both are read for each message, so no restart.
+        volumes:
+          - name: telegram
+            secret: {secretName: alertmanager-telegram, optional: true}
+        volumeMounts:
+          - {name: telegram, mountPath: /etc/alertmanager/telegram, readOnly: true}
+      config:
+        global:
+          resolve_timeout: 5m
+        inhibit_rules:
+          - source_matchers: ['severity = critical']
+            target_matchers: ['severity = warning']
+            equal: [namespace, alertname]
+        route:
+          receiver: telegram
+          group_by: [alertname, namespace]
+          group_wait: 1m
+          group_interval: 10m
+          repeat_interval: 24h
+          routes:
+            - receiver: 'null'      # Watchdog always fires by design; info alerts are for dashboards
+              matchers: ['alertname =~ "Watchdog|InfoInhibitor"']
+            - receiver: 'null'
+              matchers: ['severity =~ "info|none"']
+        receivers:
+          - name: 'null'
+          - name: telegram
+            telegram_configs:
+              - bot_token_file: /etc/alertmanager/telegram/bot-token
+                chat_id_file: /etc/alertmanager/telegram/chat-id
+                send_resolved: true
+                parse_mode: HTML    # values are escaped by Alertmanager
+                # At most 8 alerts per message, so it stays under Telegram's 4096 characters.
+                message: |-
+                  {{ $l := .Alerts.Resolved }}{{ if eq .Status "firing" }}{{ $l = .Alerts.Firing }}[{{ or .CommonLabels.severity "alert" | toUpper }}]{{ else }}[RESOLVED]{{ end }} <b>{{ .GroupLabels.alertname }}</b>{{ if gt (len $l) 1 }} ({{ len $l }}){{ end }}
+                  {{ range $i, $a := $l }}{{ if lt $i 8 }}
+                  {{ $a.Annotations.summary }}{{ if $a.Annotations.description }}
+                  {{ $a.Annotations.description }}{{ end }}
+                  {{ end }}{{ end }}
     kubeEtcd:
       enabled: false
     kubeControllerManager:
@@ -72,6 +120,10 @@ spec:
       hostRootFsMount:
         enabled: false
     grafana:
+      sidecar:
+        datasources:
+          alertmanager:
+            enabled: false    # the mesh lets only Prometheus call Alertmanager
       # Admin credentials come from the SOPS-encrypted Secret applied by the `secrets` stage.
       admin:
         existingSecret: grafana-admin

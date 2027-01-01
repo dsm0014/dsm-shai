@@ -28,6 +28,19 @@ systemctl --user daemon-reload
 systemctl --user enable --now dsm-shai-restore-drill.timer
 ```
 
+# Heartbeat (systemd user timer, every minute)
+
+`dsm-shai-heartbeat.timer` runs `scripts/heartbeat.sh`, which calls an outside monitor (spec 23). When the calls stop, the monitor messages you, even if the PC is off. Until the address is set, systemd skips the service without an error.
+
+```sh
+cp scripts/systemd/dsm-shai-heartbeat.* ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now dsm-shai-heartbeat.timer
+bash scripts/setup-heartbeat.sh      # asks for the monitor's ping URL, and sends the first call
+```
+
+Create the check first at a monitoring service (for example healthchecks.io): period 1 minute, grace time 10 minutes. The time of the last accepted call is in `~/.local/state/dsm-shai/heartbeat-last-success`.
+
 # Swarm health check (systemd user timer, every 30 minutes)
 
 `dsm-shai-health.timer` runs `scripts/swarm-health.sh` at :00 and :30. It checks Flux, the Hermes pod, the maintainer CronJob and its last run, repo-work failures, open swarm PRs, kill switches, GitHub reachability through Squid, ztunnel enrolment and unhealthy pods. Its one automatic fix is deleting ambient pods that ztunnel did not enrol (the runbook fix), capped at three pods per run. Everything else is reported with the action to take. Each run appends to `~/.local/state/dsm-shai/swarm-health.log`; the exit code is 0 when healthy, 1 when problems remain.

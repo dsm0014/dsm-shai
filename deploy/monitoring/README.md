@@ -5,7 +5,7 @@ Monitoring (spec 06), namespace `monitoring`. Status: **running and verified** (
 ## Chart and pins
 
 - `kube-prometheus-stack` **93.3.0** (HelmRelease `deploy/monitoring/helmrelease.yaml`), Grafana 13.3.1, Prometheus Operator, kube-state-metrics, node-exporter.
-- **Disabled:** Alertmanager (spec 06: alerts are viewed in Prometheus and Grafana). Control-plane scrapes for etcd, controller-manager, scheduler and kube-proxy (k3s embeds them and does not expose them). Verified: no Alertmanager pod, and no control-plane scrape pools in `/api/v1/targets`.
+- **Disabled:** control-plane scrapes for etcd, controller-manager, scheduler and kube-proxy (k3s embeds them and does not expose them). Verified: no control-plane scrape pools in `/api/v1/targets`.
 - **Cross-namespace selection:** ServiceMonitors, PodMonitors and rules are picked up from every namespace.
 - **Prometheus:** retention **15d**, size limit **20GiB**, PVC 30Gi on `local-path` (WSL ext4). The size limit is below the PVC, so retention trims before the volume fills. Verified with `/api/v1/status/flags`. The spec's example was 8GB; 20GiB is kept because the PVC already exists at 30Gi.
 - **Operator pod** is outside the Istio mesh (`istio.io/dataplane-mode: none`). The kube-apiserver calls its admission webhook, which is not mesh traffic (see `deploy/istio/README.md`).
@@ -49,6 +49,27 @@ Loaded by the Grafana dashboard sidecar (label `grafana_dashboard: "1"`), with n
 | `NodeOomKill` | `increase(node_vmstat_oom_kill[10m]) > 0` | none |
 | `PvcUsageAbove85Percent` | used / capacity > 0.85 | 10m |
 | `PodCrashLooping` | restarts > 3 in 15m (stack namespaces) | none |
+| `CronJobFailing` (`extras/job-alerts.yaml`) | the newest failed run started after the last success | 15m |
+| `JobFailed` (`extras/job-alerts.yaml`) | a failed Job that no CronJob owns | 15m |
+
+The chart's `KubeJobFailed` is switched off. It fires for as long as a failed Job object exists, so it kept reporting CronJobs that had recovered days before.
+
+## Alert delivery (spec 23)
+
+Prometheus sends to Alertmanager, which sends straight to Telegram. Hermes and the Squid proxy are not involved, so a fault in either is still reported.
+
+- **Sent:** everything except `Watchdog` (always firing by design), `InfoInhibitor` and severity `info`. Alerts are grouped by name and namespace, repeated every 24 h, and a message follows when they clear.
+- **Credentials:** the optional Secret `alertmanager-telegram` (keys `bot-token`, `chat-id`). Without it Alertmanager is Ready but cannot deliver, and `AlertmanagerFailedToSendAlerts` fires in Prometheus. The owner adds it with `scripts/setup-telegram.sh`, which asks for the token, finds the chat id, encrypts both with SOPS and opens a pull request. No restart is needed after the merge.
+- **Network:** `alertmanager-networkpolicy.yaml` allows cluster DNS and port 443 on 149.154.160.0/20 (Telegram's block that holds `api.telegram.org`), nothing else. Inbound, the mesh lets only Prometheus connect.
+
+Send a test alert through the whole cluster path. It arrives after about a minute, and the "resolved" message about 5 to 15 minutes later:
+
+```sh
+kubectl -n monitoring exec alertmanager-kube-prometheus-stack-alertmanager-0 -c alertmanager -- \
+  amtool --alertmanager.url=http://127.0.0.1:9093 alert add alertname=TestAlert severity=warning --annotation=summary="Test alert"
+```
+
+If it does not arrive, read the reason with `kubectl -n monitoring logs alertmanager-kube-prometheus-stack-alertmanager-0 -c alertmanager | grep -i telegram`.
 
 ## Fire tests (run 2026-11-16)
 

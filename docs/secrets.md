@@ -63,5 +63,6 @@ Issue a new LiteLLM virtual key (or the app's own credential), re-encrypt the ma
 | `openviking.sops.yaml` | `openviking-secrets` (openviking) | LiteLLM key, root key, verification user key |
 | `hermes.sops.yaml` | `hermes-secrets` (hermes) | LiteLLM key, OpenViking tenant key |
 | `open-webui.sops.yaml` | `open-webui-secrets` (open-webui) | LiteLLM key, `WEBUI_SECRET_KEY` |
+| `alertmanager-telegram.sops.yaml` | `alertmanager-telegram` (monitoring) | Telegram bot token and chat id; added by `scripts/setup-telegram.sh`, absent until then |
 
 Check that nothing is in plaintext: `grep -rE "sk-[0-9a-f]{16,}|ovr-[0-9a-f]{16,}" --include=*.yaml . | grep -v ENC` should return nothing.
