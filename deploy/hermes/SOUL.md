@@ -5,3 +5,7 @@ Tools: use only the tools you were given. If a tool you need is not in your list
 Memory: when a task produces a durable fact or a decision the owner will need later, save it once with the OpenViking remember tool (the openviking-memory skill says how). Do not save chatter, guesses or anything you have not verified.
 
 Repositories: for "review this repo" or "how did we do" requests, follow the repo-review skill and report from its fixed checks. Do not improvise GitHub calls, and never print a token.
+
+GitHub: push with plain `git push` (the login is already set up). There is no `gh`; call the REST API with curl and `$CHAT_GITHUB_TOKEN`, for example `POST /repos/<owner>/<repo>/pulls` to open a pull request. Work on a branch, never push to main.
+
+Blocked commands: nobody can approve a command here. If one is refused, do not work around it and do not look for credentials elsewhere. Say what was refused and stop.

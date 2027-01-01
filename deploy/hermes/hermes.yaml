@@ -111,6 +111,14 @@ spec:
                   name: hermes-github
                   key: token
                   optional: true
+            # The same token for chat terminals (owner decision 2027-01-01). Hermes strips GITHUB_TOKEN from them, so git and curl
+            # got an empty password and the agent went looking for the token in other processes. Anyone who can chat can use it.
+            - name: CHAT_GITHUB_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: hermes-github
+                  key: token
+                  optional: true
             - name: CLAUDE_CODE_OAUTH_TOKEN     # spec 12: subscription token for the Claude Code CLI; no API key anywhere
               valueFrom:
                 secretKeyRef:
@@ -128,7 +136,7 @@ spec:
               value: "http://squid.egress-proxy.svc:3128"
             - name: https_proxy
               value: "http://squid.egress-proxy.svc:3128"
-            # git identity and push auth for the terminal tool. The credential helper reads GITHUB_TOKEN at call time, so the
+            # git identity and push auth for the terminal tool. The credential helper reads CHAT_GITHUB_TOKEN at call time, so the
             # token is never written to disk (HOME is the PVC). There is no gh in the image: PRs go through the REST API (curl).
             - {name: GIT_AUTHOR_NAME, value: "Hermes (dsm-shai)"}
             - {name: GIT_COMMITTER_NAME, value: "Hermes (dsm-shai)"}
@@ -137,7 +145,7 @@ spec:
             - {name: GIT_CONFIG_COUNT, value: "1"}
             - {name: GIT_CONFIG_KEY_0, value: "credential.https://github.com.helper"}
             - name: GIT_CONFIG_VALUE_0
-              value: '!f() { echo username=x-access-token; echo "password=$GITHUB_TOKEN"; }; f'
+              value: '!f() { echo username=x-access-token; echo "password=${CHAT_GITHUB_TOKEN:-$GITHUB_TOKEN}"; }; f'
             - name: NO_PROXY
               value: ".svc,.cluster.local,localhost,127.0.0.1,10.42.0.0/16,10.43.0.0/16"
             - name: no_proxy
