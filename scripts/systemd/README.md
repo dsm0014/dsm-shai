@@ -73,6 +73,7 @@ One service template, `dsm-shai-job@.service`, runs `scripts/healing/job.py NAME
 | `plan-use` | daily 23:20 | Automated Claude runs against the cap, runs that loop or never ended, Claude started outside the wrapper | no |
 | `memory` | Sunday 09:10 | 20 sampled memories and all new preferences. **Off** until `MEMORY_AUDIT=on` | Sonnet |
 | `full-test` | 01:10, 07:10, 13:10, 19:10 | A task for `hermes-tasks` that needs the model and its tools. The memory part is **off** until `FULLTEST_MEMORY=on` | no |
+| `digest` | daily 07:32 | The morning message: what is broken, repairs, backups, jobs, Claude runs, pull requests, what is not set up. Also sent while paused | no |
 | `fire-drill` | the 3rd, 12:10 | Breaks two canaries and waits for the watchdog to repair them | no |
 
 Install the watchdog first; it reports failed and missed jobs.
@@ -81,12 +82,12 @@ Install the watchdog first; it reports failed and missed jobs.
 install -m 644 scripts/systemd/dsm-shai-job@* scripts/systemd/dsm-shai-canary.service ~/.config/systemd/user/
 systemctl --user daemon-reload
 systemctl --user enable --now dsm-shai-canary.service
-for j in security plan-use memory full-test fire-drill; do systemctl --user enable --now dsm-shai-job@$j.timer; done
+for j in security plan-use memory full-test fire-drill digest; do systemctl --user enable --now dsm-shai-job@$j.timer; done
 python3 -I scripts/healing/job.py security           # the first run writes down what is open now: read it
 ```
 
 - The two switches go into `~/.config/dsm-shai/healing.env`, one per line.
-- Jobs are skipped while autonomous work is paused; the full test and the drill also while a backup or a model trial runs. `python3 -I scripts/healing/job.py --list` shows the last run of each.
+- Jobs, except the digest, are skipped while autonomous work is paused; the full test and the drill also while a backup or a model trial runs. `python3 -I scripts/healing/job.py --list` shows the last run of each.
 - After a change that you made on purpose, `bash scripts/healing/accept-exposure.sh` accepts the new ports, services or proxy rules.
 
 # Swarm health check (systemd user timer, every 30 minutes)

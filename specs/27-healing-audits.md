@@ -50,6 +50,10 @@ Phase 5 of the redesign approved on 2027-01-01. Scripts do the checking, Claude 
 
 **Independent review.** Prompt and setup steps are in `docs/independent-review.md`. The owner creates it.
 
+### Part D: morning digest
+
+`digest.py` sends one message a day at 07:32 through `scripts/notify.sh`, without a model. What is broken comes first; then the pause, repairs, backup ages, jobs, automated Claude runs against the cap, the swarm's calls, pull requests, the end of the Claude login, and what is not set up. It holds counts and status only, never a chat or a task.
+
 ### One repairer
 | Checker | Until now | From this spec |
 |---|---|---|
@@ -78,6 +82,8 @@ Part A, tested 2027-01-01:
 - [x] One real diagnosis, live, for an invented fault: 22 s, and it said correctly that nothing was broken and proposed no change.
 - [x] On a fake Claude: the cap, the reserved repair run, refusal while paused, a run that hangs, and six kinds of forbidden change that are not proposed.
 - [x] Security and plan-use audits, live and read-only. All 18 kustomizations were equal to git, and a changed test copy was reported as drift.
+- [x] The digest, composed live from real state. Without the bot it goes to the log only.
+- [ ] The digest arrives on the owner's Telegram. (Needs the bot.)
 - [ ] The full test, live. Waits for the model trial to leave the GPU.
 - [ ] The fire drill, live, with both canaries installed. (After the merge.)
 - [ ] The drill's message arrives on the owner's Telegram. (Needs the bot.)

@@ -1,0 +1,10 @@
+[Unit]
+Description=dsm-shai job digest: the morning message
+
+[Timer]
+OnCalendar=*-*-* 07:32:00
+Persistent=true
+RandomizedDelaySec=1min
+
+[Install]
+WantedBy=timers.target

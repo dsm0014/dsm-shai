@@ -24,6 +24,7 @@ JOBS = {
     "memory": ("audits", "memory", 8 * DAY, 40 * 60, False),
     "full-test": ("fulltest", "full_test", 9 * HOUR, 40 * 60, True),
     "fire-drill": ("drill", "fire_drill", 33 * DAY, 60 * 60, True),
+    "digest": ("digest", "digest", 26 * HOUR, 10 * 60, False),
 }
 LOG = "jobs.jsonl"
 
@@ -45,7 +46,7 @@ def last_runs(since=0):
 
 def perform(name):
     module, function, _, _, quiet = JOBS[name]
-    if read_json("paused.json", None):
+    if read_json("paused.json", None) and name != "digest":
         raise Skip("autonomous work is paused")
     kind, why = repairs.hold()
     if quiet and kind:
