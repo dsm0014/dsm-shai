@@ -6,7 +6,67 @@ Spec 07 part B. Restores the state that is not in git: PVC data (Hermes, OpenVik
 
 1. **The age private key** (`keys.txt`). Keep an offline copy. Without it, no encrypted Secret can be decrypted.
 2. **The restic repository password** (`~/.config/restic/password`). Keep it separate from the repository.
-3. **The repository:** `/mnt/c/Users/danth/Backups/dsm-shai/restic` (on the Windows C: drive, outside the WSL disk). Copy it elsewhere too if you can; it is the only copy of the data.
+3. **The repository:** `/mnt/c/Users/danth/Backups/dsm-shai/restic` (on the Windows C: drive, outside the WSL disk). Every night it is also copied to a private DigitalOcean Spaces bucket (spec 23).
+
+If the PC or its disk is gone, start at "The PC is gone" below. It needs only item 2 and a DigitalOcean login.
+
+## The PC is gone: recover from the off-PC copy
+
+You need:
+
+- **The restic password.** Without it the copy cannot be read by anyone. It is not in DigitalOcean or in git.
+- **A login to the DigitalOcean account** that owns the bucket, including its second factor.
+
+The age key and the other keys are inside the backup, so you do not need them separately.
+
+1. On the new PC, install WSL2 with a Linux distribution and systemd on, then clone this repository. Run `scripts/10-tools.sh` for the command line tools, and install restic 0.19.1 to `~/.local/bin/restic` from its GitHub release. Check the download against the release's `SHA256SUMS`.
+2. In the DigitalOcean control panel, open Spaces Object Storage. Note the bucket name and its region. Create a new access key limited to that bucket, with read, write and delete permission. Do not reuse the old key: delete it once the new PC works, because the old PC may be in someone else's hands.
+3. Write the settings. Type the values into the file with an editor, so they do not land in the shell history:
+
+   ```sh
+   mkdir -p -m 700 ~/.config/restic
+   install -m 600 /dev/null ~/.config/restic/spaces.env
+   install -m 600 /dev/null ~/.config/restic/password
+   nano ~/.config/restic/password       # the restic password, one line
+   nano ~/.config/restic/spaces.env     # the three lines below
+   ```
+
+   ```text
+   AWS_ACCESS_KEY_ID=<new key id>
+   AWS_SECRET_ACCESS_KEY=<new secret>
+   RESTIC_OFFSITE_REPOSITORY=s3:https://<region>.digitaloceanspaces.com/<bucket>/<folder>
+   ```
+
+   `<folder>` is the folder in the bucket that holds a file named `config` and the folders `data`, `index`, `keys` and `snapshots`.
+4. Check that the copy is readable. This restores every tag to a temporary folder, reads it and removes it:
+
+   ```sh
+   scripts/restore-drill.sh --offsite-only
+   ```
+
+   A wrong password or key fails here. If snapshots were deleted from the bucket, recover the older object versions first (bucket versioning is on).
+5. Rebuild the local repository from the copy. From here on everything in this runbook works unchanged:
+
+   ```sh
+   export LOCAL=/mnt/c/Users/<you>/Backups/dsm-shai/restic
+   set -a; . ~/.config/restic/spaces.env; set +a
+   export RESTIC_FROM_REPOSITORY="$RESTIC_OFFSITE_REPOSITORY" RESTIC_FROM_PASSWORD_FILE=~/.config/restic/password
+   export RESTIC_PASSWORD_FILE=~/.config/restic/password RESTIC_REPOSITORY="$LOCAL"
+   mkdir -p "$LOCAL"
+   restic init --copy-chunker-params
+   restic copy
+   ```
+
+   If `<you>` is not `danth`, change the default paths in `scripts/backup.sh`, `scripts/offsite-lib.sh` and the units in `scripts/systemd/`.
+6. Restore the age key from it:
+
+   ```sh
+   mkdir -p -m 700 ~/.config/sops/age
+   (umask 077; restic dump --tag keys --path /age-keys.txt latest /age-keys.txt > ~/.config/sops/age/keys.txt)
+   ```
+
+7. Continue with step 3, "Rebuild the cluster". For `istio` and `keys`, which hold two files each, add `--path /<file>` to pick the file.
+8. Afterwards: delete the old access key, and replace every credential the old PC held (GitHub, Claude, Discord and Telegram tokens), since they were readable on its disk.
 
 ## 1. Install tooling
 
@@ -87,7 +147,9 @@ The drill was run on **2026-11-16** against the first backup, without touching t
 | LiteLLM virtual keys recovered | the aliases `hermes`, `open-webui` and `openviking` are present after `pg_restore` into a scratch Postgres |
 | Grafana | the `grafana` snapshot restores with `grafana.db`; dashboards come from git (ConfigMaps), so they are not part of the backup check |
 
-Not done in the drill: a full live restore over the running PVCs (destructive); a restore into a fresh cluster (needs a second k3s install).
+**2027-01-01, from the off-PC copy** (`scripts/restore-drill.sh`, now monthly): 9 files over 7 tags restored from the bucket in 28 s. Every archive and the Postgres dump could be read, and every SHA-256 matched the local repository. The restored age key decrypted `hermes.sops.yaml` and `grafana-admin.sops.yaml`.
+
+Not done in either drill: recovery on a second PC; a full live restore over the running PVCs (destructive); a restore into a fresh cluster (needs a second k3s install).
 
 ## `wsl --export` fallback (not yet tested)
 

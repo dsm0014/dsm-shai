@@ -12,9 +12,21 @@ loginctl enable-linger "$USER"        # lets the timer run while no session is o
 
 The service runs `scripts/backup.sh` at 03:30 local time (plus up to 10 minutes of random delay). `Persistent=true` runs a missed run at the next start. Check runs with `systemctl --user list-timers dsm-shai-backup.timer` and `journalctl --user -u dsm-shai-backup.service`. The last successful run time is in `~/.local/state/dsm-shai/last-success`.
 
+After the local backup, `scripts/offsite.sh` copies the new snapshots to the bucket named in `~/.config/restic/spaces.env` (spec 23). Its own result is in `offsite-last-success` and `offsite-last-result` beside that file. If only the copy fails, the service fails with exit code 3 and `last-success` is still updated. Run the copy again by hand with `bash scripts/offsite.sh`; it stops no workload.
+
 The service path in `dsm-shai-backup.service` is absolute (`/mnt/c/Users/danth/Code/dsm-shai/...`). Edit it if the repository moves.
 
 During each run, Hermes, OpenViking, Open WebUI and Grafana are scaled to zero for about 1 to 4 minutes each, then restored. Ollama and LiteLLM keep running.
+
+# Restore drill (systemd user timer, monthly)
+
+`dsm-shai-restore-drill.timer` runs `scripts/restore-drill.sh` on the 2nd of each month at 05:10. It restores the newest off-PC snapshots to a private temp dir, reads them, compares them with the local repository and removes the temp dir (about 30 s and 1 GB of temporary disk). Results are in `restore-drill-last-success` and `restore-drill-last-result` under `~/.local/state/dsm-shai/`.
+
+```sh
+cp scripts/systemd/dsm-shai-restore-drill.* ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now dsm-shai-restore-drill.timer
+```
 
 # Swarm health check (systemd user timer, every 30 minutes)
 

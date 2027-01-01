@@ -1,0 +1,9 @@
+[Unit]
+Description=dsm-shai restore drill: read the off-PC backup back and compare it with the local one (spec 23)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=PATH=/home/dsm0014/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/bin/bash /mnt/c/Users/danth/Code/dsm-shai/scripts/restore-drill.sh

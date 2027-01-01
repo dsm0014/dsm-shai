@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Backup of irreplaceable state (spec 07 part B) to an encrypted restic repository outside the WSL disk.
 # Each app is scaled to zero while its PVC is read through a read-only helper pod, so SQLite files are consistent.
-# Ollama model weights are excluded (re-pullable). Usage: scripts/backup.sh   (env overrides below)
+# Ollama model weights are excluded (re-pullable). Afterwards scripts/offsite.sh copies the snapshots off this PC (spec 23).
+# Usage: scripts/backup.sh   (env overrides below)   Exit 1 = local backup failed; 3 = local is fine, off-PC copy failed.
 set -euo pipefail
 
 REPO="${RESTIC_REPOSITORY:-/mnt/c/Users/danth/Backups/dsm-shai/restic}"
@@ -14,8 +15,16 @@ HELPER_IMAGE="docker.io/litellm/litellm:1.109.1@sha256:11175975a3093e05e92faee2f
 STATUS_DIR="${STATUS_DIR:-$HOME/.local/state/dsm-shai}"
 
 export RESTIC_REPOSITORY="$REPO" RESTIC_PASSWORD_FILE="$PWFILE"
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=offsite-lib.sh
+source "$HERE/offsite-lib.sh"
 log() { echo "$(date -Is) $*"; }
 fail() { log "ERROR: $*"; exit 1; }
+
+# Until the local backup is done, any exit is a failure worth a message.
+LOCAL_DONE=0
+report_failure() { [ "$LOCAL_DONE" = 1 ] || bash "$NOTIFY" critical "Local backup failed" "See: journalctl --user -u dsm-shai-backup" || true; }
+trap report_failure EXIT
 
 # ---- preflight: refuse to run without the keys or with too little space
 [ -r "$PWFILE" ] || fail "restic password file missing: $PWFILE (store it outside git)"
@@ -35,6 +44,7 @@ CUR_NS=""; CUR_DEPLOY=""; CUR_HELPER=""
 on_exit() {
   if [ -n "$CUR_HELPER" ]; then kubectl -n "$CUR_NS" delete pod "$CUR_HELPER" --ignore-not-found >/dev/null 2>&1 || true; fi
   if [ -n "$CUR_DEPLOY" ]; then kubectl -n "$CUR_NS" scale deploy/"$CUR_DEPLOY" --replicas=1 >/dev/null 2>&1 || true; fi
+  report_failure
 }
 trap on_exit EXIT
 
@@ -82,10 +92,15 @@ kubectl -n flux-system get secret sops-age -o yaml \
 
 # ---- retention and size
 log "[retention]"
-"$RESTIC" forget --keep-daily 7 --keep-weekly 4 --keep-monthly 3 --prune --quiet
+"$RESTIC" forget "${RETENTION[@]}" --prune --quiet
 size_gb=$("$RESTIC" stats --mode raw-data --json | python3 -c 'import sys,json;print(round(json.load(sys.stdin)["total_size"]/2**30,2))')
 log "repository raw size: ${size_gb} GiB (warn above ${MAX_REPO_GB} GiB)"
 awk -v s="$size_gb" -v m="$MAX_REPO_GB" 'BEGIN{exit !(s>m)}' && log "WARNING: repository above ${MAX_REPO_GB} GiB"
 
 date -Is > "$STATUS_DIR/last-success"
+LOCAL_DONE=1
+log "local backup complete"
+
+# ---- off-PC copy: a failure here is reported by offsite.sh and fails this run, but the local result above stands
+bash "$HERE/offsite.sh" || exit 3
 log "backup complete"
