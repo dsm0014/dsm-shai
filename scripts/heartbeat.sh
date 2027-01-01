@@ -11,6 +11,11 @@ url=""
 [ ! -r "$CONF" ] || url="$(sed -n 's/^HEARTBEAT_URL=//p' "$CONF" | tail -1 | tr -d "\"'\r")"
 [ -n "$url" ] || { echo "heartbeat not configured"; exit 0; }
 mkdir -p "$STATUS_DIR"
+# A live PC with a dead watchdog must not look healthy: stay silent, so that the outside monitor speaks (spec 27). To retire the watchdog,
+# remove watchdog.json.
+if [ -f "$STATUS_DIR/watchdog.json" ] && [ $(( $(date +%s) - $(stat -c %Y "$STATUS_DIR/watchdog.json") )) -gt 1200 ]; then
+  echo "heartbeat withheld: the watchdog has not run for more than 20 minutes" >&2; exit 1
+fi
 http="$(printf 'url = "%s"\n' "$url" | curl -s -K - --max-time 15 --retry 2 --retry-connrefused -o /dev/null -w '%{http_code}')"
 case "$http" in
   2??) date -Is > "$STATUS_DIR/heartbeat-last-success";;

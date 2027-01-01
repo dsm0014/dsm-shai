@@ -26,6 +26,7 @@ The stack targets one NVIDIA RTX 4080 with 16 GB VRAM. Hermes and the cluster ru
 ## Commands
 
 - `make test` runs the test suite.
+- `bash scripts/heal.sh --check` checks the whole system and changes nothing ([spec 27](./specs/27-healing-audits.md)).
 - `make help` lists the available make targets.
 
 ## Documentation

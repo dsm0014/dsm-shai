@@ -41,19 +41,37 @@ bash scripts/setup-heartbeat.sh      # asks for the monitor's ping URL, and send
 
 Create the check first at a monitoring service (for example healthchecks.io): period 1 minute, grace time 10 minutes. The time of the last accepted call is in `~/.local/state/dsm-shai/heartbeat-last-success`.
 
+# Watchdog (systemd user timer, every 5 minutes, spec 27)
+
+`dsm-shai-watchdog.timer` runs `scripts/healing/watchdog.py`. It checks the cluster API, pods, CronJobs, Flux, mesh enrolment, the egress proxy, the model, disks, the graphics card, Remote Control, Telegram, the heartbeat, the age of both backups and of the restore drill. It tells "not configured" apart from "broken", and sends a message only for faults.
+
+```sh
+cp scripts/systemd/dsm-shai-watchdog.* ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now dsm-shai-watchdog.timer
+python3 -I scripts/healing/watchdog.py --show        # the last result; --dry-run checks now and changes nothing
+```
+
+**The switch for automatic repairs.** As installed, the watchdog only reports what it would do. This line turns repairs on; remove it to turn them off. No restart is needed.
+
+```sh
+echo HEAL_MODE=auto >> ~/.config/dsm-shai/healing.env      # bash scripts/heal.sh --mode shows the state
+```
+
+- Repairs: restart one of the services listed in `RESTARTABLE` (`scripts/healing/checks.py`), restart the Remote Control or emergency-command service, unload the model, re-sync Flux. At most two per fault in six hours. Everything else is a message with the command to run.
+- Nothing is restarted while a backup or restore drill runs, in the first 15 minutes after the PC starts, or while a file in `~/.local/state/dsm-shai/holds/` is younger than 12 hours. Anyone who needs quiet (a model benchmark) creates one: `mkdir -p ~/.local/state/dsm-shai/holds && echo "why" > ~/.local/state/dsm-shai/holds/<name>`.
+- Every repair is logged in `~/.local/state/dsm-shai/heal.jsonl`.
+- If the watchdog stops, the heartbeat stops too, so the outside monitor notices. To retire the watchdog, disable the timer and remove `~/.local/state/dsm-shai/watchdog.json`.
+
 # Swarm health check (systemd user timer, every 30 minutes)
 
-`dsm-shai-health.timer` runs `scripts/swarm-health.sh` at :00 and :30. It checks Flux, the Hermes pod, the maintainer CronJob and its last run, repo-work failures, open swarm PRs, kill switches, GitHub reachability through Squid, ztunnel enrolment and unhealthy pods. Its one automatic fix is deleting ambient pods that ztunnel did not enrol (the runbook fix), capped at three pods per run. Everything else is reported with the action to take. Each run appends to `~/.local/state/dsm-shai/swarm-health.log`; the exit code is 0 when healthy, 1 when problems remain.
-
-Install (after the backup timer):
+`dsm-shai-health.timer` runs `scripts/swarm-health.sh` at :00 and :30. It checks the swarm: the maintainer CronJob and its last run, repo-work failures, open swarm PRs, kill switches, GitHub reachability through Squid, and some of what the watchdog checks. **It repairs nothing any more.** Each run appends to `~/.local/state/dsm-shai/swarm-health.log`; the exit code is 0 when healthy, 1 when problems remain. It goes away with the swarm (phase 6).
 
 ```sh
 cp scripts/systemd/dsm-shai-health.* ~/.config/systemd/user/
 systemctl --user daemon-reload
 systemctl --user enable --now dsm-shai-health.timer
 ```
-
-Check runs with `systemctl --user list-timers dsm-shai-health.timer` and `tail ~/.local/state/dsm-shai/swarm-health.log`. Run once by hand with `bash scripts/swarm-health.sh --no-fix` to see the report without any fix.
 
 # Gateway loopback forwarder (system service)
 

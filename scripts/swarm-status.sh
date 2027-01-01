@@ -28,8 +28,9 @@ else
   [ -z "$bad" ] && echo "  pods: none unhealthy" || echo "  pods not Running/Completed: $bad"
   xwatch=$(timeout 60 $KUBECTL -n openviking get pods --no-headers 2>/dev/null | awk '$2 ~ /^openviking-extraction-watch-/ && $3 != "Running" {print $1}' | tail -1)
   [ -n "$xwatch" ] && echo "  openviking extraction watch (last job): $(timeout 60 $KUBECTL -n openviking logs "$xwatch" --tail=1 2>/dev/null | cut -c1-160)"
-  unenrolled=$(bash scripts/mesh-enrolment.sh 2>/dev/null | grep -c '^NOT ENROLLED' || true)
-  [ "$unenrolled" -eq 0 ] && echo "  mesh: every running ambient pod is enrolled" || echo "  mesh: $unenrolled pod(s) not enrolled by ztunnel (make mesh-enrolment)"
+  mesh=$(bash scripts/mesh-enrolment.sh 2>/dev/null) || echo "  mesh: enrolment could not be checked"
+  unenrolled=$(grep -c '^NOT ENROLLED' <<<"$mesh" || true)
+  grep -q '^done' <<<"$mesh" && { [ "$unenrolled" -eq 0 ] && echo "  mesh: every running ambient pod is enrolled" || echo "  mesh: $unenrolled pod(s) not enrolled by ztunnel (make mesh-enrolment)"; }
   susp=$(timeout 30 $KUBECTL -n hermes get cronjob repo-maintainer -o jsonpath='{.spec.suspend}' 2>/dev/null)
   echo "  maintainer CronJob: schedule */15, suspended=${susp:-unknown}"
   cfg=$(hermes_sh 'echo "SWARM_REPO_WORK=$SWARM_REPO_WORK MAINT_MODE_DEFAULT=$MAINT_MODE_DEFAULT"')

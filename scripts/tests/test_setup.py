@@ -52,6 +52,21 @@ class Base(unittest.TestCase):
         return subprocess.run(["bash", str(SCRIPTS / name)], env=self.env, input=text, capture_output=True, text=True, timeout=60)
 
 
+class HeartbeatNeedsWatchdogTest(Base):
+    def test_silent_when_the_watchdog_has_stopped(self):
+        self.conf.mkdir(parents=True)
+        (self.conf / "heartbeat.env").write_text(f"HEARTBEAT_URL={self.url}/ping\n")
+        state = self.tmp / ".local/state/dsm-shai"
+        state.mkdir(parents=True)
+        (state / "watchdog.json").write_text("{}")
+        self.assertEqual(self.run_script("heartbeat.sh").returncode, 0)
+        old = (state / "watchdog.json").stat().st_mtime - 1500
+        os.utime(state / "watchdog.json", (old, old))
+        r = self.run_script("heartbeat.sh")
+        self.assertEqual((r.returncode, len(self.requests)), (1, 1))
+        self.assertIn("withheld", r.stderr)
+
+
 @unittest.skipUnless(SOPS, "sops is not installed")
 class TelegramSetupTest(Base):
     def setUp(self):

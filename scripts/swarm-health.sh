@@ -3,25 +3,20 @@
 # It checks the things that stop the repo-work swarm and the maintainer from starting on their next timer:
 # Flux, the Hermes pod, the maintainer CronJob and its last digest line, repo-work failures and open swarm PRs,
 # the kill switches, GitHub reachability from Hermes through Squid, and ztunnel enrolment.
-# Auto-remediation is limited to the one documented, idempotent fix: deleting ambient pods that ztunnel did not enrol
-# (scripts/mesh-enrolment.sh --apply), capped at MAX_AUTO_DELETE pods per run. Everything else is reported with the action to take.
-# Each run appends to $STATE_DIR/swarm-health.log. Exit 0 = healthy (or fixed), 1 = problems remain, 2 = cannot run.
-# Usage: bash scripts/swarm-health.sh [--no-fix]
+# It repairs nothing. Until spec 27 it deleted unenrolled pods by itself; the watchdog (scripts/healing/watchdog.py) is now the only repairer.
+# Each run appends to $STATE_DIR/swarm-health.log. Exit 0 = healthy, 1 = problems remain, 2 = cannot run.
+# Usage: bash scripts/swarm-health.sh      (--no-fix is accepted and changes nothing)
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 2
 KUBECTL=${KUBECTL:-kubectl}
 STATE_DIR=${STATE_DIR:-$HOME/.local/state/dsm-shai}
-MAX_AUTO_DELETE=${MAX_AUTO_DELETE:-3}
-fix=1
-[ "${1:-}" = "--no-fix" ] && fix=0
 mkdir -p "$STATE_DIR" || exit 2
 LOG="$STATE_DIR/swarm-health.log"
-problems=0; fixed=0
+problems=0
 ts=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 out() { echo "$ts $*" | tee -a "$LOG"; }
 ok()   { out "OK    $*"; }
 warn() { out "WARN  $*"; problems=$((problems+1)); }
-fixnote() { out "FIXED $*"; fixed=$((fixed+1)); }
 hermes_pod() { $KUBECTL -n hermes get pod -l 'app.kubernetes.io/name=hermes,!app.kubernetes.io/component' --field-selector=status.phase=Running -o name 2>/dev/null | head -1; }  # not deploy/hermes: see scripts/hermes-pod.sh
 hermes_sh() { timeout 60 $KUBECTL -n hermes exec "$(hermes_pod)" -c hermes -- sh -c "$1" 2>/dev/null | grep -v 'install out of sync'; }
 
@@ -84,25 +79,21 @@ else ok "swarm: open swarm PRs: $open"; fi
 gh_code=$(hermes_sh 'curl -sS -m 20 -o /dev/null -w "%{http_code}" https://api.github.com/zen 2>&1')
 if [ "$gh_code" = "200" ]; then ok "egress: api.github.com reachable from hermes"; else warn "egress: api.github.com from hermes returned '$gh_code' (see deploy/istio/README.md, Restart recovery)"; fi
 
-# 8. ztunnel enrolment: pods that were already running when ztunnel restarted are unenrolled (plaintext, rejected by STRICT mTLS)
-unenrolled=$(bash scripts/mesh-enrolment.sh 2>&1 | grep '^NOT ENROLLED' || true)
-n=$(echo "$unenrolled" | grep -c 'NOT ENROLLED' || true)
-if [ "$n" -eq 0 ]; then
-  ok "mesh: every running ambient pod is enrolled"
-elif [ "$fix" = 1 ] && [ "$n" -le "$MAX_AUTO_DELETE" ]; then
-  warn "mesh: $n unenrolled pod(s); deleting them so they re-enrol (runbook fix)"
-  echo "$unenrolled" | while read -r line; do out "      $line"; done
-  bash scripts/mesh-enrolment.sh --apply 2>&1 | grep 'deleted' | while read -r line; do out "      $line"; done
-  fixnote "mesh: deleted $n pod(s); recheck next run"
+# 8. ztunnel enrolment, asked from ztunnel itself (scripts/healing/mesh.py)
+if mesh=$(bash scripts/mesh-enrolment.sh 2>&1); then
+  n=$(grep -c '^NOT ENROLLED' <<<"$mesh" || true)
+  if [ "$n" -eq 0 ]; then ok "mesh: every running ambient pod is enrolled"; else
+    warn "mesh: $n unenrolled pod(s); the watchdog repairs or reports them (spec 27), or run make mesh-enrolment-fix"
+    grep '^NOT ENROLLED' <<<"$mesh" | while read -r line; do out "      $line"; done
+  fi
 else
-  warn "mesh: $n unenrolled pod(s), above the auto-fix cap of $MAX_AUTO_DELETE or --no-fix; run make mesh-enrolment and decide"
-  echo "$unenrolled" | while read -r line; do out "      $line"; done
+  warn "mesh: enrolment could not be checked ($(tail -1 <<<"$mesh" | cut -c1-160))"
 fi
 
-# 9. Pods that are not Running or Completed. Maintainer job pods are skipped: a failed maintainer run is already reported in step 4.
-bad=$(timeout 60 $KUBECTL get pods -A --no-headers 2>/dev/null | awk '$4 != "Running" && $4 != "Completed" && $2 !~ /^repo-maintainer-/ {print $1"/"$2" "$4}' | head -20)
+# 9. Pods that are not Running or Completed. Maintainer and extraction-watch job pods are skipped: step 4 and the CronJobFailing alert report those.
+bad=$(timeout 60 $KUBECTL get pods -A --no-headers 2>/dev/null | awk '$4 != "Running" && $4 != "Completed" && $2 !~ /^(repo-maintainer|openviking-extraction-watch)-/ {print $1"/"$2" "$4}' | head -20)
 if [ -z "$bad" ]; then ok "pods: none unhealthy"; else warn "pods not Running or Completed: $(echo $bad | tr '\n' ';')"; fi
 
-out "SUMMARY problems=$problems fixed=$fixed"
+out "SUMMARY problems=$problems"
 [ "$problems" -eq 0 ] && exit 0
 exit 1
