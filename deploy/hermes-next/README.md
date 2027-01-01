@@ -42,7 +42,7 @@ A backup of these volumes is not part of `scripts/backup.sh` yet.
 | `hermes-next` | `litellm-key` (alias `hermes-next`, model `chat` only) | in git, encrypted |
 | `hermes-private-openviking` | `openviking-key` of the account `hermes-private` (spec 24) | in git, encrypted |
 | `hermes-tasks` | `litellm-key` (alias `hermes-tasks`, model `chat` only), `api-key` | in git, encrypted |
-| `hermes-telegram` | `bot-token`, `user-id` | the owner, below |
+| `hermes-telegram` | `bot-token`, `user-id`, `changed` (the time of the last change) | the owner, below |
 
 The host reads the API key of `hermes-tasks` from `~/.config/dsm-shai/hermes-tasks.env` (mode 600, one line `HERMES_TASKS_API_KEY=...`). To write that file again on a PC with the age key, without showing the key:
 
@@ -55,24 +55,19 @@ The host reads the API key of `hermes-tasks` from `~/.config/dsm-shai/hermes-tas
 
 ## Turn Telegram on
 
-**Do not turn it on yet.** First `bash scripts/hermes-privacy-check.sh` must end with `Separated.` on the cluster. Before that, a delegated task might be able to read what you write here. When it has passed, tick its box in spec 26 and remove this paragraph.
-
-Off until the Secret `hermes-telegram` exists; the log line `telegram: off` says so. First run `scripts/setup-telegram.sh` (spec 23). It asks for the bot token and writes the token and the owner's chat id to `~/.config/dsm-shai/telegram.env`. In a private chat the chat id is the user id, so the same two values are enough here. Then, in a worktree of this repository, this shows nothing and writes ciphertext only:
+Off until the Secret `hermes-telegram` exists; the log line `telegram: off` says so. The owner runs one script in a terminal on the PC and merges the pull request it opens:
 
 ```sh
-( . ~/.config/dsm-shai/telegram.env
-  printf 'apiVersion: v1\nkind: Secret\nmetadata:\n    name: hermes-telegram\n    namespace: hermes\ntype: Opaque\nstringData:\n    bot-token: "%s"\n    user-id: "%s"\n' \
-    "$TELEGRAM_BOT_TOKEN" "$TELEGRAM_CHAT_ID" ) \
-  | sops -e --filename-override deploy/secrets/hermes-telegram.sops.yaml --input-type yaml --output-type yaml /dev/stdin \
-  > deploy/secrets/hermes-telegram.sops.yaml
-echo '  - hermes-telegram.sops.yaml' >> deploy/secrets/kustomization.yaml
+scripts/setup-telegram.sh
 ```
 
-Commit and merge those two files. The container notices the Secret and restarts itself within about ten minutes (`kubectl -n hermes rollout restart deploy/hermes-next` is faster). A changed token needs that restart too.
+It asks for the bot token, finds the owner's chat id with a one-time code, and writes the credentials for the host messages, the cluster alerts and this chat. In a private chat the chat id is the user id, so the same two values serve all three. It adds this chat only while spec 26 has the box for `scripts/hermes-privacy-check.sh` ticked. If that check ever fails, untick the box and delete the Secret's file from git.
+
+After the merge the container notices the Secret and restarts itself within about ten minutes. Run the script again to renew the token or to change the bot; that restarts it too. While hermes-next uses a bot, the script does not read that bot's messages: it takes the known id from the encrypted Secret, for which the PC needs the age key.
 
 - Only that user id is answered. Anybody else gets no reply at all, and groups are off. A token without a valid id leaves Telegram off.
 - A risky command shows a prompt. Only a yes from the owner runs it; no answer in 5 minutes counts as no.
-- **One bot can serve both alerts and this chat.** Telegram allows one program per bot to *read* messages (`getUpdates`; a second reader gets error 409), and any number to *send*. So Alertmanager and `scripts/notify.sh`, which only send, can use the same bot while hermes-next reads. Nobody else may read: do not give this token to the live Hermes, and do not set a webhook on the bot. `scripts/setup-telegram.sh` reads too, so it cannot be run again with this bot while hermes-next is on. Senders share the limit of about one message per second per chat.
+- **One bot can serve both alerts and this chat.** Telegram allows one program per bot to *read* messages (`getUpdates`; a second reader gets error 409), and any number to *send*. So Alertmanager and `scripts/notify.sh`, which only send, can use the same bot while hermes-next reads. Nobody else may read: do not give this token to the live Hermes, and do not set a webhook on the bot. Senders share the limit of about one message per second per chat.
 
 ## Emergency commands
 

@@ -22,7 +22,7 @@ One failed SSD must not take both the data and its backup, and a fault must reac
 
 - Alertmanager is on and sends straight to Telegram, not through Hermes or the Squid proxy. Its bot token and chat id come from an optional Secret: without it Alertmanager is Ready, no Flux stage fails, and delivery starts when the Secret appears, without a restart.
 - Alertmanager may reach cluster DNS and Telegram's address block on 443, nothing else. Only Prometheus may call it.
-- `scripts/setup-telegram.sh` is the owner's one step. It asks for the token without showing it, accepts only the private chat that sends a one-time code, writes the host file, sends a test message, and opens a pull request with the SOPS ciphertext.
+- `scripts/setup-telegram.sh` is the owner's one step. It asks for the token without showing it, accepts only the private chat that sends a one-time code, writes the host file, sends a test message, and opens a pull request with the SOPS ciphertext. The same pull request sets up the private Hermes chat (spec 26).
 - `scripts/heartbeat.sh` calls an outside monitor every minute, so silence is noticed even when the PC is off. `scripts/setup-heartbeat.sh` stores its address. Both are inert until then.
 - A failed CronJob alerts only while it is broken: its newest failure is later than its last success. Finished Jobs are removed after 2 days. There is no "swarm stale" alert, because a swarm with no eligible task is idle, not broken.
 
