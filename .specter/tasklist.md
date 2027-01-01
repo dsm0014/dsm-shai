@@ -58,6 +58,7 @@ Why: shai should be able to generate art for projects in an automated way. **Not
 
 ## 4. Needs you at the machine
 
+- [ ] **Save the restic password off this PC (XS, do this first):** copy the contents of `~/.config/restic/password` into a password manager. Without it the off-PC backup cannot be opened if this PC dies. Then open the saved entry on another device to check it is there.
 - [ ] **Spec 01:** second run of the install scripts as a no-op (sudo); `deploy/README.md` bootstrap order.
 - [ ] **Specs 05 and 06:** from a second LAN device, Open WebUI and Grafana are unreachable; from a Windows browser, `open-webui.localhost` and Grafana load.
 - [ ] **Spec 07 (destructive or needs root):** live restore over running PVCs; fresh-cluster restore (second install); k3s datastore snapshot (root); `wsl --export`; observe a restic prune (needs about eight days of snapshots after 2026-11-16).
