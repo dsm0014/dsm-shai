@@ -1,0 +1,9 @@
+[Unit]
+Description=dsm-shai watchdog: checks, approved repairs, messages (spec 27)
+
+[Service]
+Type=oneshot
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin:/usr/lib/wsl/lib
+ExecStart=/usr/bin/python3 -I /mnt/c/Users/danth/Code/dsm-shai/scripts/healing/watchdog.py
+TimeoutStartSec=10min
+MemoryMax=512M
