@@ -45,7 +45,8 @@ spec:
               - "cluster.local/ns/open-webui/sa/default"
               - "cluster.local/ns/openviking/sa/default"
               - "cluster.local/ns/hermes/sa/hermes"
-              - "cluster.local/ns/hermes/sa/hermes-next"  # Hermes 1.x beside the live one (spec 26)
+              - "cluster.local/ns/hermes/sa/hermes-next"  # Hermes 1.x, the private chat (spec 26)
+              - "cluster.local/ns/hermes/sa/hermes-tasks" # Hermes 1.x for delegated tasks (spec 26); not in the openviking rule below
               - "cluster.local/ns/hermes/sa/env-health"   # env-health checks /health/liveliness (spec env-health)
               - "cluster.local/ns/litellm/sa/litellm-key-reconcile"  # declarative key allowlists (deploy/litellm/key-reconcile)
               - "cluster.local/ns/monitoring/sa/kube-prometheus-stack-prometheus"
@@ -83,7 +84,7 @@ spec:
         - source:
             principals:
               - "cluster.local/ns/hermes/sa/hermes"
-              - "cluster.local/ns/hermes/sa/hermes-next"  # Hermes 1.x beside the live one (spec 26)
+              - "cluster.local/ns/hermes/sa/hermes-next"  # Hermes 1.x, the private chat (spec 26)
               - "cluster.local/ns/hermes/sa/env-health"  # env-health checks /health (spec env-health)
               - "cluster.local/ns/litellm/sa/default"   # the LiteLLM MCP gateway (spec 09)
       to:

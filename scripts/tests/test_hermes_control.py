@@ -104,7 +104,7 @@ class ControlScripts(unittest.TestCase):
         self.fake("nvidia-smi", "exit 1")
         code, out = self.run_script("status.sh")
         self.assertEqual(code, 0)
-        self.assertEqual(out.count("unknown"), 5)
+        self.assertEqual(out.count("unknown"), 6)
 
     def undo(self, gh):
         self.fake("kubectl", "echo main@sha1:%s" % ("a" * 40))
@@ -146,7 +146,7 @@ class Gate(unittest.TestCase):
                 if n != change.get("unfetched"):
                     rows.append(dict(at=at, event="fetched", run=run))
             pathlib.Path(tmp, "l").write_text("garbage\n" + "".join(json.dumps(r) + "\n" for r in rows))
-            pathlib.Path(tmp, "u").write_text(change.get("usage") or json.dumps({"runs": [] if change.get("invented") else runs, "telegram_days": []}))
+            pathlib.Path(tmp, "u").write_text(change.get("usage") or json.dumps({"runs": [] if change.get("invented") else runs}))
             done = subprocess.run(["bash", str(SCRIPTS / "hermes-next-gate.sh")], capture_output=True, text=True,
                                   env={**os.environ, "ASK_HERMES_LEDGER": tmp + "/l", "GATE_USAGE_FILE": tmp + "/u", "GATE_NOW": str(self.NOW)})
             return done.returncode, done.stdout

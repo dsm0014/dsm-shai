@@ -60,7 +60,7 @@ class AskHermes(unittest.TestCase):
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
         ask.KEY_FILE, ask.LEDGER = tmp.name + "/key", tmp.name + "/state/ledger.jsonl"
-        self.key("HERMES_NEXT_API_KEY=test-key\n")
+        self.key("HERMES_TASKS_API_KEY=test-key\n")
         os.environ["ASK_HERMES_URL"] = "http://127.0.0.1:%d" % self.server.server_port
         os.environ.pop("ASK_HERMES_PAUSED", None)
         ask.time.sleep = lambda _: None
@@ -125,9 +125,9 @@ class AskHermes(unittest.TestCase):
             ask.main(["approve", RUN])
 
     def test_key_problems(self):
-        self.key("HERMES_NEXT_API_KEY=test-key\n", 0o644)
+        self.key("HERMES_TASKS_API_KEY=test-key\n", 0o644)
         self.assertEqual(self.run_cli("health")[0], ask.USAGE)
-        self.key("HERMES_NEXT_API_KEY=wrong\n")
+        self.key("HERMES_TASKS_API_KEY=wrong\n")
         code, out = self.run_cli("health")
         self.assertEqual((code, "refused the API key" in out), (ask.USAGE, True))
 

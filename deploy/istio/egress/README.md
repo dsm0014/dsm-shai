@@ -6,13 +6,13 @@ The hermes pod has no direct internet route (`deploy/hermes/egress-networkpolicy
 |---|---|---|---|
 | restricted | 3128 | `github.com`, `api.github.com`, `codeload.github.com`, `raw.githubusercontent.com`, `objects.githubusercontent.com`, `api.anthropic.com`, `discord.com`, `.discord.gg`, `cdn.discordapp.com`, `media.discordapp.net` | everything in the pod by default (`HTTPS_PROXY`) |
 | research | 3129 | any public host | `claude-haiku.sh` with `CLAUDE_HAIKU_WEB=1` only (spec 15) |
-| hermesnext | 3130 | the same GitHub hosts and `api.telegram.org` | the `hermes-next` pod, which may use no other listener (spec 26) |
+| hermesnext | 3130 | the same GitHub hosts and `api.telegram.org` | the `hermes-next` and `hermes-tasks` pods, which may use no other listener (spec 26) |
 
 Every listener denies private, loopback, link-local and CGNAT destinations by address, whatever the hostname resolves to (`private_dst` in `squid.conf`); the proxy's own NetworkPolicy also excludes the RFC 1918 ranges. Everything else gets 403 and is logged. Edit `squid.conf`.
 
 The split between the listeners is defence in depth: the local model and its shell tools hold `GITHUB_TOKEN` and follow `HTTPS_PROXY`, so they get only the restricted listener by configuration. A process in the pod can still call `:3129` explicitly, because the mesh admits the hermes service account on both ports. To turn research off, remove the `3129` rule from `deploy/hermes/egress-networkpolicy.yaml` (and `touch /opt/data/claude-haiku/disabled` stops every Haiku call).
 
-- **Who may call it:** AuthorizationPolicy `squid-from-hermes` allows `cluster.local/ns/hermes/sa/hermes` and `.../sa/env-health` on 3128 and 3129; `squid-from-hermes-next` allows `.../sa/hermes-next` on 3130 only (deny-all baseline). The proxy's own egress is limited to DNS and port 443 on public addresses (`squid-egress`).
+- **Who may call it:** AuthorizationPolicy `squid-from-hermes` allows `cluster.local/ns/hermes/sa/hermes` and `.../sa/env-health` on 3128 and 3129; `squid-from-hermes-next` allows `.../sa/hermes-next` and `.../sa/hermes-tasks` on 3130 only (deny-all baseline). The proxy's own egress is limited to DNS and port 443 on public addresses (`squid-egress`).
 - **Why a proxy:** `outboundTrafficPolicy: REGISTRY_ONLY` is not enforced by ambient ztunnel (`deploy/istio/README.md`), a NetworkPolicy cannot match hostnames, and upstream Istio 1.30.8 has no documented way to make unregistered hosts fail. The options and the revisit triggers are in "Alternatives considered" below.
 - **Flux:** stage `egress` (`clusters/dsm-shai/egress.yaml`, dependsOn `platform` and `istio`); the `hermes` stage dependsOn it.
 - **Deviation from the spec:** the spec asked for SNI inspection (`ssl_bump peek` and `splice`). That needs an OpenSSL build of Squid and the pinned Ubuntu image is probably GnuTLS, so the allowlist is on the CONNECT target. Squid dials the allowed host itself, so a different SNI still only reaches GitHub. Use a `squid-openssl` image and add `ssl_bump` rules if SNI checking is wanted.

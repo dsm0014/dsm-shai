@@ -3,6 +3,7 @@ kind: Kustomization
 namespace: hermes
 resources:
   - hermes-next.yaml
+  - tasks.yaml
   - networkpolicy.yaml
 configMapGenerator:
   # THE model setting. Today LiteLLM; for llama.cpp put its /v1 address here (README, "Move to llama.cpp").
@@ -12,7 +13,13 @@ configMapGenerator:
   - name: hermes-next-config
     files:
       - config.yaml
+      - config-chat.yaml
       - SOUL.md
+  - name: hermes-tasks-config
+    files:
+      - config.yaml
+      - config-tasks.yaml
+      - SOUL-tasks.md
   - name: hermes-next-seed
     files:
       - seed/seed_data.py

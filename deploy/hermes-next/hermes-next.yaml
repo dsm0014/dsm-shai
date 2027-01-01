@@ -1,4 +1,6 @@
-# Hermes 1.1.3 beside the live 0.23.1 (spec 26). Same namespace, because the seed step mounts the live volume (read-only) and a volume can
+# hermes-next: the owner's PRIVATE chat on Hermes 1.1.3 (spec 26). It holds the copied sessions, Telegram and the private memory.
+# Nothing here may be reachable for Claude Code: delegated tasks run in hermes-tasks (tasks.yaml), which shares no volume, key or process
+# with this pod. tests/test_split.py checks that. Same namespace as the live Hermes, because the seed step mounts the live volume (read-only) and a volume can
 # only be mounted from its own namespace. Everything else is its own: identity, volume, model key, API key, proxy listener, policies.
 apiVersion: v1
 kind: ServiceAccount
@@ -54,6 +56,21 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       initContainers:
+        - name: own-home                     # local-path makes the folder as root, and the hermes command refuses a home it does not own
+          image: dsm-shai/hermes-next:v1.1.3-1
+          imagePullPolicy: Never
+          command: ["/bin/chown", "10000:10000", "/opt/data"]
+          securityContext:
+            runAsNonRoot: false
+            runAsUser: 0
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"], add: ["CHOWN"]}
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {cpu: 500m, memory: 64Mi}
+          volumeMounts:
+            - {name: home, mountPath: /opt/data}
         - name: seed-data                    # once: a consistent copy of the live data, without stopping the live pod (seed/seed_data.py)
           image: dsm-shai/hermes-next:v1.1.3-1
           imagePullPolicy: Never
@@ -77,7 +94,9 @@ spec:
           command: ["/bin/sh", "-euc"]
           args:
             - |
-              cp /config/config.yaml /config/SOUL.md /opt/data/
+              chmod 0750 /opt/data
+              cat /config/config.yaml /config/config-chat.yaml > /opt/data/config.yaml
+              cp /config/SOUL.md /opt/data/
               mkdir -p /opt/data/plugins/dsm-control
               cp /opt/dsm-plugin/plugin.yaml /opt/dsm-plugin/__init__.py /opt/data/plugins/dsm-control/
               sh /opt/seed/register_jobs.sh
@@ -96,18 +115,15 @@ spec:
           imagePullPolicy: Never
           command: ["/bin/sh", "/opt/seed/start.sh"]
           ports:
-            - {name: api, containerPort: 8642}   # no Service: reached only with kubectl port-forward from the host (scripts of ask-hermes)
+            - {name: api, containerPort: 8642}   # for the probes only; its key is random and kept nowhere (seed/start.sh)
           securityContext: *locked
           env:
-            - name: LITELLM_HERMES_NEXT_KEY
+            - name: LITELLM_KEY
               valueFrom:
                 secretKeyRef: {name: hermes-next, key: litellm-key}
-            - name: API_SERVER_KEY
+            - name: OPENVIKING_KEY            # the separate account hermes-private (spec 24), never the shared one
               valueFrom:
-                secretKeyRef: {name: hermes-next, key: api-key}
-            - name: OPENVIKING_KEY            # the live Hermes's memory user; config.yaml offers the model the read tools only
-              valueFrom:
-                secretKeyRef: {name: hermes-secrets, key: openviking-key}
+                secretKeyRef: {name: hermes-private-openviking, key: openviking-key}
             - name: TELEGRAM_BOT_TOKEN        # off until the owner creates the Secret (README, "Turn Telegram on")
               valueFrom:
                 secretKeyRef: {name: hermes-telegram, key: bot-token, optional: true}
@@ -116,7 +132,7 @@ spec:
                 secretKeyRef: {name: hermes-telegram, key: user-id, optional: true}
             - {name: TELEGRAM_PROXY, value: "http://squid.egress-proxy.svc:3130"}
             - {name: HERMES_TELEGRAM_DISABLE_FALLBACK_IPS, value: "true"}   # only the allowed hostname, no fixed addresses or DNS-over-HTTPS
-            - {name: API_SERVER_HOST, value: "127.0.0.1"}   # port-forward arrives on the pod's loopback; nothing else can
+            - {name: API_SERVER_HOST, value: "127.0.0.1"}
             - {name: API_SERVER_PORT, value: "8642"}
             - {name: API_SERVER_MODEL_NAME, value: "hermes"}
             - {name: HTTPS_PROXY, value: "http://squid.egress-proxy.svc:3130"}

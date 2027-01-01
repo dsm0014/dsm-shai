@@ -1,12 +1,12 @@
-# hermes-next config (spec 26), for Hermes 1.1.3. Git is the source of truth: the seed-config init container copies it into /opt/data on
-# every start. Keys that only repeat a 1.1.3 default are left out. ${NAMES} are filled in by Hermes from the container environment.
+# The part that both 1.x instances share (spec 26), for Hermes 1.1.3. The seed-config init container joins it with config-chat.yaml
+# (hermes-next) or config-tasks.yaml (hermes-tasks) into /opt/data/config.yaml on every start, so git is the source of truth. Keys that only repeat a 1.1.3 default are left out. ${NAMES} are filled in by Hermes from the container environment.
 _config_version: 69                              # the 1.1.3 schema; without it every start would run all config migrations again
 
 model:
   default: "chat"                                # LiteLLM alias -> Qwen 3.8 27B. llama-server answers to any name.
   provider: "custom"
   base_url: "${HERMES_MODEL_BASE_URL}"           # THE model setting: HERMES_MODEL_BASE_URL in kustomization.yaml (see README, "Move to llama.cpp")
-  key_env: "LITELLM_HERMES_NEXT_KEY"             # this deployment's own LiteLLM virtual key; llama.cpp without --api-key ignores it
+  key_env: "LITELLM_KEY"                         # each instance has its own LiteLLM virtual key; llama.cpp without --api-key ignores it
   context_length: 65536                          # the Hermes floor, and what the spec 25 trial targets; the live Hermes uses 98304
   streaming: false
 
@@ -19,7 +19,7 @@ agent:
   auto_recovery_cycles: 0
   coding_context: "off"
   max_turns: 80                                  # 1.x has no step limit by default; one GPU must not be held by one runaway task
-  # memory: OpenViking is the only memory. web, browser, computer_use: no backend here. messaging and cronjob: a delegated task reports
+  # memory: OpenViking is the only memory, and only hermes-next has it. web, browser, computer_use: no backend here. messaging and cronjob: a delegated task reports
   # back through its result, and schedules come from git.
   disabled_toolsets: ["memory", "web", "browser", "computer_use", "messaging", "cronjob", "tts", "image_gen", "video_gen"]
 
@@ -50,11 +50,6 @@ approvals:
 security:
   allow_lazy_installs: false                     # nothing is downloaded at run time; also stops the default-plugin installs of 1.x
 
-plugins:
-  enabled: ["dsm-control"]                       # the emergency commands (control/dsm-control)
-  auto_apply: false                              # 1.1.0 updates plugins by itself unless told not to
-  auto_update_check_hours: 0
-
 cron:
   proactive: false                               # no suggested jobs
   catch_up_missed: false
@@ -83,21 +78,3 @@ stt:
 gateway:
   api_server:
     max_concurrent_runs: 4                     # the model still does one at a time; a run that waits for an answer holds a place
-
-# Telegram stays off until the Secret hermes-telegram exists (seed/start.sh checks it). The one allowed user comes from that Secret.
-unauthorized_dm_behavior: "ignore"               # strangers get no reply and no pairing code
-platforms:
-  telegram:
-    extra:
-      dm_policy: "allowlist"
-      group_policy: "disabled"
-      unauthorized_dm_behavior: "ignore"
-
-# Shared memory, read-only for now: "remember" is left out, so two Hermes never both write memories.
-mcp_servers:
-  openviking:
-    url: "http://openviking.openviking.svc:1933/mcp"
-    headers:
-      X-API-Key: "${OPENVIKING_KEY}"
-    tools:
-      include: ["find", "read", "list", "search"]
