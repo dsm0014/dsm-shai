@@ -26,6 +26,7 @@ Status as of 2026-11-20. "DONE" means every acceptance criterion is verified. "P
 | 21 | [Hermes from the Phone (Tailscale and Open WebUI)](./21-hermes-phone-access.md) | IN PROGRESS | Manifests written; live checks open |
 | 22 | [Model Slot Status and Release](./22-ops-slot-control.md) | DONE | Verified live 2027-01-01 |
 | 23 | [Safety Net: Off-PC Backup and Alerts](./23-safety-net.md) | IN PROGRESS | Off-PC copy, restore drill and alerts built and tested 2027-01-01. Open: first scheduled copy and drill; the owner's Telegram bot and outside monitor, then the live test alert |
+| 24 | [Front Door and Shared Memory](./24-front-door-memory.md) | IN PROGRESS | Part 1 (Remote Control service) runs on the host; open: the phone check. Part 2 (shared memory) is a separate pull request |
 
 ## Measured footprint (2026-11-16)
 

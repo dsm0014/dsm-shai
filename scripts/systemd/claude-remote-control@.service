@@ -1,0 +1,26 @@
+[Unit]
+Description=Claude Code Remote Control for %i (plan login, one worktree per session; see scripts/systemd/README.md)
+Documentation=https://code.claude.com/docs/en/remote-control
+Wants=network-online.target
+After=network-online.target
+# Remote Control gives up after about 10 minutes without network, so restarts must never be rate-limited away.
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+WorkingDirectory=/mnt/c/Users/danth/Code/%i
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+# Plan login only. An API key or a setup-token would bill credits or break Remote Control; so would another API endpoint or provider.
+UnsetEnvironment=ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN ANTHROPIC_BASE_URL CLAUDE_CODE_OAUTH_TOKEN CLAUDE_CODE_USE_BEDROCK CLAUDE_CODE_USE_VERTEX CLAUDE_CODE_USE_FOUNDRY
+# These two switch Remote Control off.
+UnsetEnvironment=CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC CLAUDE_CODE_DISABLE_FEATURE_FLAGS
+# worktree + no session in the checkout: every session gets its own worktree under .claude/worktrees, so none starts in the main checkout.
+# permission-mode default: every risky action still asks. Never add a flag that skips permissions here.
+ExecStart=%h/.local/bin/claude remote-control --spawn worktree --no-create-session-in-dir --capacity 4 --permission-mode default --no-chrome --remote-control-session-name-prefix %i
+Restart=always
+RestartSec=20
+KillSignal=SIGINT
+TimeoutStopSec=30
+
+[Install]
+WantedBy=default.target
