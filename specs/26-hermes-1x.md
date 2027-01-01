@@ -1,6 +1,6 @@
 # Spec 26 — Hermes 1.x Beside the Live One
 
-**Status:** IN PROGRESS (running since 2027-01-01; the split into a private and a task instance waits for its live check)
+**Status:** IN PROGRESS (running since 2027-01-01, with private and delegated work apart; open: the owner's Telegram bot and the one-week gate)
 
 ## Purpose
 
@@ -13,7 +13,7 @@ Phase 4 of the redesign approved on 2027-01-01. Run Hermes 1.1.3 beside the live
 - They have separate volumes, Secrets, service accounts, network rules and processes. A delegated task has a shell, so a boundary inside one pod would not hold.
 - The private memory is the OpenViking account `hermes-private` (spec 24). `hermes-tasks` cannot reach OpenViking at all, because the key of the shared account is an admin key and shows the keys of that account. Claude Code puts what it knows into the task.
 - `deploy/hermes-next/tests/test_split.py` fails on a manifest that mixes them. `scripts/hermes-privacy-check.sh` plants a made-up fact in the private chat and looks for it from the other side.
-- Telegram stays off until that script has passed on the cluster.
+- Telegram stays off until that script has passed on the cluster. `scripts/setup-telegram.sh` reads the ticked box below and refuses to set up the private chat without it, so keep its wording.
 
 ### Deployment
 - `hermes-next` runs in namespace `hermes`, because its one-time copy mounts the live volume (read-only) and a volume cannot cross namespaces. `hermes-tasks` copies nothing. Each has its own LiteLLM key (`chat` only).
@@ -27,7 +27,7 @@ Phase 4 of the redesign approved on 2027-01-01. Run Hermes 1.1.3 beside the live
 - The skill can refuse a risky command but not approve one. Results are fenced as data. It does not start tasks while Hermes is paused, because Hermes's own pause does not stop API runs.
 
 ### Telegram
-- Off until the owner adds the Secret `hermes-telegram`; then on by itself. One user id. Everyone else gets no reply.
+- Off until the owner runs `scripts/setup-telegram.sh`, which sets up the alerts of spec 23 in the same pull request, and merges that; then on by itself. One user id. Everyone else gets no reply.
 - Risky commands need a typed yes (`approvals.mode: manual`; the 1.x default lets a model approve). No answer in 300 s is a no.
 - One bot can also carry the alerts of spec 23, as long as hermes-next is the only reader.
 
@@ -74,8 +74,10 @@ On the cluster, 2027-01-01, before the split:
 - [x] Refused from the pod: other web hosts, Squid's other listeners, direct internet, the Kubernetes API, Ollama, ops, Grafana and the live Hermes API.
 
 On the cluster, after the split:
-- [ ] `scripts/hermes-privacy-check.sh` ends with `Separated.`
-- [ ] A delegated task finishes in `hermes-tasks`.
+- [x] `scripts/hermes-privacy-check.sh` ends with `Separated.`
+- [x] A delegated task finishes in `hermes-tasks`: the real model looked for the planted fact by session search, grep and in the databases, and reported nothing found.
+- [x] Private memory works: a made-up fact saved in `hermes-next` was recalled in a new session, and the shared account does not find it. Saving takes about a minute to become searchable.
+- [x] Refused from `hermes-tasks`: OpenViking, the relay of spec 24, the API of `hermes-next` and of the live Hermes, and everything in the list above.
 - [ ] `/undo` opens a revert pull request (tested with a fake `gh` only).
 - [ ] Telegram with the owner's bot.
 - [ ] Gate: seven days in a row with a delegated task that finished and was fetched (`scripts/hermes-next-gate.sh`).

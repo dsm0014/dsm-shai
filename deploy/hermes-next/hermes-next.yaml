@@ -130,6 +130,9 @@ spec:
             - name: TELEGRAM_OWNER_ID
               valueFrom:
                 secretKeyRef: {name: hermes-telegram, key: user-id, optional: true}
+            - name: TELEGRAM_CHANGED
+              valueFrom:
+                secretKeyRef: {name: hermes-telegram, key: changed, optional: true}
             - {name: TELEGRAM_PROXY, value: "http://squid.egress-proxy.svc:3130"}
             - {name: HERMES_TELEGRAM_DISABLE_FALLBACK_IPS, value: "true"}   # only the allowed hostname, no fixed addresses or DNS-over-HTTPS
             - {name: API_SERVER_HOST, value: "127.0.0.1"}
@@ -150,13 +153,13 @@ spec:
             exec: {command: ["curl", "-fsS", "-m", "5", "http://127.0.0.1:8642/health"]}
             periodSeconds: 30
             timeoutSeconds: 6
-          livenessProbe:                     # also fails when the Telegram Secret was added or removed since the start: a restart reads it
+          livenessProbe:                     # also fails when the Telegram Secret was added, renewed or removed since the start: a restart reads it
             exec:
               command:
                 - /bin/sh
                 - -c
                 - |
-                  [ -s /run/hermes-telegram/user-id ] && now=yes || now=no
+                  now="$(cat /run/hermes-telegram/changed 2>/dev/null || echo none)"
                   [ "$(cat /tmp/telegram-secret)" = "$now" ] && curl -fsS -m 10 http://127.0.0.1:8642/health
             periodSeconds: 60
             timeoutSeconds: 12
@@ -189,8 +192,8 @@ spec:
           configMap: {name: hermes-next-jobs}
         - name: control                      # request files for the host (control/relay.py); never on disk
           emptyDir: {medium: Memory, sizeLimit: 4Mi}
-        - name: telegram                     # the id only, never the token: a shell command of the agent can read files
-          secret: {secretName: hermes-telegram, optional: true, items: [{key: user-id, path: user-id}]}
+        - name: telegram                     # the time of the last change only, never the token: a shell command of the agent can read files
+          secret: {secretName: hermes-telegram, optional: true, items: [{key: changed, path: changed}]}
         - name: workspace
           emptyDir: {sizeLimit: 10Gi}
         - name: tmp

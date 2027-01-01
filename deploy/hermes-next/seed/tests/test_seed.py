@@ -90,7 +90,7 @@ class Start(unittest.TestCase):
         self.assertIn("telegram: off", self.start())
         keys = {re.search(r"^API_SERVER_KEY=([0-9a-f]{64})$", self.start(API_SERVER_KEY="known"), re.M)[1] for _ in range(2)}
         self.assertEqual(len(keys), 2)  # made up on every start: a key from outside never opens the private instance
-        self.assertEqual(self.note, "no")
+        self.assertEqual(self.note, "none")
         for bad in ("", "0", "@name", "1,2", "12 34", "-5", "*"):
             out = self.start(TELEGRAM_BOT_TOKEN="tok", TELEGRAM_OWNER_ID=bad, GATEWAY_ALLOW_ALL_USERS="true")
             self.assertIn("telegram: off", out, bad)
@@ -98,9 +98,9 @@ class Start(unittest.TestCase):
                 self.assertNotIn(name, out, bad)
 
     def test_on_with_one_id(self):
-        out = self.start(TELEGRAM_BOT_TOKEN="tok", TELEGRAM_OWNER_ID="4242")
+        out = self.start(TELEGRAM_BOT_TOKEN="tok", TELEGRAM_OWNER_ID="4242", TELEGRAM_CHANGED="20270102T000000")
         self.assertIn("telegram: on", out)
-        self.assertEqual(self.note, "yes")
+        self.assertEqual(self.note, "20270102T000000")
         self.assertIn("TELEGRAM_ALLOWED_USERS=4242\n", out)
 
 
