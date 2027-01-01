@@ -192,7 +192,7 @@ The 9B model needs three things spelled out: the tool (`Use only your terminal t
 | The same question without the tool and command ("List the most recent closed pull request of dsm0014/dsm-shai on GitHub and tell me its number") | Did not finish within 150 s, 3 of 3 |
 | A bare question about one URL ("What does https://api.github.com/zen return right now?") | Answered, 1 of 1. Do not rely on it. |
 
-**GitHub from a task.** Reads of public data work through the Squid proxy with no token. The container has `GITHUB_TOKEN`, but the terminal tool's environment does not (checked with a presence test, never printing the value), so a task cannot open a pull request or call an authenticated endpoint. Pull requests come from the swarm and the maintainer, not from `make hermes-task`.
+**GitHub from a task.** Reads of public data work through the Squid proxy with no token. Hermes strips `GITHUB_TOKEN` from the terminal tool's environment, so the same token is also set as `CHAT_GITHUB_TOKEN`: `git push` works, and pull requests are opened with curl against the REST API. Anyone who can chat with Hermes can use that token.
 
 ## Swarm orchestration (spec 13)
 
