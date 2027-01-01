@@ -110,3 +110,14 @@ Before adding a repository, run `claude` in that folder once and accept the trus
 - It opens no port. Session transcripts are stored by Anthropic while connected. Turn on **Require trusted devices** in the Claude account settings.
 
 Linger (`loginctl enable-linger`, above) lets it start without an open terminal.
+
+# Hermes emergency commands (user service, spec 26)
+
+`hermes-control.service` runs `scripts/hermes-control-runner.py`. It keeps one `kubectl exec` open to the `hermes-next` pod and runs one of six fixed scripts in `scripts/control/` when the owner types `/status`, `/fix`, `/gpu off`, `/gpu on`, `/pause` or `/undo` in the chat. It needs the user's kubeconfig and `gh` login. Install it after `hermes-next` is running:
+
+```sh
+cp scripts/systemd/hermes-control.service ~/.config/systemd/user/
+systemctl --user daemon-reload && systemctl --user enable --now hermes-control
+```
+
+Check with `systemctl --user status hermes-control`. Every request is logged in `~/.local/state/dsm-shai/control.jsonl`. While the service is stopped, the chat answers that the runner is not connected and nothing is done.

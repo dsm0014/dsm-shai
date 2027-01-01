@@ -1,0 +1,13 @@
+[Unit]
+Description=dsm-shai emergency commands from Hermes (spec 26): runs one of six fixed scripts when asked
+After=network-online.target
+
+[Service]
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/python3 -I /mnt/c/Users/danth/Code/dsm-shai/scripts/hermes-control-runner.py
+Restart=always
+RestartSec=10
+MemoryMax=512M
+
+[Install]
+WantedBy=default.target

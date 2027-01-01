@@ -1,4 +1,5 @@
-# Who may use the proxy (spec 11): only the hermes service account, on port 3128. Everything else is denied.
+# Who may use the proxy: the hermes and env-health service accounts on 3128 and 3129 (specs 11, 15), and hermes-next on 3130
+# only (spec 26). Everything else is denied.
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
 metadata: {name: deny-all, namespace: egress-proxy}
@@ -16,6 +17,19 @@ spec:
         - source: {principals: ["cluster.local/ns/hermes/sa/hermes", "cluster.local/ns/hermes/sa/env-health"]}
       to:
         - operation: {ports: ["3128", "3129"]}   # 3129: open-web research listener, used by claude-haiku.sh only (spec 15)
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata: {name: squid-from-hermes-next, namespace: egress-proxy}
+spec:
+  selector:
+    matchLabels: {app.kubernetes.io/name: squid}
+  action: ALLOW
+  rules:
+    - from:
+        - source: {principals: ["cluster.local/ns/hermes/sa/hermes-next"]}
+      to:
+        - operation: {ports: ["3130"]}   # GitHub and api.telegram.org only (spec 26)
 ---
 # The proxy itself may only reach DNS and 443 on the internet. It must not reach cluster services.
 apiVersion: networking.k8s.io/v1

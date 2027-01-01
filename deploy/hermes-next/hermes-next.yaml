@@ -1,0 +1,181 @@
+# Hermes 1.1.3 beside the live 0.23.1 (spec 26). Same namespace, because the seed step mounts the live volume (read-only) and a volume can
+# only be mounted from its own namespace. Everything else is its own: identity, volume, model key, API key, proxy listener, policies.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: hermes-next
+  namespace: hermes
+automountServiceAccountToken: false          # no cluster rights, and no token to use any with
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: hermes-next-home
+  namespace: hermes
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled   # removing the manifest must never remove the data
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hermes-next
+  namespace: hermes
+  labels:
+    app.kubernetes.io/name: hermes-next
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy:
+    type: Recreate                           # never two gateways on one volume, and never two Telegram pollers
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: hermes-next
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: hermes-next
+    spec:
+      serviceAccountName: hermes-next
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      shareProcessNamespace: true            # the pause process reaps what the terminal tool leaves behind; the gateway is not PID 1
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10000
+        runAsGroup: 10000
+        fsGroup: 10000                       # same as the live pod; the live volume is mounted read-only, so its ownership is not touched
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: seed-data                    # once: a consistent copy of the live data, without stopping the live pod (seed/seed_data.py)
+          image: dsm-shai/hermes-next:v1.1.3-1
+          imagePullPolicy: Never
+          command: ["/opt/hermes/.venv/bin/python", "-I", "/opt/seed/seed_data.py"]
+          securityContext: &locked
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources: &small
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {cpu: "1", memory: 1Gi}
+          volumeMounts:
+            - {name: live-home, mountPath: /live, readOnly: true}
+            - {name: home, mountPath: /opt/data}
+            - {name: seed, mountPath: /opt/seed, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+        - name: seed-config                  # every start: config, persona and the control plugin from git; new scheduled jobs, paused
+          image: dsm-shai/hermes-next:v1.1.3-1
+          imagePullPolicy: Never
+          command: ["/bin/sh", "-euc"]
+          args:
+            - |
+              cp /config/config.yaml /config/SOUL.md /opt/data/
+              mkdir -p /opt/data/plugins/dsm-control
+              cp /opt/dsm-plugin/plugin.yaml /opt/dsm-plugin/__init__.py /opt/data/plugins/dsm-control/
+              sh /opt/seed/register_jobs.sh
+          securityContext: *locked
+          resources: *small
+          volumeMounts:
+            - {name: home, mountPath: /opt/data}
+            - {name: config, mountPath: /config, readOnly: true}
+            - {name: seed, mountPath: /opt/seed, readOnly: true}
+            - {name: plugin, mountPath: /opt/dsm-plugin, readOnly: true}
+            - {name: jobs, mountPath: /opt/dsm-jobs, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+      containers:
+        - name: hermes
+          image: dsm-shai/hermes-next:v1.1.3-1   # built by scripts/build-hermes-next-image.sh (no registry)
+          imagePullPolicy: Never
+          command: ["/bin/sh", "/opt/seed/start.sh"]
+          ports:
+            - {name: api, containerPort: 8642}   # no Service: reached only with kubectl port-forward from the host (scripts of ask-hermes)
+          securityContext: *locked
+          env:
+            - name: LITELLM_HERMES_NEXT_KEY
+              valueFrom:
+                secretKeyRef: {name: hermes-next, key: litellm-key}
+            - name: API_SERVER_KEY
+              valueFrom:
+                secretKeyRef: {name: hermes-next, key: api-key}
+            - name: OPENVIKING_KEY            # the live Hermes's memory user; config.yaml offers the model the read tools only
+              valueFrom:
+                secretKeyRef: {name: hermes-secrets, key: openviking-key}
+            - name: TELEGRAM_BOT_TOKEN        # off until the owner creates the Secret (README, "Turn Telegram on")
+              valueFrom:
+                secretKeyRef: {name: hermes-telegram, key: bot-token, optional: true}
+            - name: TELEGRAM_OWNER_ID
+              valueFrom:
+                secretKeyRef: {name: hermes-telegram, key: user-id, optional: true}
+            - {name: TELEGRAM_PROXY, value: "http://squid.egress-proxy.svc:3130"}
+            - {name: HERMES_TELEGRAM_DISABLE_FALLBACK_IPS, value: "true"}   # only the allowed hostname, no fixed addresses or DNS-over-HTTPS
+            - {name: API_SERVER_HOST, value: "127.0.0.1"}   # port-forward arrives on the pod's loopback; nothing else can
+            - {name: API_SERVER_PORT, value: "8642"}
+            - {name: API_SERVER_MODEL_NAME, value: "hermes"}
+            - {name: HTTPS_PROXY, value: "http://squid.egress-proxy.svc:3130"}
+            - {name: https_proxy, value: "http://squid.egress-proxy.svc:3130"}
+            - {name: NO_PROXY, value: ".svc,.cluster.local,localhost,127.0.0.1"}
+            - {name: no_proxy, value: ".svc,.cluster.local,localhost,127.0.0.1"}
+          envFrom:
+            - configMapRef: {name: hermes-next-env}
+          startupProbe:                      # the first start migrates the copied databases
+            exec: {command: ["curl", "-fsS", "-m", "5", "http://127.0.0.1:8642/health"]}
+            periodSeconds: 5
+            timeoutSeconds: 6
+            failureThreshold: 60
+          readinessProbe:
+            exec: {command: ["curl", "-fsS", "-m", "5", "http://127.0.0.1:8642/health"]}
+            periodSeconds: 30
+            timeoutSeconds: 6
+          livenessProbe:                     # also fails when the Telegram Secret was added or removed since the start: a restart reads it
+            exec:
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  [ -s /run/hermes-telegram/user-id ] && now=yes || now=no
+                  [ "$(cat /tmp/telegram-secret)" = "$now" ] && curl -fsS -m 10 http://127.0.0.1:8642/health
+            periodSeconds: 60
+            timeoutSeconds: 12
+            failureThreshold: 5
+          resources:
+            requests: {cpu: 100m, memory: 512Mi}
+            limits: {cpu: "2", memory: 2Gi}
+          volumeMounts:
+            - {name: home, mountPath: /opt/data}
+            - {name: workspace, mountPath: /workspace}
+            - {name: tmp, mountPath: /tmp}
+            - {name: control, mountPath: /run/dsm-control}
+            - {name: telegram, mountPath: /run/hermes-telegram, readOnly: true}
+            - {name: seed, mountPath: /opt/seed, readOnly: true}
+            - {name: relay, mountPath: /opt/dsm-control, readOnly: true}
+      volumes:
+        - name: home
+          persistentVolumeClaim: {claimName: hermes-next-home}
+        - name: live-home
+          persistentVolumeClaim: {claimName: hermes-home, readOnly: true}
+        - name: config
+          configMap: {name: hermes-next-config}
+        - name: seed
+          configMap: {name: hermes-next-seed}
+        - name: plugin
+          configMap: {name: hermes-next-plugin}
+        - name: relay
+          configMap: {name: hermes-next-relay}
+        - name: jobs
+          configMap: {name: hermes-next-jobs}
+        - name: control                      # request files for the host (control/relay.py); never on disk
+          emptyDir: {medium: Memory, sizeLimit: 4Mi}
+        - name: telegram                     # the id only, never the token: a shell command of the agent can read files
+          secret: {secretName: hermes-telegram, optional: true, items: [{key: user-id, path: user-id}]}
+        - name: workspace
+          emptyDir: {sizeLimit: 10Gi}
+        - name: tmp
+          emptyDir: {sizeLimit: 1Gi}
