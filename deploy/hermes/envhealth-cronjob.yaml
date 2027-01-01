@@ -52,7 +52,7 @@ spec:
               type: RuntimeDefault
           containers:
             - name: env-health
-              image: dsm-shai/hermes:v0.23.1-1
+              image: dsm-shai/hermes:v0.23.1-2
               imagePullPolicy: IfNotPresent
               command: ["bash", "/opt/jobs/env-health/run.sh"]
               securityContext:

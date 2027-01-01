@@ -5,7 +5,7 @@ model:
   provider: "custom"                             # any OpenAI-compatible endpoint
   base_url: "http://litellm.litellm.svc:4000/v1" # the only model route (no direct Ollama)
   key_env: "LITELLM_HERMES_KEY"                  # env var holding the LiteLLM virtual key (hermes)
-  context_length: 65536                          # = OLLAMA_CONTEXT_LENGTH; Hermes floor is 64K
+  context_length: 98304                          # = OLLAMA_CONTEXT_LENGTH; Hermes floor is 64K
   streaming: false                               # kept off so that a rollback to ministral-3 works (its LiteLLM tool-call hook needs non-streamed replies)
 
 # Hermes drops a non-streamed model call after 90s by default and asks again. A long thinking reply from Qwen 3.8 takes longer,

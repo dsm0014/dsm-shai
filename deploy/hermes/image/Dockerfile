@@ -11,6 +11,11 @@ RUN npm install -g --prefix /opt/claude "@anthropic-ai/claude-code@${CLAUDE_CODE
 # Stage 2: upstream Hermes plus the CLI. Runs as the same user (10000) as upstream.
 FROM ${HERMES_BASE}
 COPY --from=claude-cli /opt/claude /opt/claude
+# Local fix (see patch_hermes.py); the build fails if upstream no longer matches or the repro case fails.
+COPY patch_hermes.py check_patch.py /tmp/patch/
+RUN cd /opt/hermes && .venv/bin/python /tmp/patch/patch_hermes.py \
+ && HERMES_HOME=/tmp/patch/home PYTHONPATH=/opt/hermes PYTHONDONTWRITEBYTECODE=1 .venv/bin/python /tmp/patch/check_patch.py \
+ && rm -rf /tmp/patch
 ENV CLAUDE_BIN=/opt/claude/bin/claude \
     DISABLE_AUTOUPDATER=1
 # Fail the build if the CLI cannot start with the base image's own runtime.

@@ -71,7 +71,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: hermes
-          image: dsm-shai/hermes:v0.23.1-1     # spec 12: upstream plus the Claude Code CLI; built by scripts/build-hermes-image.sh (no registry)
+          image: dsm-shai/hermes:v0.23.1-2     # spec 12: upstream plus the Claude Code CLI; built by scripts/build-hermes-image.sh (no registry)
           imagePullPolicy: IfNotPresent
           # Skip the s6 /init (root PID 1). The init container has already set ownership and seeded config.
           command: ["/opt/hermes/docker/main-wrapper.sh"]
