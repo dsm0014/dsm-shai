@@ -90,6 +90,10 @@ def hold(items=None, now=None):
     code, out, _ = run(["pgrep", "-a", "llama-server|llama-bench|llama-cli"])
     if code == 0 and any("/.ollama/models/" not in line for line in out.splitlines()):
         return "hold", "a model trial is running (a llama.cpp process that is not Ollama's)"
+    # Docker Desktop's containers run beside WSL, so their processes are not in the list above.
+    code, out, _ = run(["docker", "ps", "--format", "{{.Names}} {{.Image}}"], 15)
+    if code == 0 and re.search(r"model-trial|llama\.cpp", out):
+        return "hold", "a model trial is running (a llama.cpp container)"
     try:
         with open("/proc/uptime", encoding="ascii") as f:
             if float(f.read().split()[0]) < 900:

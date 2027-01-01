@@ -201,6 +201,8 @@ class Repairs(Base):
         self.assertEqual(repairs.hold(now=NOW)[0], "hold")
         repairs.run = FakeRun(("pgrep -a", "12 /usr/lib/ollama/llama-server --model /root/.ollama/models/blobs/x"), *idle)
         self.assertNotEqual(repairs.hold(now=NOW)[0], "hold")
+        repairs.run = FakeRun(("docker ps", "model-trial-llama ghcr.io/ggml-org/llama.cpp@sha256:0\n"))
+        self.assertEqual(repairs.hold(now=NOW)[0], "hold")
         (self.tmp / "holds").mkdir()
         (self.tmp / "holds" / "model-trial").write_text("benchmark\n")
         os.utime(self.tmp / "holds" / "model-trial", (NOW - 60, NOW - 60))
