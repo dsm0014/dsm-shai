@@ -25,7 +25,7 @@ REPEAT = DAY                                             # a fault that stays is
 ORDER = ("flux:gitrepository", "mesh:", "squid", "service:egress-proxy", "model", "service:ollama", "service:litellm", "service:openviking",
          "service:hermes", "service:", "flux:", "remote-control", "unit:")
 BACKUP_TOUCHES = ("service:", "pods", "pod:", "mesh:", "squid", "model", "cron:", "job:", "flux:")
-BLIND_COVERS = {"pods": ("service:", "pod:", "cron:", "job:"), "jobs": ("cron:", "job:"), "units": ("unit:",), "backups": ("backup-", "restore-drill")}
+BLIND_COVERS = {"pods": ("service:", "pod:", "cron:", "job:"), "jobs": ("cron:", "job:"), "units": ("unit:",), "backups": ("backup-", "restore-drill"), "scheduled-jobs": ("scheduled:",)}
 
 
 def rank(key):
@@ -70,7 +70,7 @@ def confirmed(key, fault):
     return fault["count"] >= (CONFIRM_UNKNOWN if key.startswith("blind:") else CONFIRM)
 
 
-def one_pass(results, faults, now, mode="report", hold=(None, ""), paused=False, act=repairs.perform, say=notify):
+def one_pass(results, faults, now, mode="report", hold=(None, ""), paused=False, act=repairs.perform, say=notify, explain=None):
     """Decide and act on one set of results. Returns the lines it logged. Pure apart from act and say, so tests can run it."""
     lines, news, done_kinds = [], [], set()
     if hold[0] == "backup":
@@ -101,7 +101,7 @@ def one_pass(results, faults, now, mode="report", hold=(None, ""), paused=False,
             why_not = "Autonomous work is paused, so nothing was repaired."
         elif hold[0]:
             why_not = "Not repaired: %s." % hold[1]
-        elif mode != "auto":
+        elif mode != "auto" and key not in checks.CANARIES:
             why_not = "Report only: it would %s." % repairs.describe(f["fix"])
             if not f.get("would"):
                 append_jsonl("heal.jsonl", fault=key, repair=f["fix"], by="watchdog", outcome="report-only")
@@ -128,6 +128,9 @@ def one_pass(results, faults, now, mode="report", hold=(None, ""), paused=False,
         if f.get("told") and now - f["told"] < REPEAT and not (exhausted and not f.get("told_exhausted")):
             continue
         f["told_exhausted"] = bool(exhausted)
+        if exhausted and mode == "auto" and not paused and explain and key not in checks.CANARIES and now - f.get("diagnosed", 0) > DAY:
+            f["diagnosed"] = now
+            why_not += " " + explain(key)
         news.append(("critical" if exhausted or key in ("cluster", "backup-local", "backup-offsite") else "warn",
                      "%s\n  %s%s" % (f["detail"], why_not, " Command: " + f["owner"] if f.get("owner") else ""), key, f))
     tell(news, now, say, lines)
@@ -143,6 +146,7 @@ def tell(news, now, say, lines):
         title = "%d fault%s on dsm-shai" % (len(mine), "" if len(mine) == 1 else "s") if level != "info" else "Fixed on dsm-shai"
         outcome = say(level, title, "\n".join("- " + n[1] for n in mine))
         lines.append("MESSAGE   %s (%d): %s" % (level, len(mine), outcome))
+        append_jsonl("messages.jsonl", level=level, faults=[n[2] for n in mine], outcome=outcome)
         for _, _, key, f in mine:
             if level != "info" and outcome != "failed":
                 f["told"] = now
@@ -173,6 +177,13 @@ def save(results, now):
     write_json("watchdog.json", {"at": int(now), "mode": mode_setting(), "results": results})
 
 
+def explain(fault):
+    """Start the diagnosis beside this pass: it takes minutes, and a pass must not."""
+    code, _, _ = common.run(["systemd-run", "--user", "--collect", "--quiet", "--unit=dsm-shai-diagnosis", "--property=RuntimeMaxSec=2700",
+                             sys.executable, "-I", common.os.path.join(common.ROOT, "scripts", "healing", "diagnose.py"), fault], 20)
+    return "Claude is looking into it; a second message follows." if code == 0 else "No diagnosis was started (another one may be running)."
+
+
 def mode_setting():
     return "auto" if common.setting("HEAL_MODE") == "auto" else "report"
 
@@ -183,7 +194,7 @@ def scheduled():
     faults = read_json("faults.json", {})
     forget_unsent(faults, any(r["key"] == "telegram" and r["status"] == checks.OK for r in results))
     hold = repairs.hold()
-    lines = one_pass(results, faults, now, mode_setting(), hold, paused=bool(read_json("paused.json", None)))
+    lines = one_pass(results, faults, now, mode_setting(), hold, paused=bool(read_json("paused.json", None)), explain=explain)
     write_json("faults.json", faults)
     save(results, now)
     if hold[0]:

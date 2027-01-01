@@ -1,0 +1,10 @@
+[Unit]
+Description=dsm-shai fire-drill canary: does nothing; the monthly drill stops it and the watchdog must start it again (spec 27)
+
+[Service]
+ExecStart=/usr/bin/sleep infinity
+Restart=no
+MemoryMax=8M
+
+[Install]
+WantedBy=default.target

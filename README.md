@@ -34,6 +34,7 @@ The stack targets one NVIDIA RTX 4080 with 16 GB VRAM. Hermes and the cluster ru
 
 - [`docs/architecture.md`](./docs/architecture.md): one-page architecture overview
 - [`docs/ci-checks.md`](./docs/ci-checks.md): CI checks
+- [`docs/independent-review.md`](./docs/independent-review.md): weekly cloud review, prompt and setup
 - [`docs/restore.md`](./docs/restore.md): restore procedure
 - [`CLAUDE.md`](./CLAUDE.md): hardware and design constraints
 - [`specs/00-index.md`](./specs/00-index.md): build plan

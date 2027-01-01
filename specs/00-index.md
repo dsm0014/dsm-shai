@@ -28,7 +28,7 @@ Status as of 2026-11-20. "DONE" means every acceptance criterion is verified. "P
 | 23 | [Safety Net: Off-PC Backup and Alerts](./23-safety-net.md) | IN PROGRESS | Off-PC copy, restore drill and alerts built and tested 2027-01-01. Open: first scheduled copy and drill; the owner's Telegram bot and outside monitor, then the live test alert |
 | 24 | [Front Door and Shared Memory](./24-front-door-memory.md) | IN PROGRESS | Part 1 (Remote Control service) runs on the host; open: the phone check. Part 2 (shared memory) is a separate pull request |
 | 26 | [Hermes 1.x Beside the Live One](./26-hermes-1x.md) | IN PROGRESS | Live, private and delegated work apart; open: the owner's Telegram bot, the one-week gate |
-| 27 | [Healing and Audits](./27-healing-audits.md) | IN PROGRESS | Watchdog, repairs (report-only) and pause built. Open: capped Claude runs, audits, digest; the owner's Telegram bot for the live alert |
+| 27 | [Healing and Audits](./27-healing-audits.md) | IN PROGRESS | Watchdog, repairs (report-only), pause, capped Claude runs, diagnosis and audits built. Open: digest, the live fire drill; the owner's Telegram bot for the live alert |
 
 ## Measured footprint (2026-11-16)
 

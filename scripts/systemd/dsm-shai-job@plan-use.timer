@@ -1,0 +1,10 @@
+[Unit]
+Description=dsm-shai job plan-use: daily
+
+[Timer]
+OnCalendar=*-*-* 23:20:00
+Persistent=true
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target

@@ -63,6 +63,32 @@ echo HEAL_MODE=auto >> ~/.config/dsm-shai/healing.env      # bash scripts/heal.s
 - Every repair is logged in `~/.local/state/dsm-shai/heal.jsonl`.
 - If the watchdog stops, the heartbeat stops too, so the outside monitor notices. To retire the watchdog, disable the timer and remove `~/.local/state/dsm-shai/watchdog.json`.
 
+# Scheduled jobs (systemd user timers, spec 27)
+
+One service template, `dsm-shai-job@.service`, runs `scripts/healing/job.py NAME`. One timer per job:
+
+| Job | When (local) | What it does | Uses Claude |
+| --- | --- | --- | --- |
+| `security` | daily 06:20 | Secrets in the repo, git against the main checkout and the live cluster, new open ports, services, administrators and proxy rules, readable key files, installed units | no |
+| `plan-use` | daily 23:20 | Automated Claude runs against the cap, runs that loop or never ended, Claude started outside the wrapper | no |
+| `memory` | Sunday 09:10 | 20 sampled memories and all new preferences. **Off** until `MEMORY_AUDIT=on` | Sonnet |
+| `full-test` | 01:10, 07:10, 13:10, 19:10 | A task for `hermes-tasks` that needs the model and its tools. The memory part is **off** until `FULLTEST_MEMORY=on` | no |
+| `fire-drill` | the 3rd, 12:10 | Breaks two canaries and waits for the watchdog to repair them | no |
+
+Install the watchdog first; it reports failed and missed jobs.
+
+```sh
+install -m 644 scripts/systemd/dsm-shai-job@* scripts/systemd/dsm-shai-canary.service ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now dsm-shai-canary.service
+for j in security plan-use memory full-test fire-drill; do systemctl --user enable --now dsm-shai-job@$j.timer; done
+python3 -I scripts/healing/job.py security           # the first run writes down what is open now: read it
+```
+
+- The two switches go into `~/.config/dsm-shai/healing.env`, one per line.
+- Jobs are skipped while autonomous work is paused; the full test and the drill also while a backup or a model trial runs. `python3 -I scripts/healing/job.py --list` shows the last run of each.
+- After a change that you made on purpose, `bash scripts/healing/accept-exposure.sh` accepts the new ports, services or proxy rules.
+
 # Swarm health check (systemd user timer, every 30 minutes)
 
 `dsm-shai-health.timer` runs `scripts/swarm-health.sh` at :00 and :30. It checks the swarm: the maintainer CronJob and its last run, repo-work failures, open swarm PRs, kill switches, GitHub reachability through Squid, and some of what the watchdog checks. **It repairs nothing any more.** Each run appends to `~/.local/state/dsm-shai/swarm-health.log`; the exit code is 0 when healthy, 1 when problems remain. It goes away with the swarm (phase 6).
