@@ -6,7 +6,7 @@ model_list:
                                             # Thinks unless reasoning_effort is "none". Hermes sends medium, OpenViking sends nothing (thinking on),
                                             # the swarm sends none. Was ministral-3:14b, qwen3.5:9b, llama3.1:8b before.
       api_base: http://ollama.ollama.svc:11434
-      timeout: 600                          # cold load ~60-85s + prompt + thinking at ~45 tokens/s; also bounds an Ollama outage
+      timeout: 1800                         # long thinking replies at ~42 tokens/s, plus queueing; also bounds an Ollama outage
       max_parallel_requests: 2              # extra concurrent chat calls get rejected (429) rather than thrash the GPU
   - model_name: embed
     litellm_params:
@@ -23,8 +23,8 @@ model_list:
       model: openai/hermes
       api_base: http://hermes-api.hermes.svc:8642/v1
       api_key: os.environ/HERMES_API_KEY
-      timeout: 900                          # one agent turn is several chat calls plus tool runs
-      stream_timeout: 900
+      timeout: 3600                         # one agent turn is several chat calls plus tool runs
+      stream_timeout: 3600
 
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY
@@ -34,7 +34,7 @@ litellm_settings:
   callbacks: ministral_tools.handler        # /app/ministral_tools.py (deploy/litellm/ministral_tools.py): text tool calls -> tool_calls.
                                             # Only ministral-3 needs it; kept so that a rollback is one revert
   num_retries: 0                            # local models only: no silent retries
-  request_timeout: 600
+  request_timeout: 1800
   drop_params: true
   turn_off_message_logging: true            # prompt and response content stays out of logs (opt-in only)
   success_callback: ["prometheus"]          # spec 06 scrapes /metrics
@@ -45,4 +45,4 @@ litellm_settings:
 
 router_settings:
   num_retries: 0
-  timeout: 600
+  timeout: 1800
