@@ -61,6 +61,8 @@ Issue a new LiteLLM virtual key (or the app's own credential), re-encrypt the ma
 | `grafana-admin.sops.yaml` | `grafana-admin` (monitoring) | Grafana admin user and password |
 | `litellm.sops.yaml` | `litellm-secrets` (litellm) | master key, Postgres password |
 | `openviking.sops.yaml` | `openviking-secrets` (openviking) | LiteLLM key, root key, verification user key |
+| `claude-gate.sops.yaml` | `claude-gate` (openviking) | Claude Code's relay key, and the same OpenViking key as `hermes-secrets` (spec 24; rotate both together) |
+| `openviking-private.sops.yaml` | `openviking-private` (openviking) | User key of the account `hermes-private` (spec 24). Nothing mounts it yet |
 | `hermes.sops.yaml` | `hermes-secrets` (hermes) | LiteLLM key, OpenViking tenant key |
 | `open-webui.sops.yaml` | `open-webui-secrets` (open-webui) | LiteLLM key, `WEBUI_SECRET_KEY` |
 | `alertmanager-telegram.sops.yaml` | `alertmanager-telegram` (monitoring) | Telegram bot token and chat id; added by `scripts/setup-telegram.sh`, absent until then |

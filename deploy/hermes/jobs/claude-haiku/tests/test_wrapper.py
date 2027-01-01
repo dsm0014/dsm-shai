@@ -46,6 +46,11 @@ class Wrapper(unittest.TestCase):
         self.assertNotIn("secret prompt text", raw)
         self.assertNotIn("sk-ant", raw)
 
+    def test_memory_plugin_is_bypassed(self):
+        self.write_fake('echo "bypass=$OPENVIKING_BYPASS_SESSION"')
+        for web in ("0", "1"):
+            self.assertIn("bypass=1", self.run_w(CLAUDE_HAIKU_WEB=web, OPENVIKING_BYPASS_SESSION="0").stdout)
+
     def test_cli_gets_no_tools_and_pinned_model(self):
         self.run_w()
         line = slurp(self.log)

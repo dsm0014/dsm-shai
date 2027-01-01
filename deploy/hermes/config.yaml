@@ -50,6 +50,20 @@ terminal:
 approvals:
   timeout: 5
 
+# Shared memory (spec 24): the OpenViking plugin recalls before each turn and saves after it, without the model having to ask.
+# The endpoint and key come from OPENVIKING_ENDPOINT and OPENVIKING_API_KEY in hermes.yaml. "shared" reads what Claude Code saved too.
+# Cron and delegated agents recall but do not save (built into the plugin).
+memory:
+  provider: "openviking"
+  openviking:
+    agent: "hermes"
+    recall_scope: "shared"
+
+# The image decides the plugin version (deploy/hermes/image). Never update plugins unattended.
+plugins:
+  auto_apply: false
+  auto_update_check_hours: 0
+
 # OpenViking as memory/knowledge backend over MCP (spec 04). Direct to OpenViking for now: the LiteLLM MCP
 # gateway registration (spec 09) is not yet in place. Key is the tenant user key for account "hermes".
 mcp_servers:

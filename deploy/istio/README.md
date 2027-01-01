@@ -54,6 +54,7 @@ Ollama (chat model at 64K) used about 7.6 GiB of container memory at the time of
 | Denied: Open WebUI to Ollama directly | connection reset |
 | Denied: Hermes to Ollama directly | connection reset |
 | Denied: Hermes to Postgres | connection reset |
+| Allowed: the Claude Code relay (`sa/claude-gate`) to OpenViking only; no pod may call the relay (spec 24) | see spec 24 |
 | Denied: plaintext from a non-mesh pod (`default` namespace) to LiteLLM, Ollama and OpenViking | connection reset |
 | Rollback: PERMISSIVE, then STRICT | flows restored |
 

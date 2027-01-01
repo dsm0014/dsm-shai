@@ -321,6 +321,14 @@ Haiku runs on your Claude subscription, not the API. No API key exists anywhere;
 
 The gateway the pod already runs has a Discord adapter. The design (owner-only allowlist, swarm `quick_commands`, a digest cron that posts results, `discord_admin` off) and the open questions are in `specs/15-hermes-discord.md`. The egress for it is in place (restricted listener allows the Discord hosts); the secret, config and `swarm-chat.sh` are not.
 
+## Shared memory plugin (spec 24, 2027-01-01)
+
+- The official OpenViking plugin 3.0.2 recalls memories before each turn and saves each turn after it. It sits beside the MCP tools. `agent.disabled_toolsets` still lists `memory`, so the plugin adds no tools and no system prompt.
+- It ships in the image (`image/Dockerfile`, pinned by commit, npm packages pinned by `image/openviking-bridge/package-lock.json`). `seed-config` replaces `/opt/data/plugins/openviking` from the image on every start, and plugin auto-update is off. To upgrade, read the new source, change the commit and the image tag, and run `scripts/build-hermes-image.sh`.
+- Cron jobs and delegated agents recall but do not save. `claude-haiku.sh` sets `OPENVIKING_BYPASS_SESSION=1`. Any future automated Claude run (repair, audit) must set it too.
+- When the GPU is busy, OpenViking cannot embed the question. The turn then goes ahead without recalled memories.
+- Claude Code reads the same memory, so what is said to Hermes can reach Anthropic.
+
 ## Memory, skills, SOUL and the OpenViking watch (2026-11-25)
 
 Why: the Hermes state database and the OpenViking memory store showed that most archived sessions never became memories. The extraction model was too weak (`vision` alias, `qwen2.5vl:3b`, 60 failed extractions on 2026-11-19 to 21), the OpenViking link kept parking, and `search` was excluded even though the model kept calling it. See `deploy/openviking/README.md` for the extraction fix.

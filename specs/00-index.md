@@ -26,7 +26,7 @@ Status as of 2026-11-20. "DONE" means every acceptance criterion is verified. "P
 | 21 | [Hermes from the Phone (Tailscale and Open WebUI)](./21-hermes-phone-access.md) | IN PROGRESS | Manifests written; live checks open |
 | 22 | [Model Slot Status and Release](./22-ops-slot-control.md) | DONE | Verified live 2027-01-01 |
 | 23 | [Safety Net: Off-PC Backup and Alerts](./23-safety-net.md) | IN PROGRESS | Off-PC copy, restore drill and alerts built and tested 2027-01-01. Open: first scheduled copy and drill; the owner's Telegram bot and outside monitor, then the live test alert |
-| 24 | [Front Door and Shared Memory](./24-front-door-memory.md) | IN PROGRESS | Part 1 (Remote Control service) runs on the host; open: the phone check. Part 2 (shared memory) is a separate pull request |
+| 24 | [Front Door and Shared Memory](./24-front-door-memory.md) | IN PROGRESS | Part 1 (Remote Control service) runs on the host; open: the phone check. Part 2 (shared memory) tested before merge; open: the live checks. The private chat is spec 26 |
 | 26 | [Hermes 1.x Beside the Live One](./26-hermes-1x.md) | IN PROGRESS | Live, private and delegated work apart; open: the owner's Telegram bot, the one-week gate |
 | 27 | [Healing and Audits](./27-healing-audits.md) | IN PROGRESS | Watchdog, repairs (report-only), pause, capped Claude runs, diagnosis, audits and digest built. Open: the live fire drill; the owner's Telegram bot for the live alert |
 
