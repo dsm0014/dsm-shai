@@ -19,6 +19,10 @@ tools:
 
 agent:
   reasoning_effort: "none"
+  # After its 3 quick attempts, Hermes by default waits and repeats them in 5 more cycles (about 5 minutes) on any HTTP 500. Ollama
+  # answers 500 when the model calls a tool that does not exist ("tool 'github' not found"), and the repeat fails the same way, so a
+  # chat looked hung (2027-01-01). 0 turns the cycles off: the error shows after the quick attempts. A real outage also fails sooner.
+  auto_recovery_cycles: 0
   # Hermes adopts a "coding agent" persona ("make changes through the tools, not the chat") on CLI surfaces when the
   # working directory looks like a code project (/opt/hermes has a pyproject.toml). `kubectl exec ... hermes` is such a
   # surface, so plain questions were answered with tool calls. This is not a coding workspace: turn it off.
