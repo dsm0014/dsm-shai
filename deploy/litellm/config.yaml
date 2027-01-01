@@ -25,6 +25,12 @@ model_list:
       api_key: os.environ/HERMES_API_KEY
       timeout: 3600                         # one agent turn is several chat calls plus tool runs
       stream_timeout: 3600
+  - model_name: ops                         # spec 22: status/free for the model slots. No LLM behind it, so no parallel limit.
+    litellm_params:
+      model: openai/ops
+      api_base: http://ops.ops.svc:8080/v1
+      api_key: none
+      timeout: 150                          # "free" waits up to 90 s for the old Hermes pod
 
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY

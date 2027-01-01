@@ -27,6 +27,10 @@ spec:
       ports:
         - {protocol: TCP, port: 8642}   # spec 21: the Hermes API server
     - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ops}}
+      ports:
+        - {protocol: TCP, port: 8080}   # spec 22: the model "ops"
+    - to:
         - podSelector: {matchLabels: {app.kubernetes.io/name: litellm-postgres}}
       ports:
         - {protocol: TCP, port: 5432}

@@ -1,0 +1,57 @@
+# Read pods and their logs in the three namespaces on the model path.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: ops-read}
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "pods/log"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: ops-read, namespace: hermes}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: ops-read}
+subjects: [{kind: ServiceAccount, name: ops, namespace: ops}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: ops-read, namespace: litellm}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: ops-read}
+subjects: [{kind: ServiceAccount, name: ops, namespace: ops}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: ops-read, namespace: ollama}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: ops-read}
+subjects: [{kind: ServiceAccount, name: ops, namespace: ops}]
+---
+# Restart (patch) by name: only these two deployments.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: ops-restart, namespace: hermes}
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    resourceNames: ["hermes"]
+    verbs: ["patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: ops-restart, namespace: hermes}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: ops-restart}
+subjects: [{kind: ServiceAccount, name: ops, namespace: ops}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: ops-restart, namespace: ollama}
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    resourceNames: ["ollama"]
+    verbs: ["patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: ops-restart, namespace: ollama}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: ops-restart}
+subjects: [{kind: ServiceAccount, name: ops, namespace: ops}]

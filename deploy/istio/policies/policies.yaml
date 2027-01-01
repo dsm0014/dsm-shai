@@ -196,3 +196,22 @@ spec:
         - source: {principals: ["cluster.local/ns/istio-system/sa/istio-ingressgateway"]}
       to:
         - operation: {ports: ["3000"]}
+---
+# Spec 22: only LiteLLM may call ops, which can restart Hermes and Ollama.
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata: {name: deny-all, namespace: ops}
+spec: {}
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata: {name: ops-from-litellm, namespace: ops}
+spec:
+  selector:
+    matchLabels: {app.kubernetes.io/name: ops}
+  action: ALLOW
+  rules:
+    - from:
+        - source: {principals: ["cluster.local/ns/litellm/sa/default"]}
+      to:
+        - operation: {ports: ["8080"]}
