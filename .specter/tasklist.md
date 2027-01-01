@@ -1,6 +1,6 @@
 # Task List: Remaining Work
 
-**As of 2026-12-10.** Only work still to do. Legend: `[ ]` not started, `[~]` started. Remove an item when it is done. Sizes: XS a few lines, S under an hour, M a session, L several sessions or needs you.
+**As of 2027-01-01.** Only work still to do. Legend: `[ ]` not started, `[~]` started. Remove an item when it is done. Sizes: XS a few lines, S under an hour, M a session, L several sessions or needs you.
 
 Markers: `[swarm]` = queued for the Hermes swarm (small, one named file; a local model writes it and Haiku steps in after two closed attempts; the repo maintainer merges what it opens); `[swarm-skill]` = the same, but Haiku writes it from the first attempt (for tasks the local model failed, and for code); `[needs-owner]` = not for the swarm (needs the cluster, a second device, a decision, a change to the swarm's own code, or a file too large for a worker). Section S is the swarm queue; the maintainer's `auto_queue` may add `[swarm]` to short tasks that name one to three small existing files.
 
@@ -14,7 +14,6 @@ The swarm takes the first eligible task in file order and skips a task whose tit
 - [ ] [needs-owner] **Re-enrol the gpu-exporter (XS, needs you):** it sits at up=0 after a restart (not re-enrolled in the mesh), so the realm's river reads "GPU memory: unknown". Run `kubectl -n monitoring delete pod -l app.kubernetes.io/name=gpu-exporter`, then check that `up` for the exporter is 1 and the realm's river shows a level. The auto-mode classifier refused the delete for Claude.
 - [ ] [needs-owner] **Hand-off audit events (M, swarm code):** the realm draws a lane mark when the audit has `{"event":"handoff","from","to","ts"}` records; the swarm writes none, so none appear live. Have the swarm write one when a step moves from the local model to Haiku. The swarm may not edit its own code, so this is a `/do-spec` or hand change with offline tests.
 - [ ] [needs-owner] **Picker: "after X" matches its own title (XS, swarm code):** `pick_task.pick` skips a task while any open task's title starts with X, including the waiting task itself, so "Margin calculator tests (S, after Margin calculator)" could never run (etsy-fishing-shop, renamed 2026-12-10). Exclude the task's own line from `unfinished` and add a test.
-- [ ] [needs-owner] **Open pull requests (XS):** #340 (mesh-enrolment parses pod fields with a bar so non-host pods are not skipped) and #332 (env-health flux) are open; the health timer runs mesh-enrolment from the /mnt/c working copy, so merge #340 between the :00 and :30 runs.
 - [ ] [needs-owner] **Remove the leftover worktrees (XS):** `dsm-shai-realm-rollout`, `dsm-shai-realm-scrape` and `dsm-shai-realm-image-load` next to this checkout are merged; remove them with `git worktree remove`.
 
 ## 0. Swarms (specs 12, 13, 14)
