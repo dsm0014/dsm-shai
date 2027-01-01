@@ -1,0 +1,6 @@
+name: dsm-control
+version: 1.0.0
+description: "Emergency commands (/status /fix /gpu /pause /undo). Passes one fixed word to a runner on the host; no model is called."
+author: "dsm-shai"
+provides_hooks:
+  - pre_gateway_dispatch

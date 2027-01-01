@@ -38,7 +38,7 @@ flowchart TB
             subgraph ns["Namespaces"]
                 webui["open-webui"]
                 mon["monitoring<br/>(grafana)"]
-                hermes["hermes<br/>agent, swarm, maintainer"]
+                hermes["hermes<br/>agent, swarm, maintainer;<br/>hermes-next (1.x, spec 26)"]
                 ov["openviking<br/>agent memory"]
                 litellm["litellm<br/>gateway for models"]
                 ollama["ollama<br/>inference (GPU)"]
@@ -47,7 +47,7 @@ flowchart TB
             squid["egress-proxy<br/>(Squid)"]
         end
     end
-    ext["External, outbound only<br/>github.com, api.github.com,<br/>api.anthropic.com, discord.com"]
+    ext["External, outbound only<br/>github.com, api.github.com,<br/>api.anthropic.com, discord.com,<br/>api.telegram.org"]
 
     ingress --> webui
     ingress --> mon

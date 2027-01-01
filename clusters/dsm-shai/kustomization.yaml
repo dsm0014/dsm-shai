@@ -17,6 +17,7 @@ resources:
   - open-webui.yaml
   - egress.yaml
   - hermes.yaml
+  - hermes-next.yaml
   - envhealth-rbac.yaml
   - realm.yaml
   - ops.yaml

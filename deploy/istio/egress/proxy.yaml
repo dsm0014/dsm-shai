@@ -36,6 +36,7 @@ spec:
           ports:
             - {name: proxy, containerPort: 3128}
             - {name: research, containerPort: 3129}
+            - {name: hermesnext, containerPort: 3130}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -72,3 +73,4 @@ spec:
   ports:
     - {name: proxy, port: 3128, targetPort: proxy}
     - {name: research, port: 3129, targetPort: research}
+    - {name: hermesnext, port: 3130, targetPort: hermesnext}

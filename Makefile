@@ -166,6 +166,9 @@ test: ## Run the offline tests and every repository check (no cluster needed; th
 	python3 -I -m unittest discover -s deploy/litellm/tests -p 'test_*.py'
 	python3 -I -m unittest discover -s deploy/ops/tests -p 'test_*.py'
 	python3 -I -m unittest discover -s deploy/realm/tests -p 'test_*.py'
+	python3 -I -m unittest discover -s deploy/hermes-next/seed/tests -p 'test_*.py'
+	python3 -I -m unittest discover -s deploy/hermes-next/control/tests -p 'test_*.py'
+	python3 -I -m unittest discover -s .claude/skills/ask-hermes/tests -p 'test_*.py'
 	sh deploy/hermes/jobs/nightly-specter/tests/run_tests.sh
 	sh deploy/hermes/jobs/swarm/tests/run_tests.sh
 	sh deploy/hermes/jobs/repo-maintainer/tests/run_tests.sh
