@@ -54,5 +54,31 @@ class FailureSaysWhy(unittest.TestCase):
         self.assertNotIn("SECRET-MODEL-TEXT", str(cm.exception))
 
 
+class FileWrittenTwice(unittest.TestCase):
+    """Qwen 3.8 with thinking off sometimes returns the file twice; the whole-file checks passed such a reply."""
+    def check(self, text, orig=""):
+        import verifiers
+        return verifiers.run(["file_block", "keeps_size"], text, {"orig_text": orig, "orig_len": len(orig)})
+
+    def test_a_second_file_fence_or_a_stray_think_tag_fails(self):
+        self.assertFalse(self.check("```file\n# A\nx\n```\n```file\n# A\nx\n```")[0])
+        self.assertFalse(self.check("```file\n# A\nx\n```\n</think>\n\n```markdown\n# A\nx\n```")[0])
+
+    def test_one_copy_and_ordinary_inner_fences_pass(self):
+        self.assertTrue(self.check("```file\n# A\n```sh\nls\n```\nx\n```")[0])
+        orig = "# A\n```file\nx\n```\n"  # a document that already shows the fence keeps it
+        self.assertTrue(self.check("```file\n" + orig + "more\n```", orig)[0])
+
+
+class SwarmCallsDoNotThink(unittest.TestCase):
+    def test_call_chat_sends_reasoning_effort_none(self):
+        import io, json
+        from unittest import mock
+        import workers
+        with mock.patch.object(workers.urllib.request, "urlopen", return_value=io.BytesIO(b'{"choices":[{"message":{"content":"hi"}}]}')) as up:
+            self.assertEqual(workers.call_chat("p")[0], "hi")
+        self.assertEqual(json.loads(up.call_args[0][0].data)["reasoning_effort"], "none")
+
+
 if __name__ == "__main__":
     unittest.main()

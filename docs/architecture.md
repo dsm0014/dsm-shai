@@ -81,7 +81,7 @@ Runs a single Ollama instance in namespace `ollama` as the only local inference 
 
 - RuntimeClass: `nvidia`, GPU request: `nvidia.com/gpu: 1`
 - Models (pinned tags, never `latest`):
-  - Chat: `qwen3.5:9b` (thinking enabled), context 65536
+  - Chat: Qwen 3.8 27B, 3-bit, context 65536
   - Embedding: `nomic-embed-text` (resident)
   - VLM: `qwen2.5vl:3b`
 - VRAM management: models swap to free the chat/VLM slot; cold-load delay tolerated
@@ -116,7 +116,7 @@ Runs in namespace `litellm` as the routing layer for all model calls:
 
 - Official LiteLLM image, pinned tag/digest, ClusterIP Service
 - OpenAI-compatible endpoint at `/v1` with stable aliases:
-  - `chat`: qwen3.5:9b (thinking on)
+  - `chat`: Qwen 3.8 27B (thinking on, except for swarm steps)
   - `embed`: nomic-embed-text
   - `vision`: qwen2.5vl:3b
 - Virtual keys (`hermes`, `openviking`, `open-webui`) from SOPS Secrets
@@ -168,7 +168,7 @@ Headless cron job that:
 ### Hermes Swarm Orchestration (Spec 13)
 
 - The swarm engine runs inside the Hermes pod.
-- Haiku plans and judges, while local qwen3.5:9b does the bounded steps.
+- Haiku plans and judges, while the local `chat` model does the bounded steps.
 - A script routes each step by its tag and retry count. A model never picks its own tier.
 - At most two local calls and a configured number of Haiku calls run at once.
 - Only non-LLM verifiers decide that a step succeeded.

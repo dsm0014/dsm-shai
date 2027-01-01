@@ -5,7 +5,7 @@ Status as of 2026-11-20. "DONE" means every acceptance criterion is verified. "P
 | # | Spec | Status | Open items |
 |---|------|--------|-----------|
 | 01 | [Platform Foundation](./01-platform-foundation.md) | IN PROGRESS | `wsl --shutdown` restart test (not run from inside the distro); second-run no-op check; `deploy/README.md` bootstrap order |
-| 02 | [Ollama Inference](./02-ollama-inference.md) | DONE | Amended: chat model `qwen3.5:9b` (thinking on), context 65536 (see the amendments) |
+| 02 | [Ollama Inference](./02-ollama-inference.md) | DONE | Amended: chat model Qwen 3.8 27B, 3-bit, context 65536 (see the amendments) |
 | 03 | [OpenViking Context Service](./03-openviking-context.md) | DONE | Read-only root filesystem (not in the spec's criteria) |
 | 04 | [Hermes Agent](./04-hermes-agent.md) | PARTIAL | Browser MCP and the LiteLLM MCP gateway registration are out of scope (decided: Hermes reaches OpenViking directly); hostname egress is the Squid proxy (specs 11 and 15); the acceptance boxes in the spec still need ticking against the README evidence |
 | 05 | [Web UI Ingress](./05-web-ui-ingress.md) | PARTIAL | Windows and LAN reachability checks (they need a second device); the live test that Open WebUI egress is limited to LiteLLM and DNS (the NetworkPolicy is deployed). |

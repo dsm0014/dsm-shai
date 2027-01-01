@@ -6,7 +6,7 @@ LiteLLM gateway (spec 09). Namespace `litellm`. Image `docker.io/litellm/litellm
 
 | Alias | Backend | Notes |
 |---|---|---|
-| `chat` | `ollama_chat/qwen3.5:9b` | 256K native, 64K served by Ollama (see the Ollama README). Needs thinking on (`reasoning_effort` other than `none`), see `deploy/hermes/README.md`. Was `llama3.1:8b` until 2026-11-16 |
+| `chat` | `ollama_chat/hf.co/unsloth/Qwen3.8-27B-GGUF:UD-IQ3_XXS` | Qwen 3.8 27B, 64K served by Ollama. Thinks unless `reasoning_effort` is `none`; see "Decision: Qwen 3.8 27B" in the Ollama README. Was `ministral-3:14b` until 2026-12-31 |
 | `embed` | `ollama/nomic-embed-text:v1.5` | 768-dim |
 | `vision` | `ollama_chat/qwen2.5vl:3b` | image input verified |
 
@@ -78,5 +78,7 @@ Hermes does **not** use this route yet. Routed through the gateway, the OpenViki
 
 
 ## Ministral tool-call hook (2026-11-20)
+
+Only needed when `chat` points at `ministral-3`. Qwen 3.8 returns structured tool calls itself; the hook stays loaded for an easy rollback.
 
 `ministral_tools.py` is mounted at `/app/ministral_tools.py` and loaded with `litellm_settings.callbacks: ministral_tools.handler`. Ollama 0.40.16 returns Ministral 3's tool calls as text (`name[ARGS]{json}`); the hook rewrites a non-streamed reply that is only such calls, for tools named in the request, into structured `tool_calls` and sets `finish_reason: tool_calls`. It never raises and leaves everything else alone. It does not run on streamed replies, so Hermes uses `streaming: false`. Tests: `make test` (`deploy/litellm/tests`). Remove it when Ollama parses the format natively.

@@ -38,13 +38,15 @@ def _retryable(code):
     return code is None or code == 429 or code >= 500
 
 
-def call_chat(prompt, timeout=180, json_mode=False, busy_raises=False):
+def call_chat(prompt, timeout=300, json_mode=False, busy_raises=False):
     """Return (text, usage_dict). Up to CHAT_ATTEMPTS tries, sleeping CHAT_RETRY_SLEEP seconds after each transient failure.
     With busy_raises, the first 429 raises ChatBusy at once (no sleep, no retry) so the caller can send the call elsewhere;
     connection errors and 5xx keep the retry behaviour."""
     key = os.environ.get("LITELLM_HERMES_KEY", "")
-    max_tokens = int(os.environ.get("SWARM_CHAT_MAX_TOKENS", "8000"))  # thinking is on: a small cap can leave the reply empty
-    payload = {"model": "chat", "messages": [{"role": "user", "content": prompt}], "max_tokens": max_tokens}
+    max_tokens = int(os.environ.get("SWARM_CHAT_MAX_TOKENS", "8000"))
+    # Thinking is off for swarm steps: with it on, Qwen 3.8 spent the whole token cap thinking on 5 of 26 replayed steps and returned nothing.
+    effort = os.environ.get("SWARM_CHAT_EFFORT", "none")
+    payload = {"model": "chat", "messages": [{"role": "user", "content": prompt}], "max_tokens": max_tokens, "reasoning_effort": effort}
     if json_mode:
         payload["response_format"] = {"type": "json_object"}  # the planner must return one JSON object
     body = json.dumps(payload).encode()

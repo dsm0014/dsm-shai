@@ -1,15 +1,15 @@
 # Hermes config (spec 04). The ConfigMap is the source of truth: an init container copies it into
 # HERMES_HOME (/opt/data) on every start. Keep context_length equal to OLLAMA_CONTEXT_LENGTH (spec 02).
 model:
-  default: "chat"                                # LiteLLM alias -> ministral-3:14b (alias name stays "chat": Hermes tunes prompts by model name)
+  default: "chat"                                # LiteLLM alias -> Qwen 3.8 27B (alias name stays "chat": Hermes tunes prompts by model name)
   provider: "custom"                             # any OpenAI-compatible endpoint
   base_url: "http://litellm.litellm.svc:4000/v1" # the only model route (no direct Ollama)
   key_env: "LITELLM_HERMES_KEY"                  # env var holding the LiteLLM virtual key (hermes)
   context_length: 65536                          # = OLLAMA_CONTEXT_LENGTH; Hermes floor is 64K
-  streaming: false                               # the LiteLLM tool-call hook (ministral_tools.py) only runs on non-streamed replies
+  streaming: false                               # kept off so that a rollback to ministral-3 works (its LiteLLM tool-call hook needs non-streamed replies)
 
-# Agent behaviour. ministral-3:14b has no thinking mode: any reasoning_effort except "none" is rejected with HTTP 400
-# ("does not support thinking"). (qwen3.5:9b, the previous model, needed thinking ON and "medium".)
+# Agent behaviour. Qwen 3.8 picks tools with thinking ON (40/40 natural requests, ministral-3:14b 17/40; spec 02 amendment 2026-12-31).
+# A rollback to ministral-3:14b must set reasoning_effort back to "none": that model rejects any other value with HTTP 400.
 # The built-in memory toolset is disabled so that OpenViking is the only memory backend (spec 04).
 # Tool Search (deferred tools behind bridge tools) stays off: the bridge calls were unreliable with llama3.1:8b
 # (malformed tool_call wrappers). Not yet retested with qwen3.5:9b. Tools are sent with their real names.
@@ -18,7 +18,7 @@ tools:
     enabled: "off"
 
 agent:
-  reasoning_effort: "none"
+  reasoning_effort: "medium"
   # After its 3 quick attempts, Hermes by default waits and repeats them in 5 more cycles (about 5 minutes) on any HTTP 500. Ollama
   # answers 500 when the model calls a tool that does not exist ("tool 'github' not found"), and the repeat fails the same way, so a
   # chat looked hung (2027-01-01). 0 turns the cycles off: the error shows after the quick attempts. A real outage also fails sooner.
@@ -46,6 +46,6 @@ mcp_servers:
       X-API-Key: "${OPENVIKING_KEY}"
     tools:
       # search is exposed again (2026-11-25). Its conditional parameter (detail needs mode=context) is documented in the
-      # openviking-memory skill. Re-test on ministral-3:14b after this change; if the model still gets it wrong, remove
+      # openviking-memory skill. Not yet re-tested on Qwen 3.8; if the model still gets it wrong, remove
       # "search" here and the skill's search section stays as a reference only.
       include: ["find", "remember", "read", "list", "search"]
