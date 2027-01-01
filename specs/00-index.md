@@ -24,6 +24,7 @@ Status as of 2026-11-20. "DONE" means every acceptance criterion is verified. "P
 | 19 | [Skill Tasks (Haiku with the owner's Claude Code skills)](./19-skill-tasks.md) | IN PROGRESS | Built, tested and deployed; the skills cache works live (all five skills load). Open: one live skill task end to end. |
 | 20 | [Richer Task-List Workloads](./20-richer-task-workloads.md) | PLANNED | Proposed: read-only context files, task dependencies, one repair round, skill follow-ups with a depth limit; five owner decisions open. Nothing built. |
 | 21 | [Hermes from the Phone (Tailscale and Open WebUI)](./21-hermes-phone-access.md) | IN PROGRESS | Manifests written; live checks open |
+| 22 | [Model Slot Status and Release](./22-ops-slot-control.md) | IN PROGRESS | Built; live checks open |
 
 ## Measured footprint (2026-11-16)
 

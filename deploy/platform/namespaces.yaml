@@ -71,3 +71,13 @@ metadata:
     istio.io/dataplane-mode: ambient
   annotations:
     kustomize.toolkit.fluxcd.io/prune: disabled
+---
+# Spec 22: status and release of the model slots.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ops
+  labels:
+    istio.io/dataplane-mode: ambient
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
