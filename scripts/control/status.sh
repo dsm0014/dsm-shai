@@ -27,12 +27,15 @@ PATH="$PATH:/usr/lib/wsl/lib"
 gpu="$(timeout 5 nvidia-smi --query-gpu=utilization.gpu,memory.used,memory.total --format=csv,noheader,nounits 2>/dev/null | head -1)"
 [ -n "$gpu" ] && awk -F', *' '{printf "GPU: %s%% busy, %.1f of %.1f GB used\n", $1, $2/1024, $3/1024}' <<<"$gpu" || echo "GPU: unknown"
 
-queue="$(k -n hermes exec -i deploy/hermes-next -c hermes -- python3 -I - <<'PY'
+# Counts only, never text: one line for delegated tasks, one for the owner's own chat.
+queue() {
+  k -n hermes exec -i "deploy/$1" -c hermes -- python3 -I - <<'PY'
 import os, sqlite3
 db = sqlite3.connect("file:/opt/data/state.db?mode=ro", uri=True, timeout=3)
 rows = dict(db.execute("SELECT status, count(*) FROM session_admissions WHERE status != 'terminal' GROUP BY 1"))
 running = rows.pop("started", 0)
 print("%d running, %d waiting%s" % (running, sum(rows.values()), ", PAUSED" if os.path.exists("/opt/data/ESTOP") else ""))
 PY
-)"
-echo "Hermes tasks: ${queue:-unknown}"
+}
+tasks="$(queue hermes-tasks)"; echo "Delegated tasks: ${tasks:-unknown}"
+chat="$(queue hermes-next)"; echo "Hermes chat: ${chat:-unknown}"

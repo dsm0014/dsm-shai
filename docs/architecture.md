@@ -38,7 +38,7 @@ flowchart TB
             subgraph ns["Namespaces"]
                 webui["open-webui"]
                 mon["monitoring<br/>(grafana)"]
-                hermes["hermes<br/>agent, swarm, maintainer;<br/>hermes-next (1.x, spec 26)"]
+                hermes["hermes<br/>agent, swarm, maintainer;<br/>hermes-next, hermes-tasks<br/>(1.x, spec 26)"]
                 ov["openviking<br/>agent memory"]
                 litellm["litellm<br/>gateway for models"]
                 ollama["ollama<br/>inference (GPU)"]

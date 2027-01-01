@@ -15,5 +15,8 @@ else
   echo "telegram: on, one allowed user"
   export TELEGRAM_ALLOWED_USERS="$TELEGRAM_OWNER_ID" TELEGRAM_HOME_CHANNEL="$TELEGRAM_OWNER_ID"
 fi
+# The API server only answers the health probes here. Its key is made up on every start and told to nobody: delegated tasks must go to
+# hermes-tasks, never to this instance with its private sessions.
+API_SERVER_KEY="$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')"; export API_SERVER_KEY
 unset TELEGRAM_OWNER_ID TELEGRAM_ALLOW_ALL_USERS GATEWAY_ALLOW_ALL_USERS
 exec ${HERMES_GATEWAY_CMD:-/opt/hermes/docker/main-wrapper.sh gateway run}

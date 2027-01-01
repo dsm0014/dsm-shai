@@ -1,5 +1,5 @@
-# Who may use the proxy: the hermes and env-health service accounts on 3128 and 3129 (specs 11, 15), and hermes-next on 3130
-# only (spec 26). Everything else is denied.
+# Who may use the proxy: the hermes and env-health service accounts on 3128 and 3129 (specs 11, 15), and hermes-next and hermes-tasks on
+# 3130 only (spec 26). Everything else is denied.
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
 metadata: {name: deny-all, namespace: egress-proxy}
@@ -27,7 +27,7 @@ spec:
   action: ALLOW
   rules:
     - from:
-        - source: {principals: ["cluster.local/ns/hermes/sa/hermes-next"]}
+        - source: {principals: ["cluster.local/ns/hermes/sa/hermes-next", "cluster.local/ns/hermes/sa/hermes-tasks"]}
       to:
         - operation: {ports: ["3130"]}   # GitHub and api.telegram.org only (spec 26)
 ---

@@ -1,0 +1,7 @@
+# hermes-tasks only: tasks handed over by Claude Code. Joined to config.yaml (see there). No plugin, no chat platform and no memory: what
+# this instance can read, a delegated task can send to Anthropic.
+
+plugins:
+  enabled: []
+  auto_apply: false                              # 1.1.0 updates plugins by itself unless told not to
+  auto_update_check_hours: 0

@@ -1,0 +1,25 @@
+# hermes-next only: the owner's private chat. Joined to config.yaml (see there).
+
+plugins:
+  enabled: ["dsm-control"]                       # the emergency commands (control/dsm-control)
+  auto_apply: false                              # 1.1.0 updates plugins by itself unless told not to
+  auto_update_check_hours: 0
+
+# Telegram stays off until the Secret hermes-telegram exists (seed/start.sh checks it). The one allowed user comes from that Secret.
+unauthorized_dm_behavior: "ignore"               # strangers get no reply and no pairing code
+platforms:
+  telegram:
+    extra:
+      dm_policy: "allowlist"
+      group_policy: "disabled"
+      unauthorized_dm_behavior: "ignore"
+
+# Private memory: its own OpenViking ACCOUNT (hermes-private). Another user of the shared account would not do, because that account's
+# admin key shows the keys of its users (spec 24). Claude Code cannot read this account, so saving is allowed here.
+mcp_servers:
+  openviking:
+    url: "http://openviking.openviking.svc:1933/mcp"
+    headers:
+      X-API-Key: "${OPENVIKING_KEY}"
+    tools:
+      include: ["find", "read", "list", "search", "remember"]

@@ -8,7 +8,7 @@ Declarative manifests for the dsm-shai stack. One directory per concern; each is
 | `ollama/` | Ollama inference | 02 |
 | `openviking/` | OpenViking context service | 03 |
 | `hermes/` | Hermes Agent | 04 |
-| `hermes-next/` | Hermes 1.x on a copy of the data, beside the live one | 26 |
+| `hermes-next/` | Hermes 1.x beside the live one: a private chat and an instance for delegated tasks | 26 |
 
 The directories now are flux, hermes, hermes-next, istio, litellm, monitoring, ollama, open-webui, openviking, platform and secrets; there is no browser directory (the browser pod was dropped in the spec 09 amendment).
 

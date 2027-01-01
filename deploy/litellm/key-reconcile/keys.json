@@ -2,6 +2,7 @@
   "keys": [
     {"key_alias": "openviking", "models": ["chat", "embed", "vision"]},
     {"key_alias": "open-webui", "models": ["chat", "vision", "hermes", "ops"]},
-    {"key_alias": "hermes-next", "models": ["chat"]}
+    {"key_alias": "hermes-next", "models": ["chat"]},
+    {"key_alias": "hermes-tasks", "models": ["chat"]}
   ]
 }

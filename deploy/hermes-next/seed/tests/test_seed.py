@@ -3,6 +3,7 @@ import importlib.util
 import json
 import os
 import pathlib
+import re
 import sqlite3
 import subprocess
 import tempfile
@@ -87,6 +88,8 @@ class Start(unittest.TestCase):
 
     def test_off_without_secret_or_with_a_bad_id(self):
         self.assertIn("telegram: off", self.start())
+        keys = {re.search(r"^API_SERVER_KEY=([0-9a-f]{64})$", self.start(API_SERVER_KEY="known"), re.M)[1] for _ in range(2)}
+        self.assertEqual(len(keys), 2)  # made up on every start: a key from outside never opens the private instance
         self.assertEqual(self.note, "no")
         for bad in ("", "0", "@name", "1,2", "12 34", "-5", "*"):
             out = self.start(TELEGRAM_BOT_TOKEN="tok", TELEGRAM_OWNER_ID=bad, GATEWAY_ALLOW_ALL_USERS="true")

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hand a task to the local Hermes 1.x (deployment hermes-next, spec 26) from the host, and get the answer back.
+"""Hand a task to the local Hermes 1.x (deployment hermes-tasks, spec 26) from the host, and get the answer back.
 
   ask_hermes.py health
   ask_hermes.py start [--label NAME] [--test] [--file F | TASK]    task text may also come on stdin
@@ -14,7 +14,7 @@ Exit: 0 fine, 2 wrong use or setup, 3 Hermes not reachable, 4 Hermes full or pau
 6 still working, 7 waiting for approval.
 
 The API listens only on the pod's own loopback. Each call opens a `kubectl port-forward` on a random loopback port and closes it again, so
-nothing listens between calls. The key is read from ~/.config/dsm-shai/hermes-next.env (mode 600) and is never printed.
+nothing listens between calls. The key is read from ~/.config/dsm-shai/hermes-tasks.env (mode 600) and is never printed.
 """
 import argparse
 import contextlib
@@ -30,7 +30,8 @@ import time
 import urllib.error
 import urllib.request
 
-KEY_FILE = os.environ.get("ASK_HERMES_KEY_FILE", os.path.expanduser("~/.config/dsm-shai/hermes-next.env"))
+KEY_FILE = os.environ.get("ASK_HERMES_KEY_FILE", os.path.expanduser("~/.config/dsm-shai/hermes-tasks.env"))
+# This instance holds no private chat. Never point this at hermes-next, which does: what comes back here goes to Anthropic.
 LEDGER = os.environ.get("ASK_HERMES_LEDGER", os.path.expanduser("~/.local/state/dsm-shai/ask-hermes.jsonl"))
 KUBECTL = ["kubectl", "-n", "hermes"]
 ENDED = {"completed", "failed", "cancelled", "interrupted"}
@@ -54,7 +55,7 @@ def read_key(path=None):
         with open(path, encoding="utf-8") as f:
             for line in f:
                 name, _, value = line.strip().partition("=")
-                if name == "HERMES_NEXT_API_KEY" and value:
+                if name == "HERMES_TASKS_API_KEY" and value:
                     return value
     except OSError:
         pass
@@ -84,7 +85,7 @@ def connection():
     if fixed:
         yield fixed
         return
-    process = subprocess.Popen(KUBECTL + ["port-forward", "--address", "127.0.0.1", "deploy/hermes-next", ":8642"],
+    process = subprocess.Popen(KUBECTL + ["port-forward", "--address", "127.0.0.1", "deploy/hermes-tasks", ":8642"],
                                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     try:
         ready = select.select([process.stdout], [], [], 20)[0]
@@ -125,7 +126,7 @@ def checked(code, doc, run=None):
     if code < 300:
         return doc
     if code == 401:
-        raise Problem(USAGE, "Hermes refused the API key: the key file and the Secret hermes-next differ")
+        raise Problem(USAGE, "Hermes refused the API key: the key file and the Secret hermes-tasks differ")
     if code == 404 and run:
         raise Problem(FAILED, "Hermes does not know %s (finished more than a day ago, or its record is gone)" % run)
     if code == 429:
@@ -141,7 +142,7 @@ def paused():
     """Hermes's own pause stops chats and schedules but NOT API runs (measured on 1.1.3), so it is checked here."""
     if os.environ.get("ASK_HERMES_URL"):
         return os.environ.get("ASK_HERMES_PAUSED") == "1"
-    done = subprocess.run(KUBECTL + ["exec", "deploy/hermes-next", "-c", "hermes", "--", "sh", "-c", "test -e /opt/data/ESTOP && echo paused || echo no"],
+    done = subprocess.run(KUBECTL + ["exec", "deploy/hermes-tasks", "-c", "hermes", "--", "sh", "-c", "test -e /opt/data/ESTOP && echo paused || echo no"],
                           stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
     if done.returncode:
         raise Problem(DOWN, "Hermes is not reachable: %s" % (done.stderr.strip().splitlines() or ["no pod"])[-1][:200])
@@ -154,7 +155,7 @@ def start(task, label="", test=False):
     if len(task) > MAX_TASK:
         raise Problem(USAGE, "the task is longer than %d characters" % MAX_TASK)
     if paused():
-        raise Problem(FULL, "Hermes is paused. Nothing was started. The owner lifts it with /pause off in the chat.")
+        raise Problem(FULL, "Hermes is paused. Nothing was started. To lift it: kubectl -n hermes exec deploy/hermes-tasks -c hermes -- hermes resume")
     key = secrets.token_hex(16)  # the same key on a retry: Hermes then returns the first run instead of starting a second one
     for attempt in (1, 2, 3):
         try:
