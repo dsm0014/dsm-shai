@@ -14,7 +14,7 @@ Models live on the `ollama-models` PVC (50Gi, `local-path` on the WSL ext4 volum
 
 ## Scheduling
 
-- `OLLAMA_CONTEXT_LENGTH=65536`, flash attention on, KV cache `q4_0`, `NUM_PARALLEL=1`, `MAX_LOADED_MODELS=2`, `KEEP_ALIVE=10m`.
+- `OLLAMA_CONTEXT_LENGTH=98304`, flash attention on, KV cache `q4_0`, `NUM_PARALLEL=1`, `MAX_LOADED_MODELS=2`, `KEEP_ALIVE=10m`.
 - `ollama-preload` Job pulls the three models and warms them. Idempotent: a re-run with models present completes in seconds with no re-download.
 - `ollama-embed-pin` CronJob (every 5 min) re-pins the embedding model with `keep_alive: -1`. Needed because `/v1/embeddings` has no keep-alive parameter, so any embedding call resets the model to the default 10m.
 

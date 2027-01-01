@@ -41,7 +41,7 @@ spec:
               type: RuntimeDefault
           containers:
             - name: reconcile
-              image: dsm-shai/hermes:v0.23.1-1   # has python3; the repo-maintainer uses the same image
+              image: dsm-shai/hermes:v0.23.1-2   # has python3; the repo-maintainer uses the same image
               imagePullPolicy: IfNotPresent
               command: ["python3", "-I", "/opt/key-reconcile/reconcile_keys.py"]
               env:

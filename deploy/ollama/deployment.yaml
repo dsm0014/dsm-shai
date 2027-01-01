@@ -27,7 +27,7 @@ spec:
             - name: OLLAMA_HOST
               value: "0.0.0.0:11434"
             - name: OLLAMA_CONTEXT_LENGTH
-              value: "65536"   # raised from 32768 for Hermes (64K floor); budget measured in deploy/ollama/README.md
+              value: "98304"   # 96K since 2027-01-01 (was 65536): long chats compacted too soon. Budget in deploy/ollama/README.md
             - name: OLLAMA_FLASH_ATTENTION
               value: "1"
             - name: OLLAMA_KV_CACHE_TYPE

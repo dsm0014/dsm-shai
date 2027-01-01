@@ -14,7 +14,7 @@ spec:
       shareProcessNamespace: true
       containers:
         - name: realm-exec
-          image: dsm-shai/hermes:v0.23.1-1      # same image as the hermes container (built by scripts/build-hermes-image.sh)
+          image: dsm-shai/hermes:v0.23.1-2      # same image as the hermes container (built by scripts/build-hermes-image.sh)
           imagePullPolicy: IfNotPresent
           command: ["python3", "-I", "/opt/jobs/realm/executor.py"]
           securityContext:

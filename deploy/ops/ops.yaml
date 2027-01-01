@@ -25,7 +25,7 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: ops
-          image: dsm-shai/hermes:v0.23.1-1   # has python3
+          image: dsm-shai/hermes:v0.23.1-2   # has python3
           imagePullPolicy: IfNotPresent
           command: ["python3", "-I", "/opt/ops/ops.py"]
           env:
