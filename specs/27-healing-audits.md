@@ -21,6 +21,14 @@ Phase 5 of the redesign approved on 2027-01-01. Scripts do the checking, Claude 
 - `hermes-next` is the owner's private chat. Nothing in this spec reads its data or logs or sends it a prompt; only whether its pod is ready is checked. It may be restarted like the others.
 - When the watchdog stops, `scripts/heartbeat.sh` stops too, so the outside monitor speaks.
 
+### Part B: pause
+
+- `scripts/pause-all.sh` is the `/pause` command. It sets Hermes's own emergency stop in all three instances, stops delegated tasks that are running (the emergency stop does not touch them), ends running swarm, maintainer and env-health processes and automated Claude runs, and turns off every later audit, test, diagnosis and automatic repair.
+- Backups, the heartbeat, the watchdog's checks and alerts go on. So do the owner's own Claude sessions, and a chat turn that is already being answered.
+- `scripts/pause-all.sh --resume` puts back what was there: a Hermes that was stopped before the pause, or that somebody else stopped after it, stays stopped. There is no resume command in the chat, because a paused Hermes may not be able to answer. `/pause off` in the private chat lifts only that instance.
+- The CronJobs are not suspended, because Flux would undo that. They start, see the emergency stop, and end.
+- In `hermes-next` only the stop switch is used. Its sessions are not read.
+
 ### One repairer
 | Checker | Until now | From this spec |
 |---|---|---|
@@ -41,6 +49,10 @@ Part A, tested 2027-01-01:
 - [x] On fakes: a dead Hermes, a stuck model, a blocked proxy and a stopped Remote Control are each confirmed, repaired and reported; when the repair does not help there are two attempts and one alert.
 - [x] On fakes: nothing is restarted during a backup, a trial or a pause; a repair name that is not on the list is refused.
 - [x] Live: `restart hermes/hermes-next` was ready again in 20 s, and Flux kept the restart (it undoes one made with kubectl's own field manager). Live: both Flux re-syncs.
+- [x] Pause, offline, running the in-pod code for real: resume restores a stop that was there before, a second pause does not forget it, a part that cannot be reached is named and finished later.
+- [x] Pause, live on `hermes-tasks` only (2027-01-01): about 2 s; new tasks are refused; resume restores it; a stop set by hand before the pause is still there after the resume.
+- [ ] Pause, live: a delegated task that is running stops. Waits for a moment when the model trial does not need the GPU.
+- [ ] `/pause` from the chat, on everything. (Owner, or the coordinator at a quiet moment: it also stops the live Hermes.)
 - [ ] The timer has run for a clean period in report-only mode, and then `HEAL_MODE=auto` is set.
 - [ ] `/fix` answers from the chat.
 - [ ] An alert arrives on the owner's Telegram. (Needs the bot.)
