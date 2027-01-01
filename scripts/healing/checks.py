@@ -35,8 +35,9 @@ MIN_FREE_GB = {"/": 50, "/mnt/c": 30}                    # the backup refuses to
 BACKUP_MAX_AGE, DRILL_MAX_AGE, HEARTBEAT_MAX_AGE = 26 * HOUR, 35 * DAY, 10 * 60
 MODEL_STUCK_AFTER = 15 * 60
 LOGIN_WARN_DAYS = 5
-# (deployment, the listener it may use): who can test the egress proxy, in this order.
-PROXY_CLIENTS = (("hermes", 3128), ("hermes-tasks", 3130), ("hermes-next", 3130))
+# (deployment, the listener it may use): who can test the egress proxy, in this order. Never hermes-next: that is the owner's private chat,
+# and the watchdog only looks at whether its pod is ready.
+PROXY_CLIENTS = (("hermes", 3128), ("hermes-tasks", 3130))
 PROXY_TEST = """import socket
 try:
     s = socket.create_connection(("squid.egress-proxy.svc", %d), 8); s.settimeout(15)

@@ -18,6 +18,7 @@ Phase 5 of the redesign approved on 2027-01-01. Scripts do the checking, Claude 
 - **No restart while** a backup or restore drill runs, a model trial runs, the PC has just started, or autonomous work is paused. During a backup the cluster's faults are not counted, because the backup stops services.
 - **The switch** is `HEAL_MODE=auto` in `~/.config/dsm-shai/healing.env`. Without it the watchdog only reports what it would do.
 - `scripts/heal.sh --now` is the `/fix` command: one look, one repair per fault, an answer. It works without the switch, because the owner asked. At most four repairs per fault in six hours, automatic ones included.
+- `hermes-next` is the owner's private chat. Nothing in this spec reads its data or logs or sends it a prompt; only whether its pod is ready is checked. It may be restarted like the others.
 - When the watchdog stops, `scripts/heartbeat.sh` stops too, so the outside monitor speaks.
 
 ### One repairer
