@@ -35,8 +35,8 @@ Each part goes in its own pull request, so each can be put back by reverting one
 - [x] Step 1 is live: no Open WebUI or ops pods, and `open-webui-data` still bound. 2027-01-01.
 - [ ] The nightly backup passes without Open WebUI.
 - [x] Step 2 is live: nothing starts swarm work, and the first maintainer pass on the new code succeeded in all four repositories; the realm answers. 2027-01-01.
-- [ ] Step 3 is live: Hermes, OpenViking and the delegated worker answer without LiteLLM.
-- [ ] Step 4 is live, or the model trial says that Ollama stays.
+- [x] Step 3 is live: Hermes, OpenViking and the delegated worker answer without LiteLLM. 2027-01-01.
+- [x] Step 4 is live: llama.cpp serves the same model, and `data-postgres-0` and `ollama-models` are still bound. 2027-01-01.
 - [x] The network policies of `deploy/network` are live beside Istio, and `scripts/network-matrix.py` finds no difference: 117 connections from 8 pods. 2027-01-01. They also refuse a new pod for its first seconds, which broke a maintainer pass until #398.
 - [ ] The mesh is off, and the same test finds no difference.
 - [ ] Step 5 is live: every connection that Istio refused is still refused.

@@ -1,0 +1,10 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: web
+resources:
+  - router.yaml
+configMapGenerator:
+  - name: router-config
+    files:
+      - default.conf
+      - proxy.inc

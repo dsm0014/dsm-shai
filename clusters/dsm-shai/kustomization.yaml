@@ -6,6 +6,7 @@ resources:
   - flux-system
   - platform.yaml
   - network.yaml
+  - web.yaml
   - data.yaml
   - monitoring.yaml
   - istio.yaml

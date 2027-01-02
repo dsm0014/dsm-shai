@@ -127,7 +127,7 @@ Check with `systemctl status gateway-forward` and `journalctl -u gateway-forward
 
 # Tailscale (user service, spec 21)
 
-`tailscaled.service` runs Tailscale without root, in userspace networking mode, and publishes the ingress gateway to the tailnet over HTTPS. The tailnet name serves the realm (`deploy/realm/istio.yaml`), so a phone signed in to the tailnet can open it; commands still need the realm token. The binaries are the official static build from https://pkgs.tailscale.com/stable/ (check the published sha256) in `~/.local/bin`. They do not update themselves.
+`tailscaled.service` runs Tailscale without root, in userspace networking mode, and publishes the ingress gateway to the tailnet over HTTPS. On the tailnet name only the realm answers (`deploy/web/default.conf`); Grafana does not. Any device in the tailnet can open the page and send its commands: there is no command token (`deploy/realm/README.md`). The binaries are the official static build from https://pkgs.tailscale.com/stable/ (check the published sha256) in `~/.local/bin`. They do not update themselves.
 
 ```sh
 mkdir -p -m 700 ~/.local/share/tailscale
