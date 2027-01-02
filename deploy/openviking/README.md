@@ -22,7 +22,6 @@ No cloud provider appears anywhere in the config. Since 2027-01-01 it calls llam
 
 | Key | Use |
 |---|---|
-| `litellm-key` | left from LiteLLM; not used |
 | `root-api-key` | OpenViking root key. Required because the server binds `0.0.0.0`. Root keys cannot reach tenant data APIs in `api_key` mode. |
 | `verify-user-key` | User key of the verification account `verify` (verification only; revoke when no longer needed) |
 

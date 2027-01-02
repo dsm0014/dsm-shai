@@ -21,10 +21,10 @@ Markers: `[needs-owner]` = needs the cluster, a second device, a decision or the
 - [x] **Model trial (L, spec 25):** Qwen4 lost narrowly; llama.cpp replaces Ollama with the same model. Switched over 2027-01-01.
 - [x] **Back up the 1.x Hermes volumes (S):** `hermes-next-home` and `hermes-tasks-home` are in `scripts/backup.sh`. The restore drill reads every tag it finds, so it needed no change. Still to confirm: the first nightly run with them.
 - [x] **Remove LiteLLM and Ollama (M, spec 28 steps 3 and 4):** done 2027-01-01. Cancelling a Hermes task now stops the model. The volumes stay until 2027-01-31.
-- [ ] **Delete the unused LiteLLM keys (S):** `litellm-key` in the Secrets of `hermes`, `hermes-tasks` and `openviking`, and the whole `hermes-next` Secret. Nothing reads them.
+- [x] **Delete the unused LiteLLM keys (S):** done 2027-01-02. `litellm-key` in the Secrets of `hermes`, `hermes-tasks` and `openviking`, and the whole `hermes-next` Secret. Nothing reads them.
 - [ ] **Smaller image for the GPU exporter and the backup helper (S):** both still use the LiteLLM image, only for its Python, `sh` and `tar`.
 - [x] **Remove Istio (L, spec 28 step 5):** mesh off 2027-01-01, uninstalled 2027-01-02. Left in the cluster, harmless: the empty namespace `istio-system` and the resource types.
-- [ ] **Memory part of the full test (S, spec 27):** `memory_round_trip()` in `scripts/healing/fulltest.py` asks an instance without memory. Tell the fact to the live Hermes, then set `FULLTEST_MEMORY=on`.
+- [x] **Memory part of the full test (S, spec 27):** it tells the fact to the live Hermes now. On since 2027-01-02.
 - [ ] **Automatic repairs (XS, spec 27):** set `HEAL_MODE=auto` after a clean week in report-only mode.
 - [ ] **Improvement loop (L, spec 29):** not written yet.
 - [ ] [needs-owner] **Kept data (XS, from 2027-01-31):** decide whether `open-webui-data`, and the volumes of LiteLLM and Ollama, can be deleted.

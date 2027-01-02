@@ -89,7 +89,7 @@ One service template, `dsm-shai-job@.service`, runs `scripts/healing/job.py NAME
 | `security` | daily 06:20 | Secrets in the repo, git against the main checkout and the live cluster, new open ports, services, administrators and proxy rules, readable key files, installed units | no |
 | `plan-use` | daily 23:20 | Automated Claude runs against the cap, runs that loop or never ended, Claude started outside the wrapper | no |
 | `memory` | Sunday 09:10 | 20 sampled memories and all new preferences. **Off** until `MEMORY_AUDIT=on` | Sonnet |
-| `full-test` | 01:10, 07:10, 13:10, 19:10 | A task for `hermes-tasks` that needs the model and its tools. The memory part is **off** until `FULLTEST_MEMORY=on` | no |
+| `full-test` | 01:10, 07:10, 13:10, 19:10 | A task for `hermes-tasks` that needs the model and its tools. With `FULLTEST_MEMORY=on`, once a day, also whether a fact told to the live Hermes is found from Claude Code | no |
 | `digest` | daily 07:32 | The morning message: what is broken, repairs, backups, jobs, Claude runs, pull requests, what is not set up. Also sent while paused | no |
 | `fire-drill` | the 3rd, 12:10 | Breaks two canaries and waits for the watchdog to repair them | no |
 
