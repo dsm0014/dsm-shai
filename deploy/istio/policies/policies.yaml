@@ -25,7 +25,7 @@ spec:
       to:
         - operation: {ports: ["11434"]}
 ---
-# ---- litellm: callers are Open WebUI, OpenViking, Hermes and Prometheus; Postgres only from LiteLLM
+# ---- litellm: callers are OpenViking, Hermes and Prometheus; Postgres only from LiteLLM
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
 metadata: {name: deny-all, namespace: litellm}
@@ -42,7 +42,6 @@ spec:
     - from:
         - source:
             principals:
-              - "cluster.local/ns/open-webui/sa/default"
               - "cluster.local/ns/openviking/sa/default"
               - "cluster.local/ns/hermes/sa/hermes"
               - "cluster.local/ns/hermes/sa/hermes-next"  # Hermes 1.x, the private chat (spec 26)
@@ -153,25 +152,6 @@ spec:
       to:
         - operation: {ports: ["8642"]}
 ---
-# ---- open-webui: only the Istio ingress gateway
-apiVersion: security.istio.io/v1
-kind: AuthorizationPolicy
-metadata: {name: deny-all, namespace: open-webui}
-spec: {}
----
-apiVersion: security.istio.io/v1
-kind: AuthorizationPolicy
-metadata: {name: open-webui-from-ingress, namespace: open-webui}
-spec:
-  selector:
-    matchLabels: {app.kubernetes.io/name: open-webui}
-  action: ALLOW
-  rules:
-    - from:
-        - source: {principals: ["cluster.local/ns/istio-system/sa/istio-ingressgateway"]}
-      to:
-        - operation: {ports: ["8080"]}
----
 # ---- monitoring: Prometheus scrapes its targets; nothing else is allowed in
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
@@ -215,21 +195,8 @@ spec:
       to:
         - operation: {ports: ["3000"]}
 ---
-# Spec 22: only LiteLLM may call ops, which can restart Hermes and Ollama.
+# ---- ops: nothing may call the canary
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
 metadata: {name: deny-all, namespace: ops}
 spec: {}
----
-apiVersion: security.istio.io/v1
-kind: AuthorizationPolicy
-metadata: {name: ops-from-litellm, namespace: ops}
-spec:
-  selector:
-    matchLabels: {app.kubernetes.io/name: ops}
-  action: ALLOW
-  rules:
-    - from:
-        - source: {principals: ["cluster.local/ns/litellm/sa/default"]}
-      to:
-        - operation: {ports: ["8080"]}

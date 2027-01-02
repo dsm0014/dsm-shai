@@ -2,6 +2,8 @@
 
 **Status:** PARTIAL (deployed, ingress login and chat verified; mesh deny/egress checks and the LAN and Windows checks pending; see deploy/open-webui/README.md)
 
+> **Removed 2027-01-01** ([spec 28](./28-remove-old-parts.md)). Open WebUI no longer runs; this spec is kept as history.
+
 ## Purpose
 
 Deploy Open WebUI as the human-facing chat front end in its own `open-webui` namespace, backed by the in-cluster LiteLLM gateway (spec 09), which fronts Ollama (spec 02). Expose it to the local machine only, through the Istio ingress gateway (spec 08), with authentication enabled and data persisted.

@@ -1,4 +1,4 @@
-# Stage "ops" (spec 22): status and release of the model slots. Independent of the model path it repairs.
+# Stage "ops": the fire-drill canary (spec 27).
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:

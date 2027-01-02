@@ -2,6 +2,8 @@
 
 **Status:** IN PROGRESS (manifests written; nothing verified live yet)
 
+> **Removed 2027-01-01** ([spec 28](./28-remove-old-parts.md)). Open WebUI no longer runs; this spec is kept as history.
+
 ## Purpose
 
 Let the owner talk to the Hermes agent from a phone, without a public endpoint and without a third-party chat service. Depends on specs 04 (Hermes), 05 (Open WebUI), 08 (mesh) and 09 (LiteLLM).

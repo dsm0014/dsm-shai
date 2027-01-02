@@ -26,7 +26,7 @@ export SWARM_ORCHESTRATOR
 export SWARM_HAIKU_PARALLEL
 
 .PHONY: check help start stop status verify mesh-enrolment mesh-enrolment-fix hermes-task hermes-pause hermes-resume \
-        slot-status slot-free claude-haiku-preflight swarm-preflight swarm-plan swarm-run swarm-status swarm-stop swarm-skills-sync swarm-test maint-preflight maint-plan maint-run maint-status maint-stop maint-suspend maint-resume maint-test nightly-preflight nightly-dry-run nightly-run nightly-status test
+        claude-haiku-preflight swarm-preflight swarm-plan swarm-run swarm-status swarm-stop swarm-skills-sync swarm-test maint-preflight maint-plan maint-run maint-status maint-stop maint-suspend maint-resume maint-test nightly-preflight nightly-dry-run nightly-run nightly-status test
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed -E 's/^([a-z-]+):.*## /\1\t/' | awk -F'\t' '{printf "  %-18s %s\n", $$1, $$2}'
@@ -64,13 +64,6 @@ status: ## Node, Flux stages and any pod that is not Running or Completed
 
 verify: ## Run the host checks (scripts/30-verify.sh)
 	scripts/30-verify.sh
-
-# ---- model slots (spec 22) ---------------------------------------------------------------------------------------
-slot-status: ## Spec 22: is the model busy, and what failed in the last 15 minutes
-	@kubectl -n ops exec deploy/ops -- python3 -I /opt/ops/ops.py status
-
-slot-free: ## Spec 22: stop all model work (restarts Hermes, then Ollama)
-	@kubectl -n ops exec deploy/ops -- python3 -I /opt/ops/ops.py free
 
 # ---- Hermes ------------------------------------------------------------------------------------------------------
 hermes-task: ## One-off task for Hermes: make hermes-task TASK="what to do"
@@ -164,7 +157,6 @@ test: ## Run the offline tests and every repository check (no cluster needed; th
 	bash scripts/check-all.sh
 	python3 -I -m unittest discover -s scripts/tests -p 'test_*.py'
 	python3 -I -m unittest discover -s deploy/litellm/tests -p 'test_*.py'
-	python3 -I -m unittest discover -s deploy/ops/tests -p 'test_*.py'
 	python3 -I -m unittest discover -s deploy/openviking/claude-gate/tests -p 'test_*.py'
 	python3 -I -m unittest discover -s deploy/realm/tests -p 'test_*.py'
 	python3 -I -m unittest discover -s deploy/hermes-next/tests -p 'test_*.py'

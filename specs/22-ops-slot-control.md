@@ -2,6 +2,8 @@
 
 **Status:** DONE (verified live 2027-01-01)
 
+> **Removed 2027-01-01** ([spec 28](./28-remove-old-parts.md)). The ops service no longer runs; this spec is kept as history.
+
 ## Purpose
 
 Free a stuck model slot, and see why a chat hangs, from the phone. Depends on specs 02, 04, 09 and 21.

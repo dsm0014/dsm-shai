@@ -72,7 +72,6 @@ backup_pvc() {  # name namespace deployment selector pvc mountpath
 
 backup_pvc hermes      hermes      hermes      "app.kubernetes.io/name=hermes"      hermes-home    /opt/data
 backup_pvc openviking  openviking  openviking  "app.kubernetes.io/name=openviking"  openviking-data /app/.openviking
-backup_pvc open-webui  open-webui  open-webui  "app.kubernetes.io/name=open-webui"  open-webui-data /app/backend/data
 backup_pvc grafana     monitoring  kube-prometheus-stack-grafana "app.kubernetes.io/name=grafana" kube-prometheus-stack-grafana /var/lib/grafana
 
 # ---- LiteLLM Postgres: logical dump (consistent without stopping the app)

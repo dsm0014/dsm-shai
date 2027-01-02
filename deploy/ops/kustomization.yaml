@@ -1,12 +1,5 @@
+# The fire-drill canary (spec 27). The ops service of spec 22 was removed (spec 28).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - ops.yaml
   - canary.yaml
-  - rbac.yaml
-  - egress-networkpolicy.yaml
-configMapGenerator:
-  - name: ops-code
-    namespace: ops
-    files:
-      - ops.py

@@ -53,7 +53,7 @@ spec:
     - name: stack
       rules:
         - alert: PodCrashLooping
-          expr: increase(kube_pod_container_status_restarts_total{namespace=~"ollama|litellm|openviking|hermes|open-webui|monitoring|istio-system"}[15m]) > 3
+          expr: increase(kube_pod_container_status_restarts_total{namespace=~"ollama|litellm|openviking|hermes|monitoring|istio-system"}[15m]) > 3
           labels: {severity: warning}
           annotations:
             summary: "{{ $labels.namespace }}/{{ $labels.pod }} restarting"

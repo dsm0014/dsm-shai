@@ -29,6 +29,7 @@ Status as of 2026-11-20. "DONE" means every acceptance criterion is verified. "P
 | 24 | [Front Door and Shared Memory](./24-front-door-memory.md) | IN PROGRESS | Part 1 (Remote Control service) runs on the host; open: the phone check. Part 2 (shared memory) tested before merge; open: the live checks. The private chat is spec 26 |
 | 26 | [Hermes 1.x Beside the Live One](./26-hermes-1x.md) | IN PROGRESS | Live, private and delegated work apart; open: the owner's Telegram bot, the one-week gate |
 | 27 | [Healing and Audits](./27-healing-audits.md) | IN PROGRESS | Watchdog, repairs (report-only), pause, capped Claude runs, diagnosis, audits and digest built. Open: the live fire drill; the owner's Telegram bot for the live alert |
+| 28 | [Remove the Old Parts](./28-remove-old-parts.md) | IN PROGRESS | Tagged `v1.0.0` first. Open WebUI and the ops service go first, then the swarm, LiteLLM, Ollama and Istio |
 
 ## Measured footprint (2026-11-16)
 

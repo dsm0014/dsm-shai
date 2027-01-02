@@ -16,7 +16,7 @@
     {
       "id": 1,
       "type": "timeseries",
-      "title": "Pod memory (working set) for ollama, openviking, hermes, open-webui",
+      "title": "Pod memory (working set) for ollama, openviking, hermes",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -34,7 +34,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (namespace, pod) (container_memory_working_set_bytes{namespace=~\"ollama|openviking|hermes|open-webui\",container!=\"\",container!=\"POD\"})",
+          "expr": "sum by (namespace, pod) (container_memory_working_set_bytes{namespace=~\"ollama|openviking|hermes\",container!=\"\",container!=\"POD\"})",
           "legendFormat": "{{namespace}}/{{pod}}"
         }
       ],
@@ -54,7 +54,7 @@
     {
       "id": 2,
       "type": "timeseries",
-      "title": "Pod CPU (cores) for ollama, openviking, hermes, open-webui",
+      "title": "Pod CPU (cores) for ollama, openviking, hermes",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -72,7 +72,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (namespace, pod) (rate(container_cpu_usage_seconds_total{namespace=~\"ollama|openviking|hermes|open-webui\",container!=\"\",container!=\"POD\"}[5m]))",
+          "expr": "sum by (namespace, pod) (rate(container_cpu_usage_seconds_total{namespace=~\"ollama|openviking|hermes\",container!=\"\",container!=\"POD\"}[5m]))",
           "legendFormat": "{{namespace}}/{{pod}}"
         }
       ],

@@ -24,7 +24,7 @@ REPO_ALLOWLIST = ("dsm0014/dsm-shai",)
 NAMESPACE_DIRS = {
     "hermes": ("deploy/hermes", "deploy/realm"), "ollama": ("deploy/ollama",), "openviking": ("deploy/openviking",),
     "litellm": ("deploy/litellm",), "egress-proxy": ("deploy/istio/egress",), "istio-system": ("deploy/istio",),
-    "monitoring": ("deploy/monitoring", "deploy/monitoring/gpu-exporter"), "open-webui": ("deploy/open-webui",),
+    "monitoring": ("deploy/monitoring", "deploy/monitoring/gpu-exporter"),
     "flux-system": (),
 }
 NAMESPACES = ("hermes", "ollama", "openviking", "litellm", "egress-proxy", "istio-system", "monitoring", "flux-system")
