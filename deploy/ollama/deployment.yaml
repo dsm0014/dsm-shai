@@ -54,11 +54,12 @@ spec:
               port: http
             periodSeconds: 10
             failureThreshold: 90 # up to 15 min for first boot
+          # Not ready while the file gpu-off exists (scripts/gpu.sh off, spec 25): the Service then sends nothing here, so no model loads.
           readinessProbe:
-            httpGet:
-              path: /api/tags
-              port: http
+            exec:
+              command: ["/bin/sh", "-c", "test ! -e /root/.ollama/gpu-off && ollama list >/dev/null"]
             periodSeconds: 10
+            timeoutSeconds: 5
           livenessProbe:
             httpGet:
               path: /

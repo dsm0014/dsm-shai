@@ -25,6 +25,7 @@ OK, BROKEN, NOT_CONFIGURED, OFF, STARTING, UNKNOWN = "ok", "broken", "not_config
 # Deployments that the watchdog may restart. Nothing that holds a database (Postgres, Prometheus), nothing of Flux, Istio or k3s.
 RESTARTABLE = {"hermes/hermes", "hermes/hermes-next", "hermes/hermes-tasks", "hermes/realm", "openviking/openviking", "litellm/litellm",
                "ollama/ollama", "egress-proxy/squid", "monitoring/gpu-exporter", "ops/canary"}
+MODEL_SERVERS = {"ollama/ollama", "llamacpp/chat"}       # not ready on purpose after scripts/gpu.sh off (spec 25)
 # A restart cannot help these: the pod cannot even be created from its manifest.
 NO_RESTART_REASONS = ("ImagePullBackOff", "ErrImagePull", "InvalidImageName", "ErrImageNeverPull", "CreateContainerConfigError",
                       "CreateContainerError", "Pending", "Unschedulable")
@@ -138,6 +139,10 @@ def owner_of(pod):
     return ("Deployment", name.rpartition("-")[0]) if kind == "ReplicaSet" else (kind, name)
 
 
+def gpu_off():
+    return os.path.exists(common.path("gpu-off"))
+
+
 def live_pod(items, ns, deployment):
     """Name of the Deployment's running pod. `kubectl exec deploy/x` may pick a finished CronJob pod that shares the labels."""
     for p in items or []:
@@ -171,6 +176,8 @@ def check_workloads(items):
             want, have = (w.get("spec") or {}).get("replicas", 1), st.get("readyReplicas", 0) or 0
         if want == 0 and full in RESTARTABLE:
             out.append(result(key, BROKEN, "%s is scaled to zero" % full, None, "kubectl -n %s scale deploy/%s --replicas=1" % (ns, name)))
+        elif have < want and full in MODEL_SERVERS and gpu_off():
+            out.append(result(key, OFF, full + " takes no requests: the graphics card was freed with /gpu off"))
         elif have < want:
             rolling = any(c.get("type") == "Progressing" and c.get("status") == "True" and c.get("reason") in ("ReplicaSetUpdated", "NewReplicaSetCreated")
                           for c in st.get("conditions") or [])
@@ -225,7 +232,9 @@ def check_flux(items):
         message = str(ready[-1].get("message", "")) if ready else "no Ready condition"
         if ready and ready[-1].get("status") == "True":
             continue
-        if re.search(r"dependency|in progress", message, re.I) or (ready and ready[-1].get("status") == "Unknown"):
+        if name in ("inference", "llamacpp") and gpu_off():
+            out.append(result(key, OFF, label + " waits: the graphics card was freed with /gpu off"))
+        elif re.search(r"dependency|in progress", message, re.I) or (ready and ready[-1].get("status") == "Unknown"):
             out.append(result(key, STARTING, label + ": " + message))       # a stage that only waits is a symptom, not a fault
         else:
             out.append(result(key, BROKEN, label + ": " + message, "flux %s %s %s" % (short.replace(" ", "-"), ns, name)))
@@ -330,7 +339,7 @@ def stuck_task(log, now):
 
 
 def check_model(items, now):
-    if os.path.exists(common.path("gpu-off")):
+    if gpu_off():
         return [result("model", OFF, "the graphics card was freed with /gpu off")]
     if not any(i["kind"] == "Deployment" and i["metadata"]["namespace"] == "ollama" and i["metadata"]["name"] == "ollama" for i in items):
         return [result("model", NOT_CONFIGURED, "no Ollama deployment")]
