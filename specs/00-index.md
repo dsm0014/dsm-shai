@@ -27,9 +27,10 @@ Status as of 2027-01-01. "DONE" means every acceptance criterion is verified. "P
 | 22 | [Model Slot Status and Release](./22-ops-slot-control.md) | REMOVED | Removed 2027-01-01 (spec 28 step 1); the watchdog (spec 27) took over |
 | 23 | [Safety Net: Off-PC Backup and Alerts](./23-safety-net.md) | IN PROGRESS | Off-PC copy, restore drill and alerts run. Open: the first scheduled copy and drill; a backup of the 1.x Hermes volumes; the owner's Telegram bot and outside monitor |
 | 24 | [Front Door and Shared Memory](./24-front-door-memory.md) | IN PROGRESS | Remote Control and shared memory are live. Open: a session from the phone; a WSL restart |
+| 25 | [Model Trial: Qwen4 and llama.cpp](./25-model-trial.md) | DONE | Keep Qwen 3.8 27B; serve it with llama.cpp in place of Ollama (spec 28 steps 3 and 4). Open: `gpu.sh off` with the new probe live |
 | 26 | [Hermes 1.x Beside the Live One](./26-hermes-1x.md) | IN PROGRESS | Live, private and delegated work apart; open: the owner's Telegram bot, the one-week gate |
 | 27 | [Healing and Audits](./27-healing-audits.md) | IN PROGRESS | Watchdog, audits, full test and fire drill run live. Repairs are report-only until `HEAL_MODE=auto`. Open: messages (Telegram bot), the memory part of the full test |
-| 28 | [Remove the Old Parts](./28-remove-old-parts.md) | IN PROGRESS | Gone: Open WebUI, the ops service, the swarm, env-health. Next: LiteLLM and Ollama (after the model trial), then Istio. Tag `v1.0.0` is the state before |
+| 28 | [Remove the Old Parts](./28-remove-old-parts.md) | IN PROGRESS | Gone: Open WebUI, the ops service, the swarm, env-health. Next: LiteLLM and Ollama (llama.cpp can replace them, spec 25), then Istio. Tag `v1.0.0` is the state before |
 
 Numbers 18 (image generation) and 29 (improvement loop) are reserved. 25 is the model trial, which is running and not written up yet.
 
