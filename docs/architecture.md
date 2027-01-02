@@ -6,7 +6,7 @@
 
 ## Purpose
 
-`dsm-shai` is a self-hosted, autonomous AI stack running locally on Windows 11 + WSL2 with a single NVIDIA RTX 4080 (16 GB). It orchestrates Ollama (inference), OpenViking (memory/knowledge database), and Hermes Agent (autonomous task execution) on a single-node k3s cluster behind an Istio service mesh. All model inference in the cluster runs locally via the free-tier LiteLLM gateway, except the Claude Haiku wrapper (spec 12). The front door is Claude Code on the PC over Remote Control, on the owner's Claude plan (spec 24); Hermes shares its memory, and private mode is not running yet. No Anthropic API key is used.
+`dsm-shai` is a self-hosted, autonomous AI stack running locally on Windows 11 + WSL2 with a single NVIDIA RTX 4080 (16 GB). It orchestrates Ollama (inference), OpenViking (memory/knowledge database), and Hermes Agent (autonomous task execution) on a single-node k3s cluster behind an Istio service mesh. All model inference in the cluster runs locally via the free-tier LiteLLM gateway, except the Claude Haiku wrapper (spec 12). The front door is Claude Code on the PC over Remote Control, on the owner's Claude plan (spec 24); Hermes 0.23.1 shares its memory. The private chat, `hermes-next` (spec 26), has its own, which neither can read. No Anthropic API key is used.
 
 ---
 

@@ -94,6 +94,8 @@ class Gate(BaseHTTPRequestHandler):
 
     def log_status(self, status):
         path = self.path.split("?", 1)[0]
+        if path == "/healthz":
+            return                            # a probe every few seconds would bury the rest
         path = path if path_allowed(self.command, path) else "(refused path)"
         print(self.command, re.sub(r"/sessions/[^/]+", "/sessions/<id>", path), status, file=sys.stderr, flush=True)
 

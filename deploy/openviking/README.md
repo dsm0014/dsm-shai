@@ -57,7 +57,7 @@ Repeat with: write through the verify key, then `search/find` (root keys are rej
 - `claude-gate.yaml` and `claude-gate/gate.py`: the route for Claude Code on the PC, at the fixed ClusterIP `10.43.0.193:8080`. Claude Code holds only the relay's own key. The relay adds the real key and passes an allowlist of REST paths and MCP tools: nothing that deletes, rewrites, or reads keys. It logs method, path and status.
 - To set up the PC: `scripts/install-claude-memory.sh`. To cut Claude Code off: change `gate-key` in `deploy/secrets/claude-gate.sops.yaml`.
 - Use the ClusterIP on the PC, never a port-forward to `127.0.0.1`: tailscaled passes tailnet connections to loopback ports.
-- `ov.conf` `memory.session_auto_commit`: a session left idle is committed without waiting for it to end. The server looks every 300 s. It is off by default upstream.
+- `ov.conf` `memory.session_auto_commit`: a session left idle is committed without waiting for it to end. It is off by default upstream. The server reads every session's metadata, then waits 300 s. At the default 2 files per second, one pass over 5,409 sessions took about 45 minutes (2027-01-01), so the rate is 50: under 2 minutes. Sessions from before this was on have no commit policy and are left alone.
 - Accounts are the boundary, not users: the first user of an account is its admin and can issue keys for every user in it. Private memory therefore has its own account, `hermes-private`.
 
 ## Creating a tenant
