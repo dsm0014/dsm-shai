@@ -13,7 +13,7 @@ metadata:
     app.kubernetes.io/name: repo-maintainer
 spec:
   schedule: "*/15 * * * *"
-  concurrencyPolicy: Forbid          # one pass at a time (its repo-work runs go in parallel); the per-repo lock backs this up
+  concurrencyPolicy: Forbid          # one pass at a time; the per-repo lock backs this up
   startingDeadlineSeconds: 600
   successfulJobsHistoryLimit: 2
   failedJobsHistoryLimit: 3
@@ -86,7 +86,6 @@ spec:
                 - {name: workspace, mountPath: /workspace}
                 - {name: tmp, mountPath: /tmp}
                 - {name: repo-maintainer-job, mountPath: /opt/jobs/repo-maintainer, readOnly: true}
-                - {name: swarm-job, mountPath: /opt/jobs/swarm, readOnly: true}
                 - {name: claude-haiku-job, mountPath: /opt/jobs/claude-haiku, readOnly: true}
           volumes:
             - name: home
@@ -103,22 +102,10 @@ spec:
                 defaultMode: 0555
                 items:
                   - {key: maintain.py, path: maintain.py}
+                  - {key: lib.py, path: lib.py}
+                  - {key: memory.py, path: memory.py}
+                  - {key: rules.py, path: rules.py}
+                  - {key: workers.py, path: workers.py}
                   - {key: run.sh, path: run.sh}
                   - {key: repos.yaml, path: repos.yaml}
                   - {key: prompt-review, path: prompts/review.v1.txt}
-            - name: swarm-job
-              configMap:
-                name: hermes-swarm
-                defaultMode: 0555
-                items:
-                  - {key: swarm.py, path: swarm.py}
-                  - {key: lib.py, path: lib.py}
-                  - {key: route.py, path: route.py}
-                  - {key: verifiers.py, path: verifiers.py}
-                  - {key: workers.py, path: workers.py}
-                  - {key: repo_work.py, path: repo_work.py}
-                  - {key: pick_task.py, path: pick_task.py}
-                  - {key: skills.py, path: skills.py}
-                  - {key: run.sh, path: run.sh}
-                  - {key: prompt-plan, path: prompts/plan.v1.txt}
-                  - {key: prompt-worker, path: prompts/worker.v1.txt}

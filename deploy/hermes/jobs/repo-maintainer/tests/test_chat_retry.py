@@ -1,9 +1,10 @@
 """call_chat retries transient LiteLLM failures: 3 attempts, 5 s sleep after each failed attempt. Key and permission errors fail at once."""
-import io, os, sys, unittest, urllib.error
+import io, os, unittest, urllib.error
 from unittest import mock
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-import workers  # noqa: E402
+from helpers import maint
+
+workers = maint.workers
 
 OK_BODY = b'{"choices":[{"message":{"content":"hi"}}],"usage":{"total_tokens":3}}'
 

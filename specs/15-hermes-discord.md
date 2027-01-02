@@ -2,6 +2,8 @@
 
 **Status:** IN PROGRESS (egress and the Haiku research mode are built and tested offline; the Discord side is not built)
 
+> **2027-01-01 (spec 28 step 2):** the swarm commands below have nothing left to start. The egress and the Haiku research mode stay.
+
 ## Purpose
 
 Give the owner a chat interface to Hermes and the swarm (spec 13) from Discord, and give Haiku (spec 12) access to the public web for research. Hermes already runs the long-lived gateway (`hermes gateway run`), whose Discord adapter needs only a bot token, an allowlist and outbound access. The swarm is driven by deterministic slash commands, not by asking the 9B model to run shell commands. Depends on specs 04 (Hermes), 07 (secrets), 08 (egress proxy), 11 (proxy, token handling), 12 (Haiku wrapper) and 13 (swarm).

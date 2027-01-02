@@ -1,6 +1,6 @@
 # Realm executor in the Hermes pod (spec 17)
 
-The executor (`/opt/jobs/realm/executor.py`) is the only component that acts on the swarm for the realm. It runs as a fourth container, `realm-exec`, in the Hermes pod. This patch is the only change to the Hermes pod. The realm server and its policies are in `deploy/realm/`.
+The executor (`/opt/jobs/realm/executor.py`) is the only component that acts on the commands of the realm. The swarm was removed (spec 28 step 2): the catalog holds no task, `plan` and `run` are refused, and a maintainer pass can still be started. It runs as a fourth container, `realm-exec`, in the Hermes pod. This patch is the only change to the Hermes pod. The realm server and its policies are in `deploy/realm/`.
 
 ## What changes
 
@@ -51,14 +51,14 @@ Nothing else changes. No new Secret is referenced: `realm-exec` reads the same f
 ## Rollout
 
 - Flux applies the change. The Hermes Deployment uses the `Recreate` strategy, so Hermes stops for about a minute while the new pod starts. Discord and chat are down for that minute.
-- Roll out when no swarm is running: `make swarm-status` should show `not running`.
+- Roll out when no maintainer pass is running: `make maint-status` should show `no manual pass running`.
 - Verify:
 
   ```sh
   kubectl -n hermes get pod -l app.kubernetes.io/name=hermes -o jsonpath='{.items[0].spec.containers[*].name}'; echo
   kubectl -n hermes logs deploy/hermes -c realm-exec --tail=20
   kubectl -n hermes exec deploy/hermes -c realm-exec -- ls /opt/data/realm
-  make swarm-preflight
+  make maint-preflight
   ```
 
   The container list should read `hermes metrics realm-exec`. The `catalog.json` and `heartbeat.json` files should appear in `/opt/data/realm` within a few seconds.
@@ -69,7 +69,7 @@ Remove the `patches:` entry and the `configMapGenerator` entry, then let Flux ap
 
 ## Risks and deliberate choices
 
-- **Resource limits.** The requests are small (50m and 64Mi), as asked. The limits are not the tiny values suggested (200m and 128Mi): the executor starts `swarm.py` and the Claude CLI as child processes in its own container, so they count against its limit, and a 128Mi limit would kill a swarm run. The limits here are 2 CPU and 4Gi, the same order as the `hermes` container.
-- **Shared process namespace.** `shareProcessNamespace: true` is set for the whole pod. Both containers can see and signal each other's processes, and both run as UID 10000. It is needed so the executor can detect swarm runs started from the `hermes` container (the `busy` check and `stop`). Verify that `main-wrapper.sh` in the `hermes` container still handles signals and reaps children correctly, because it is no longer PID 1.
+- **Resource limits.** The requests are small (50m and 64Mi), as asked. The limits are not the tiny values suggested (200m and 128Mi): the executor starts a maintainer pass and the Claude CLI as child processes in its own container, so they count against its limit. The limits here are 2 CPU and 4Gi, the same order as the `hermes` container.
+- **Shared process namespace.** `shareProcessNamespace: true` is set for the whole pod. Both containers can see and signal each other's processes, and both run as UID 10000. It was needed so the executor could detect swarm runs started from the `hermes` container (the `busy` check and `stop`), and is kept so that the pod does not change more than it must. Verify that `main-wrapper.sh` in the `hermes` container still handles signals and reaps children correctly, because it is no longer PID 1.
 - **Environment parity by hand.** The `realm-exec` environment copies the `hermes` container's environment. When that environment changes, change this patch in the same pull request.
 - **Executor must exist first.** The ConfigMap generator fails the build until `deploy/hermes/jobs/realm/executor.py` is in the repository.

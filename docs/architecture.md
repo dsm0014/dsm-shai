@@ -37,7 +37,7 @@ flowchart TB
             ingress["Istio ingress gateway<br/>host-local only"]
             subgraph ns["Namespaces"]
                 mon["monitoring<br/>(grafana)"]
-                hermes["hermes<br/>agent, swarm, maintainer;<br/>hermes-next, hermes-tasks<br/>(1.x, spec 26)"]
+                hermes["hermes<br/>agent, maintainer;<br/>hermes-next, hermes-tasks<br/>(1.x, spec 26)"]
                 ov["openviking<br/>agent memory"]
                 litellm["litellm<br/>gateway for models"]
                 ollama["ollama<br/>inference (GPU)"]
@@ -113,7 +113,7 @@ Runs in namespace `litellm` as the routing layer for all model calls:
 
 - Official LiteLLM image, pinned tag/digest, ClusterIP Service
 - OpenAI-compatible endpoint at `/v1` with stable aliases:
-  - `chat`: Qwen 3.8 27B (thinking on, except for swarm steps)
+  - `chat`: Qwen 3.8 27B (thinking on)
   - `embed`: nomic-embed-text
   - `vision`: qwen2.5vl:3b
 - Virtual keys (`hermes`, `openviking`) from SOPS Secrets
@@ -162,31 +162,14 @@ Headless cron job that:
 - Its audit log holds no prompt or response text.
 - LiteLLM stays local-only and has no Anthropic provider.
 
-### Hermes Swarm Orchestration (Spec 13)
-
-- The swarm engine runs inside the Hermes pod.
-- Haiku plans and judges, while the local `chat` model does the bounded steps.
-- A script routes each step by its tag and retry count. A model never picks its own tier.
-- At most two local calls and a configured number of Haiku calls run at once.
-- Only non-LLM verifiers decide that a step succeeded.
-- Hard caps (steps, Haiku calls, wall clock) and kill switches (hermes pause and disabled flag files) end a run.
-
-### Autonomous Repo Work (Spec 14)
-
-- It picks the first task marked for the swarm in the task list.
-- Each step edits one file, and workers return the whole file.
-- Scripts verify the result (allowed paths, size and heading checks, and the repository tests) and open a pull request.
-- It never merges.
-- Only one swarm pull request is open at a time.
-
 ### Repo Maintainer (Spec 16)
 
 - It runs as a Kubernetes CronJob in the hermes namespace because Hermes cron cannot carry the GitHub token.
-- It reviews open swarm pull requests with script gates and a Haiku veto.
-- Its modes are observe, merge, and merge-and-run.
+- It reviews open automated pull requests with script gates and a Haiku veto.
+- Its modes are observe and merge. In this repository it only observes.
 - The repositories are configurable and need two allowlists.
 - Merges are limited per pass and per day.
-- It can queue and start the next task.
+- It starts no work. The swarm that did (specs 13, 14 and 19) was removed (spec 28 step 2).
 
 ---
 

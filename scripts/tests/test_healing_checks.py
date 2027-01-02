@@ -1,10 +1,12 @@
-"""What counts as broken (spec 27), offline. The pod, Flux and CronJob cases are those of env-health."""
+"""What counts as broken (spec 27), offline. The pod, Flux and CronJob cases are those of env-health, which the watchdog replaced."""
+import json
 import os
 import pathlib
 import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from healing_fakes import NOW, FakeRun, cronjob, deployment, flux, job, pod
@@ -105,6 +107,45 @@ class Proxy(unittest.TestCase):
                                           ("HTTP/1.1 403 Forbidden", True, "broken", None)):
             r = checks.judge_proxy(line, online)
             self.assertEqual((r["status"], r["fix"]), (status, fix), line)
+
+
+class FromHermes(unittest.TestCase):
+    items = [pod("hermes-abc-1", owner=("ReplicaSet", "hermes-abc")), deployment("openviking", ns="openviking")]
+
+    def ask(self, answer, items=None):
+        fake = FakeRun(("exec", answer if isinstance(answer, tuple) else json.dumps(answer)))
+        with mock.patch.object(checks, "run", fake):
+            return checks.check_from_hermes(items or self.items), fake
+
+    def test_reached(self):
+        out, _ = self.ask({"http": {"openviking/openviking": 200}, "stops": []})
+        self.assertEqual([(r["key"], r["status"]) for r in out], [("calls", "ok")])
+
+    def test_ready_but_refused_is_broken_and_never_repaired_by_itself(self):
+        out, _ = self.ask({"http": {"openviking/openviking": "URLError"}, "stops": []})
+        self.assertEqual([(r["key"], r["status"], r["fix"]) for r in out], [("call:openviking/openviking", "broken", None)])
+
+    def test_only_what_is_deployed_and_ready_is_called(self):
+        scripts = []
+        fake = lambda args, timeout=30, stdin=None: (scripts.append(stdin), (0, '{"http": {}, "stops": []}', ""))[1]
+        with mock.patch.object(checks, "run", fake):
+            checks.check_from_hermes(self.items + [deployment("litellm", ns="litellm", ready=0)])
+        self.assertIn("openviking.openviking.svc", scripts[0])
+        self.assertNotIn("litellm.litellm.svc", scripts[0])
+
+    def test_a_stop_file_is_shown_as_off(self):
+        out, _ = self.ask({"http": {"openviking/openviking": 200}, "stops": ["claude-haiku/disabled"]})
+        self.assertEqual([r["status"] for r in out], ["ok", "off"])
+
+    def test_no_answer_is_unknown_and_no_live_hermes_is_nothing(self):
+        self.assertEqual([r["status"] for r in self.ask((1, "", "x"))[0]], ["unknown"])
+        self.assertEqual(self.ask({}, [deployment("openviking", ns="openviking")])[0], [])
+
+    def test_the_script_runs(self):
+        import subprocess, sys
+        text = checks.FROM_HERMES % ([("a/b", "http://127.0.0.1:1/health")], checks.STOP_FILES)
+        r = subprocess.run([sys.executable, "-I", "-"], input=text, capture_output=True, text=True, timeout=30)
+        self.assertEqual(json.loads(r.stdout), {"http": {"a/b": "URLError"}, "stops": []}, r.stderr)
 
 
 class Model(unittest.TestCase):

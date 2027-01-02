@@ -1,5 +1,7 @@
 # Spec 13 — Hermes Swarm Orchestration (Haiku + Qwen 9B)
 
+> **Removed 2027-01-01 (spec 28 step 2).** The engine, its jobs and its make targets are gone; the text below is history. The reviewer calls and the redaction live on in `deploy/hermes/jobs/repo-maintainer/`.
+
 > **Reconciled with spec 12 (2026-11-18):** `haiku` is not a LiteLLM alias. Every Haiku call is `/opt/jobs/claude-haiku/claude-haiku.sh` (Claude Code CLI, owner's subscription): text in, text out, no tools, no token or USD metering. Caps are call counts and the audit records calls and bytes, not tokens. Local `chat` goes through LiteLLM with the `hermes` key.
 
 > **Amendment 2026-12-31, local model:** `chat` is Qwen 3.8 27B (spec 02). `call_chat` sends `reasoning_effort: none` (`SWARM_CHAT_EFFORT`) and waits up to 300 s, and `file_block` rejects a reply that holds the file twice.
@@ -10,7 +12,7 @@
 
 
 
-**Status:** DONE
+**Status:** REMOVED (was DONE)
 
 ## Purpose
 

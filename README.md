@@ -20,7 +20,7 @@ The stack targets one NVIDIA RTX 4080 with 16 GB VRAM. Hermes and the cluster ru
 
 - Specs live in the `specs/` folder. They are driven by the `/new-spec` and `/do-spec` commands.
 - The task list is kept in `.specter/tasklist.md`.
-- A Hermes swarm and the repository maintainer open and merge pull requests.
+- The repository maintainer checks automated pull requests and merges the good ones in three other repositories.
 
 ## Commands
 

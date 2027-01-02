@@ -1,13 +1,14 @@
 """End-to-end tests (spec 16): maintain.py runs as `python3 -I` against a real bare git remote, the stub GitHub API, the fake
-gateway (reviewer and the spec 14 child) and the fake Haiku wrapper. Offline. Every write the job makes is in the stub's
+gateway (the reviewer) and the fake Haiku wrapper. Offline. Every write the job makes is in the stub's
 request log, so the assertions are about what was sent, not about what the job printed.
 
 The engine gaps found while writing these are `expectedFailure` cases (named ENGINE GAP), so the suite stays green and
 turns red when a gap is closed."""
 import fcntl, json, os, re, unittest
+from unittest import mock
 
 from helpers import (GOOD_EDITS, JOBDIR, MAINT_PY, REPO, TASK_A, TASK_B, TODAY, VERDICT_CLOSE, VERDICT_FIX, VERDICT_MERGE,
-                     MaintWorld, merges, pick_task, _read, _read_json, _read_jsonl)
+                     MaintWorld, maint, merges, _read, _read_json, _read_jsonl)
 
 TL = ".specter/tasklist.md"
 GITHUB_X = {".github/x.yml": "name: x\n"}
@@ -280,27 +281,27 @@ class KillSwitchesAndAllowlists(unittest.TestCase):
         self.assertEqual(len(w.stub.writes("POST")), 1)
 
 
-class MergeAndRun(unittest.TestCase):
-    def test_child_starts_once_when_no_swarm_pr_is_left_open(self):
-        w = MaintWorld(self, mode="merge-and-run")
-        w.stub.new_pr_number = 12  # the child's PR gets its own number, distinct from the merged 9
-        w.pr(9)
-        r = w.run()
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(len(merges(w.stub)), 1)
-        self.assertIn("repo-work:", w.runs()[-1]["work"], w.runs()[-1])
-        child = [e for e in w.swarm_audit() if e.get("kind") == "repo_work"]
-        self.assertEqual(len(child), 1, "the spec 14 job runs once per run")
-        self.assertEqual(w.stub.writes("PUT", "/pulls/12/merge"), [], "the child's PR is never merged in the same run")
-        self.assertFalse(any("/pulls/12/merge" in p for _, p, _ in w.stub.writes("PUT")))
+class NothingStartsWork(unittest.TestCase):
+    """Spec 28 step 2: the maintainer reviews and merges; it starts no work and queues none."""
 
-    def test_child_does_not_start_while_a_swarm_pr_is_open(self):
-        w = MaintWorld(self, mode="merge-and-run", repos={"max_merges_per_run": 0})  # the good PR is held, so it stays open
+    def test_the_old_merge_and_run_mode_is_refused_before_any_write(self):
+        w = MaintWorld(self, mode="merge-and-run")
         w.pr(9)
         r = w.run()
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertEqual(w.stub.writes(), [])
+        self.assertIn("bad mode", w.runs()[-1]["reason"])
+
+    def test_a_leftover_auto_queue_setting_does_nothing(self):
+        w = MaintWorld(self, mode="merge", repos={"mode": "merge", "auto_queue": True})
+        r = w.run()
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(w.runs()[-1]["work"], "")
-        self.assertEqual([e for e in w.swarm_audit() if e.get("kind") == "repo_work"], [])
+        self.assertEqual(w.stub.writes(), [])
+
+    def test_the_shipped_config_only_observes_this_repo_and_starts_no_work(self):
+        with mock.patch.dict(os.environ, {"MAINT_REPOS_FILE": os.path.join(JOBDIR, "repos.yaml"), "MAINT_REPOS": ""}):
+            modes = {repo.split("/")[1]: s["mode"] for repo, s in maint.load_repos().items()}
+        self.assertEqual(modes, {"dsm-shai": "observe", "dsm-realm": "merge", "claude-specter": "merge", "etsy-fishing-shop": "merge"})
 
 
 class AttemptsAndNeedsOwner(unittest.TestCase):
@@ -324,8 +325,6 @@ class AttemptsAndNeedsOwner(unittest.TestCase):
         marked = w.remote.show(head, TL)
         self.assertIn("[needs-owner]", marked)
         self.assertNotIn("[swarm] Fix the intro", marked)
-        picked, _ = pick_task.pick(marked)
-        self.assertTrue(picked is None or picked["text"] != TASK_A, "the picker must not return the marked task")
 
 
 class Revert(unittest.TestCase):
@@ -350,6 +349,20 @@ class Revert(unittest.TestCase):
         self.assertEqual(r.returncode, 2)
         self.assertIn("not merged", r.stderr)
         self.assertEqual(w.stub.writes(), [])
+
+
+class Shipped(unittest.TestCase):
+    def test_every_module_is_in_the_configmap_and_in_both_mounts(self):
+        """A module that is not mapped is an ImportError on the next pass: three lists must name each one."""
+        hermes = os.path.dirname(os.path.dirname(JOBDIR))
+        modules = sorted(f for f in os.listdir(JOBDIR) if f.endswith(".py"))
+        self.assertIn("rules.py", modules)
+        texts = {f: _read(os.path.join(hermes, f)) for f in ("kustomization.yaml", "maintainer-cronjob.yaml", "hermes.yaml")}
+        for m in modules:
+            self.assertIn("- %s=jobs/repo-maintainer/%s\n" % (m, m), texts["kustomization.yaml"])
+            self.assertIn("{key: %s, path: %s}" % (m, m), texts["maintainer-cronjob.yaml"])
+            block = texts["hermes.yaml"].split("- name: repo-maintainer-job", 1)[1].split("\n        - name:", 1)[0]
+            self.assertIn("{key: %s, path: %s}" % (m, m), block)
 
 
 class StaticChecks(unittest.TestCase):
@@ -387,41 +400,6 @@ class StaticChecks(unittest.TestCase):
         self.assertNotIn("dsm0014", self.src)
         self.assertNotIn("dsm-shai", self.src)
         self.assertIsNone(re.search(r"gh[pousr]_[A-Za-z0-9]{20,}|github_pat_|sk-ant-", self.src))
-
-
-if __name__ == "__main__":
-    unittest.main()
-
-
-class AutoQueue(unittest.TestCase):
-    """auto_queue (off by default): a PR labelled maintainer adds [swarm] to the first short task naming small existing files."""
-    TL = "# Tasks\n\n## Open work\n\n- [ ] Tidy the wording in `docs/a.md`\n- [ ] Needs a big file `docs/big.md`\n"
-
-    def _run(self, repos, mode="merge"):
-        w = MaintWorld(self, mode=mode, repos=repos, tasklist=self.TL, seed=dict(__import__("helpers").SEED, **{TL: self.TL}))
-        w.stub.repos[REPO]["sizes"] = {"docs/big.md": 10 ** 6}
-        return w, w.run()
-
-    def test_off_by_default_never_edits_the_task_list(self):
-        w, r = self._run({"mode": "merge"})
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(wrote(w.stub, "POST"), [])
-
-    def test_on_opens_a_labelled_pr_that_marks_the_first_small_task(self):
-        w, r = self._run({"mode": "merge", "auto_queue": True})
-        self.assertEqual(r.returncode, 0, r.stderr)
-        posts = wrote(w.stub, "POST")
-        prs = [p for p in posts if p[1].endswith("/pulls")]
-        self.assertEqual(len(prs), 1, posts)
-        body = prs[0][2] if isinstance(prs[0][2], dict) else json.loads(prs[0][2])
-        self.assertTrue(body["head"].startswith("maintainer/queue-"))
-        self.assertTrue(any(p[1].endswith("/labels") and "maintainer" in (p[2] if isinstance(p[2], str) else json.dumps(p[2])) for p in posts))
-        self.assertEqual(wrote(w.stub, "PUT"), [])  # the maintainer never merges a task-list edit it opened
-
-    def test_observe_mode_never_queues_even_when_on(self):
-        w, r = self._run({"mode": "observe", "auto_queue": True}, mode="observe")
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertEqual(wrote(w.stub, "POST"), [])
 
 
 class VerdictCache(unittest.TestCase):
@@ -481,3 +459,6 @@ class VerdictCache(unittest.TestCase):
         self.assertEqual(w.run().returncode, 0)
         self.assertEqual(w.stub.writes("POST", "/pulls"), [])
 
+
+if __name__ == "__main__":
+    unittest.main()

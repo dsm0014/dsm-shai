@@ -1,18 +1,16 @@
-"""Repo maintainer loop (spec 16): review open swarm PRs with script gates and a Haiku veto, merge the good ones, then start the
-next repo-work task. Usage: maintain.py [--plan] [--repo owner/name] | --preflight | revert <owner/name> <pr>
+"""Repo maintainer loop (spec 16): review open automated PRs (branch prefix `swarm/`, label `swarm`) with script gates and a Haiku
+veto, and merge the good ones where the repo's mode allows it. It never starts work (spec 28 step 2). Usage: maintain.py [--plan] [--repo owner/name] | --preflight | revert <owner/name> <pr>
 Exit codes: 0 ok or skipped, 1 failed, 2 refused or usage. A model can only veto: a merge needs every gate AND a `merge` verdict."""
 import fcntl, hashlib, json, os, re, shutil, subprocess, sys, time, urllib.error, urllib.request
-SWARM_DIR = os.environ.get("SWARM_DIR", "/opt/jobs/swarm")
-sys.path.insert(0, SWARM_DIR)
-import lib, pick_task, repo_work, swarm, workers
-
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)  # python3 -I does not add the script's folder
+import lib, memory, rules, workers
+
 STATE = os.environ.get("MAINT_STATE", "/opt/data/maintainer")
-SWARM_STATE = os.environ.get("SWARM_STATE", "/opt/data/swarm")
-MODES = ("observe", "merge", "merge-and-run")
+MODES = ("observe", "merge")  # any other value is refused, the old merge-and-run included
 SEVERE = ("forbidden", "foreign", "unticked", "deletion", "tasklist")  # gate failures that close instead of waiting for a fix
 DEFAULTS = {"mode": "observe", "max_merges_per_run": 1, "max_merges_per_day": 100, "max_attempts": 3, "reviewer": "haiku",
-            "branch_prefix": "swarm/", "tasklist_path": ".specter/tasklist.md", "merge_deploy": False, "auto_queue": False, "check_runs": True}
+            "branch_prefix": "swarm/", "tasklist_path": ".specter/tasklist.md", "merge_deploy": False, "check_runs": True}
 
 
 class Refused(Exception):
@@ -30,7 +28,7 @@ def csv(name):
     return [x.strip() for x in os.environ.get(name, "").split(",") if x.strip()]
 
 
-# ---- state, audit, digest, metrics (own files; same redaction as the swarm) --------------------------------------------------
+# ---- state, audit, digest, metrics (own files; everything written is redacted) --------------------------------------------------
 def audit(entry):
     os.makedirs(STATE, exist_ok=True)
     entry = dict(entry, ts=int(time.time()), date=lib.today())
@@ -124,7 +122,7 @@ def check_repo(repo):
 
 # ---- GitHub (GET, POST, PUT for merge, PATCH to close, DELETE for the branch) ----------------------------------------------------
 def api(method, path, body=None, raw=False):
-    return repo_work.api(method, path, body, raw)
+    return rules.api(method, path, body, raw)
 
 
 def pull_files(repo, n):
@@ -164,7 +162,7 @@ def gates(settings, pr, files, default_red):
     fails, tl = [], settings["tasklist_path"]
     by = {f["filename"]: f for f in files}
     for f in files:  # a rename away from a forbidden path is still a change to it
-        if f.get("previous_filename") and repo_work.forbidden(f["previous_filename"]):
+        if f.get("previous_filename") and rules.forbidden(f["previous_filename"]):
             fails.append(("forbidden", "renamed from forbidden path %s" % f["previous_filename"]))
     task = None
     t = by.get(tl)
@@ -172,16 +170,16 @@ def gates(settings, pr, files, default_red):
         fails.append(("tasklist", "the task list file is not part of the change"))
     else:
         rem, add = patch_lines(t.get("patch"))
-        if len(rem) != 1 or not re.match(r"^\s*- \[ \] " + pick_task.MARKER, rem[0]) or len(add) > repo_work.MAX_FOLLOWUPS:
+        if len(rem) != 1 or not re.match(r"^\s*- \[ \] " + rules.MARKER, rem[0]) or len(add) > rules.MAX_FOLLOWUPS:
             fails.append(("tasklist", "the task list change must remove exactly one unstarted [swarm] line and add at most %d follow-up [swarm] lines"
-                          % repo_work.MAX_FOLLOWUPS))
+                          % rules.MAX_FOLLOWUPS))
         else:
             refused = []
-            for a in add:  # each follow-up the swarm queues is checked like a task: format, paths, and that the files exist on the base branch
-                why = repo_work.followup_problem(a)
+            for a in add:  # each follow-up the change queues is checked like a task: format, paths, and that the files exist on the base branch
+                why = rules.followup_problem(a)
                 if not why:
                     base = (pr.get("base") or {}).get("ref", "main")
-                    for p in repo_work.followup_paths(a):
+                    for p in rules.followup_paths(a):
                         if (by.get(p) or {}).get("status") == "added":  # created by this change: it exists once the change merges
                             continue
                         try:
@@ -194,7 +192,7 @@ def gates(settings, pr, files, default_red):
             if refused:  # one refused line fails the whole change: no task is recorded for it
                 fails.extend(("tasklist", m) for m in refused)
             else:
-                task = {"text": rem[0].strip(), "files": pick_task.paths_in(rem[0]), "deploy": "[swarm-deploy]" in rem[0]}
+                task = {"text": rem[0].strip(), "files": rules.paths_in(rem[0]), "deploy": "[swarm-deploy]" in rem[0]}
     if task and not task["files"]:
         fails.append(("tasklist", "the task names no file"))
     if task and not [f for f in by if f != tl]:
@@ -203,13 +201,13 @@ def gates(settings, pr, files, default_red):
     for f in by:
         if f == tl:
             continue
-        if repo_work.forbidden(f):
+        if rules.forbidden(f):
             fails.append(("forbidden", "forbidden path %s" % f))
         elif task and f not in named:
             fails.append(("foreign", "%s is not a file the task names" % f))
-    if task and not task["deploy"] and any(repo_work.deploy_class(f) for f in by):
+    if task and not task["deploy"] and any(rules.deploy_class(f) for f in by):
         fails.append(("forbidden", "deploy-class path without [swarm-deploy]"))
-    if task and task["deploy"] and any(repo_work.deploy_class(f) for f in by) and not settings.get("merge_deploy"):
+    if task and task["deploy"] and any(rules.deploy_class(f) for f in by) and not settings.get("merge_deploy"):
         fails.append(("deploy", "deploy-class change needs the owner (merge_deploy is false)"))
     adds = sum(f.get("additions", 0) for f in files if f["filename"] != tl)
     dels = sum(f.get("deletions", 0) for f in files if f["filename"] != tl)
@@ -255,7 +253,7 @@ def run_tests(settings, pr, workdir, evidence=None, files=()):
             return (True, "no test command")
         t = subprocess.run(["bash", "-c", cmd], cwd=workdir, capture_output=True, text=True, timeout=envint("MAINT_TEST_TIMEOUT", 1500))
         if evidence is not None:
-            evidence.append(repo_work.evidence(workdir, list(files), cmd, t))
+            evidence.append(rules.evidence(workdir, list(files), cmd, t))
         return (t.returncode == 0, "tests exit %d" % t.returncode)
     except (subprocess.SubprocessError, OSError) as e:
         return (False, "test run failed: %s" % type(e).__name__)
@@ -341,7 +339,7 @@ def remember_outcome(repo, n, task_text, outcome, why):
     """A short OpenViking record of one maintainer outcome (spec 16 memory). Best effort; returns True when it was stored."""
     where = "pull request #%d" % n if n else "the maintainer run"
     user = "Repo maintainer on %s, %s, task %r, %s." % (repo, where, (task_text or "none")[:160], lib.today())
-    return swarm.remember_exchange(user, "Outcome: %s. %s" % (outcome, why[:600]))
+    return memory.remember_exchange(user, "Outcome: %s. %s" % (outcome, why[:600]))
 
 def comment_once(repo, n, sha, text, plan, kind="note"):
     marker = "<!-- maintainer:%s:%s -->" % (sha[:12], kind)  # one comment per head and outcome kind, whatever the wording
@@ -370,7 +368,7 @@ def demote_line(line):
     """The task line with its leading [swarm], [swarm-deploy], [swarm-skill] or [swarm-skill:<name>] tag turned into [needs-owner]. Only the tag at the start of the item
     changes: a task that mentions the markers in its description (the task-list lint task does) must keep that text. The old
     transform replaced the first occurrence anywhere in the line and rewrote such a mention instead of the tag."""
-    return re.sub(r"^(\s*- \[ \] )" + pick_task.MARKER, r"\1[needs-owner]", line, count=1)
+    return re.sub(r"^(\s*- \[ \] )" + rules.MARKER, r"\1[needs-owner]", line, count=1)
 
 
 def demotion_only(repo, n, tasklist_path):
@@ -392,54 +390,17 @@ def demotion_only(repo, n, tasklist_path):
     return add[0] == demote_line(rem[0]) and add[0] != rem[0]
 
 
-def queue_only(repo, n, tasklist_path, default):
-    """True when PR n changes only the task list, and that change adds the [swarm] marker to one existing line and nothing else.
-    The line must name 1 to 3 files that exist on the default branch and that the swarm may edit (no forbidden or deploy-class
-    path). This is the maintainer's queue PR; it is merged without the owner, like the demotions."""
-    files = pull_files(repo, n)
-    if [f.get("filename") for f in files] != [tasklist_path] or files[0].get("status") != "modified":
-        return False
-    rem, add = [], []
-    for l in (files[0].get("patch") or "").splitlines():
-        if l.startswith("@@") or l.startswith("\\"):
-            continue
-        if l.startswith("-"):
-            rem.append(l[1:])
-        elif l.startswith("+"):
-            add.append(l[1:])
-    if len(rem) != 1 or len(add) != 1 or not rem[0].startswith("- [ ] ") or "[needs-owner]" in rem[0] or "[swarm" in rem[0]:
-        return False
-    if add[0] != rem[0].replace("- [ ] ", "- [ ] [swarm] ", 1):
-        return False
-    paths = re.findall(r"`([^`]+)`", rem[0])
-    if not 1 <= len(paths) <= 3 or any(not ("/" in p or "." in p.rsplit("/", 1)[-1]) for p in paths):
-        return False
-    for p in paths:
-        if repo_work.forbidden(p) or repo_work.deploy_class(p):
-            return False
-        try:
-            api("GET", "/repos/%s/contents/%s?ref=%s" % (repo, p, default))
-        except Exception:  # missing on the default branch: the task cannot be done as written
-            return False
-    return True
-
-
 def merge_demotions(settings, report):
-    """Merge the maintainer's own PRs when they pass their gate: a [needs-owner] demotion (demotion_only), or a task-queue PR
-    that adds [swarm] to one existing task (queue_only). Counts against max_merges_per_run. Anything else is left for the owner."""
+    """Merge the maintainer's own [needs-owner] demotion PRs when they pass their gate (demotion_only). Counts against max_merges_per_run. Anything else is left for the owner."""
     repo = settings["repo"]
-    default = api("GET", "/repos/%s" % repo).get("default_branch", "main")
     for q in api("GET", "/repos/%s/pulls?state=open&per_page=100" % repo):
         ref, title = q["head"]["ref"], q.get("title") or ""
-        demote = ref.startswith("maintainer/needs-owner-") and title.startswith("maintainer: mark a failing task")
-        queue = ref.startswith("maintainer/queue-") and title.startswith("maintainer: queue a task for the swarm")
-        if not (demote or queue):
+        if not (ref.startswith("maintainer/needs-owner-") and title.startswith("maintainer: mark a failing task")):
             continue
         if report["merged"] >= int(settings["max_merges_per_run"]):
             break
         try:
-            ok = demotion_only(repo, q["number"], settings["tasklist_path"]) if demote else queue_only(repo, q["number"], settings["tasklist_path"], default)
-            if not ok:
+            if not demotion_only(repo, q["number"], settings["tasklist_path"]):
                 continue
             sha = merge_pr(repo, q["number"], q["head"]["sha"])
             report["merged"] += 1
@@ -526,76 +487,6 @@ def revert(repo, n):
         shutil.rmtree(work, ignore_errors=True)
 
 
-def queue_candidate(markdown, settings):
-    """First unstarted, unmarked task a worker can do: a short line naming 1 to 3 existing small files, outside the excluded sections."""
-    excluded = None
-    for n, line in enumerate(markdown.splitlines(), 1):
-        if line.startswith("#"):
-            level, title = len(line) - len(line.lstrip("#")), line.lstrip("#").strip().lower()
-            if excluded is not None and level <= excluded:
-                excluded = None
-            if excluded is None and any(h in title for h in pick_task.EXCLUDED_HEADINGS):
-                excluded = level
-            continue
-        m = re.match(r"^\s*- \[ \] (.*)$", line)
-        if not m or excluded is not None or "[swarm" in m.group(1) or "[needs-owner]" in m.group(1) or len(m.group(1)) > 600:
-            continue
-        files = pick_task.paths_in(m.group(1))
-        if not files or len(files) > 3 or any(repo_work.forbidden(f) or repo_work.deploy_class(f) for f in files):
-            continue
-        try:
-            sizes = [api("GET", "/repos/%s/contents/%s" % (settings["repo"], f)) for f in files]
-        except (urllib.error.URLError, OSError):
-            continue
-        if all(isinstance(s, dict) and s.get("type") == "file" and s.get("size", 10**9) <= envint("SWARM_MAX_FILE_CHARS", 24000) for s in sizes):
-            return line.strip()
-    return ""
-
-
-def auto_queue(settings):
-    repo = settings["repo"]
-    md = api("GET", "/repos/%s/contents/%s" % (repo, settings["tasklist_path"]), raw=True)
-    if pick_task.pick(md)[0]:
-        return ""  # a task is already queued
-    line = queue_candidate(md, settings)
-    if not line:
-        return ""
-    key = hashlib.sha1((repo + line).encode()).hexdigest()[:10]
-    return edit_tasklist_pr(settings, line, lambda l: l.replace("- [ ] ", "- [ ] [swarm] ", 1), "maintainer/queue-" + key, "maintainer: queue a task for the swarm")
-
-
-def start_repo_work(settings):
-    """Run the spec 14 job for this repo once. The maintainer's `merge-and-run` mode is the opt-in for SWARM_REPO_WORK."""
-    repo = settings["repo"]
-    os.makedirs(os.path.join(STATE, "tasks"), exist_ok=True)
-    tf = os.path.join(STATE, "tasks", re.sub(r"[^a-z0-9]+", "-", repo.lower()) + ".yaml")
-    open(tf, "w").write("name: repo-work-%s\nkind: repo_work\nrepo: %s\ngoal: Complete the next [swarm] task from the repository task list.\n"
-                        "max_steps: 6\nmax_haiku_calls: 8\ntimeout_minutes: 60\nmin_chars: 20\n" % (re.sub(r"[^a-z0-9]+", "-", repo.lower()), repo))
-    env = dict(os.environ, SWARM_REPO_WORK="1")
-    out = tf[:-len(".yaml")] + ".out"
-    with open(out, "w") as o, open(out[:-len(".out")] + ".err", "w") as e:
-        # runs start in the same second now, so the run id (its run dir and clone dir) also names the repository
-        run_id = (time.strftime("%Y%m%dT%H%M%S") + "-" + re.sub(r"[^a-z0-9]+", "-", repo.lower()))[:64].rstrip("-")
-        p = subprocess.Popen([sys.executable, "-I", os.path.join(SWARM_DIR, "swarm.py"), tf, "--run-id", run_id], env=env, stdout=o, stderr=e, text=True)
-    return {"proc": p, "out": out, "deadline": time.time() + envint("MAINT_WORK_TIMEOUT", 7200)}
-
-
-def finish_repo_work(work):
-    """Wait for a run started by start_repo_work and return the last line of its output. The maintainer starts every repo's run
-    before it waits for any, so repositories are worked in parallel; it must still wait, because the CronJob pod ends with it."""
-    p = work["proc"]
-    try:
-        p.wait(timeout=max(1, work["deadline"] - time.time()))
-    except subprocess.TimeoutExpired:
-        p.kill(); p.wait()
-        return "repo-work timed out"
-    try:
-        lines = open(work["out"]).read().strip().splitlines()
-    except OSError:
-        lines = []
-    return lib.redact((lines or [""])[-1])[:200]
-
-
 # ---- one repository ----------------------------------------------------------------------------------------------------------
 def maintain_repo(settings, plan, counters):
     repo, mode = settings["repo"], settings["mode"]
@@ -628,8 +519,8 @@ def maintain_repo(settings, plan, counters):
         verdict = review(settings, task, files, counters, key=repo + ":" + str(n) + ":" + pr["head"]["sha"], evidence="\n\n".join(run_evidence)) if not fails else {"verdict": "close" if any(c in SEVERE for c, _ in fails) else "fix", "reasons": [], "concerns": []}
         outcome = "merge" if (not fails and verdict["verdict"] == "merge") else ("close" if verdict["verdict"] == "close" or any(c in SEVERE for c, _ in fails) else "fix")
         if outcome == "fix" and mode != "observe":
-            # The swarm cannot revise a pull request, and a PR left open blocks the queue (one open swarm PR at a time): close it, count the
-            # attempt, and let the task be retried (marked [needs-owner] after max_attempts). Live 2026-11-20: a fix verdict on PR 96 stalled the loop.
+            # An automated pull request is not revised: close it, count the attempt, and let the task be retried (marked [needs-owner]
+            # after max_attempts). Live 2026-11-20: a fix verdict on PR 96 was left open and stalled the loop.
             outcome = "close"
         key = hashlib.sha1((repo + (task["text"] if task else str(n))).encode()).hexdigest()[:12]
         entry = {"pr": n, "head": pr["head"]["sha"][:12], "gates": [c for c, _ in fails], "verdict": verdict["verdict"], "outcome": outcome, "remembered": False}
@@ -668,12 +559,6 @@ def maintain_repo(settings, plan, counters):
         report["prs"].append(entry)
     if mode != "observe" and not plan:
         merge_demotions(settings, report)  # the maintainer's own one-line [needs-owner] demotions; nothing else it opens is merged
-    still_open = any(q["head"]["ref"].startswith(settings["branch_prefix"]) for q in api("GET", "/repos/%s/pulls?state=open&per_page=100" % repo))
-    maint_open = any(q["head"]["ref"].startswith("maintainer/") for q in api("GET", "/repos/%s/pulls?state=open&per_page=100" % repo))
-    if settings.get("auto_queue") and mode != "observe" and not plan and not still_open and not maint_open:
-        report["queued"] = auto_queue(settings)  # a PR the owner merges; the maintainer never merges task-list edits it opens
-    if mode == "merge-and-run" and not plan and not still_open:
-        report["work"] = start_repo_work(settings)
     return report
 
 
@@ -700,8 +585,8 @@ def preflight():
 
 def record_run(rep, plan, counters):
     repo = rep["repo"]
-    audit({"event": "run", "status": "ok", "plan": plan, "repo": repo, "mode": rep["mode"], "merged": rep["merged"], "closed": rep["closed"], "prs": rep["prs"], "haiku_calls": counters["haiku"], "work": rep.get("work", "")})
-    digest("%s %s%s: %d merged, %d closed, %d PRs seen%s" % (repo, rep["mode"], " plan" if plan else "", rep["merged"], rep["closed"], len(rep["prs"]), (", work: " + rep["work"]) if rep.get("work") else ""))
+    audit({"event": "run", "status": "ok", "plan": plan, "repo": repo, "mode": rep["mode"], "merged": rep["merged"], "closed": rep["closed"], "prs": rep["prs"], "haiku_calls": counters["haiku"]})
+    digest("%s %s%s: %d merged, %d closed, %d PRs seen" % (repo, rep["mode"], " plan" if plan else "", rep["merged"], rep["closed"], len(rep["prs"])))
 
 
 def main(argv):
@@ -720,7 +605,7 @@ def main(argv):
     os.makedirs(os.path.join(STATE, "locks"), exist_ok=True)
     if os.path.exists(os.path.join(STATE, "disabled")) or os.path.exists(os.path.join(os.environ.get("HERMES_HOME", "/opt/data"), "ESTOP")):
         print("skipped: disabled or hermes paused"); audit({"event": "run", "status": "skipped", "reason": "disabled"}); return 0
-    rc, results, counters, pending = 0, [], {"haiku": 0}, []
+    rc, results, counters = 0, [], {"haiku": 0}
     for repo, settings in repos.items():
         if only and repo != only:
             continue
@@ -738,19 +623,12 @@ def main(argv):
         try:
             rep = maintain_repo(settings, plan, counters)
             results.append(rep)
-            if isinstance(rep.get("work"), dict):  # a repo-work run is going: record this repo once it ends, holding its lock till then
-                pending.append((rep, lock, plan))
-            else:
-                record_run(rep, plan, counters)
+            record_run(rep, plan, counters)
         except (Refused, urllib.error.URLError, OSError, KeyError, ValueError) as e:
             audit({"event": "run", "status": "failed", "plan": plan, "repo": repo, "reason": lib.redact("%s: %s" % (type(e).__name__, e))[:200]})
             digest("%s failed: %s: %s" % (repo, type(e).__name__, e)); rc = max(rc, 1)
             if not plan:
                 remember_outcome(repo, None, "", "failed", lib.redact("%s: %s" % (type(e).__name__, e))[:200])
-    for rep, lock, was_plan in pending:
-        rep["work"] = finish_repo_work(rep["work"])
-        record_run(rep, was_plan, counters)
-        lock.close()
     write_metrics()
     if plan:
         print(json.dumps(results, indent=1))

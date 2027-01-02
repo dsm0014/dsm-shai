@@ -1,25 +1,22 @@
 """Test helpers for the repo maintainer (spec 16). Offline, standard library only.
 
-- MaintStub: stub GitHub REST API for maintain.py (and the spec 14 repo-work child it may start). Records every request as
+- MaintStub: stub GitHub REST API for maintain.py. Records every request as
   (method, path-with-query, body) and answers 404 to anything it does not serve.
 - Remote / git helpers: a real bare git remote built from a seed repo, so clone, branch, push, diff and merge are real.
 - MaintWorld: one throwaway world per test (state dirs, remote, stub, fake gateway, fake Haiku wrapper) plus run() that
   starts maintain.py as `python3 -I` with an explicit environment.
 - load_maintain(): imports maintain.py in-process (for the gate unit tests).
-- The swarm test helpers (FakeGateway, write_fake_haiku) are loaded by path under a private module name, so this package's
-  `helpers` name is not shadowed. Nothing in the swarm tests directory is edited.
+- The fake gateway, OpenViking endpoint and Haiku wrapper are in fakes.py.
 
 No literal tokens are stored: fake credentials are assembled at runtime."""
-import atexit, http.server, importlib.util, json, os, re, shutil, subprocess, sys, tempfile, threading, urllib.parse, warnings
+import atexit, http.server, json, os, re, shutil, subprocess, sys, tempfile, threading, urllib.parse, warnings
+import fakes
 
-# lib.load_task (swarm, not ours to change) leaves a file open; keep the test output readable.
+# maintain.py leaves a few files for the interpreter to close; keep the test output readable.
 warnings.filterwarnings("ignore", category=ResourceWarning)
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 JOBDIR = os.path.dirname(TESTS)                     # deploy/hermes/jobs/repo-maintainer
-JOBS = os.path.dirname(JOBDIR)                      # deploy/hermes/jobs
-SWARM_DIR = os.path.join(JOBS, "swarm")
-SWARM_TESTS = os.path.join(SWARM_DIR, "tests")
 MAINT_PY = os.path.join(JOBDIR, "maintain.py")
 
 REPO = "acme/widgets"
@@ -37,20 +34,10 @@ SEED = {"Makefile": "test:\n\t@true\n", "docs/a.md": "# Widgets\n\nOld intro lin
         "docs/b.md": "# Outro\n\nOld outro line.\n", TASKLIST_PATH: TASKLIST}
 GOOD_EDITS = {TASK_A: {"docs/a.md": "# Widgets\n\nNew intro line.\nAnother intro line.\nThird line.\n"},
               TASK_B: {"docs/b.md": "# Outro\n\nNew outro line.\n"}}
-CHILD_DOC = "# Widgets\n\nNew intro line.\nAnother intro line.\nThird line.\n"
 
 VERDICT_MERGE = json.dumps({"verdict": "merge", "reasons": ["ok"], "concerns": []})
 VERDICT_FIX = json.dumps({"verdict": "fix", "reasons": [], "concerns": ["tighten the intro"]})
 VERDICT_CLOSE = json.dumps({"verdict": "close", "reasons": [], "concerns": ["unrelated change"]})
-
-def _load(name, path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
-
-# The swarm helpers come in by path under a private name (their module is also called `helpers`).
-swarm_helpers = _load("swarm_test_helpers", os.path.join(SWARM_TESTS, "helpers.py"))
 
 # ---- in-process import of maintain.py (gate unit tests). Its state constants are read at import time, so point them at a
 # throwaway directory for the duration of the import and restore the environment afterwards.
@@ -60,8 +47,7 @@ GIT_HOME = os.path.join(_IMPORT_ROOT, "home")
 os.makedirs(GIT_HOME)
 
 def load_maintain():
-    keys = {"SWARM_DIR": SWARM_DIR, "SWARM_STATE": os.path.join(_IMPORT_ROOT, "swarm-state"),
-            "MAINT_STATE": os.path.join(_IMPORT_ROOT, "maint-state")}
+    keys = {"MAINT_STATE": os.path.join(_IMPORT_ROOT, "maint-state")}
     saved = {k: os.environ.get(k) for k in keys}
     os.environ.update(keys)
     try:
@@ -77,8 +63,7 @@ def load_maintain():
                 os.environ[k] = v
 
 maint = load_maintain()
-pick_task = maint.pick_task
-repo_work = maint.repo_work
+rules = maint.rules
 
 # ---- git ----------------------------------------------------------------------------------------------------------------------
 GIT_IDENTITY = {"GIT_AUTHOR_NAME": "Maint Fixture", "GIT_AUTHOR_EMAIL": "fixture@example.invalid",
@@ -361,20 +346,14 @@ def repo_section_yaml(repo, over):
     lines = ["%s:" % repo] + ["  %s: %s" % (k, json.dumps(v) if isinstance(v, (bool, int)) else v) for k, v in over.items()]
     return "\n".join(lines) + "\n"
 
-def planner_for(files):
-    steps = [{"id": "s%d" % n, "title": "edit " + f, "tag": "normal", "deps": [], "inputs": [f],
-              "instruction": "Rewrite " + f + " as the task asks."} for n, f in enumerate(files, 1)]
-    return json.dumps({"steps": steps})
-
 class MaintWorld:
-    """One throwaway world: state dirs, a bare remote with SEED files, the stub API, the fake gateway (reviewer and the
-    spec 14 child's planner and worker) and the fake Haiku wrapper. `self.verdict` is the reviewer's reply text."""
+    """One throwaway world: state dirs, a bare remote with SEED files, the stub API, the fake gateway (the reviewer)
+    and the fake Haiku wrapper. `self.verdict` is the reviewer's reply text."""
 
     def __init__(self, test, mode="observe", repos=None, seed=None, tasklist=None):
         self.root = tempfile.mkdtemp(prefix="maint-test-")
         test.addCleanup(shutil.rmtree, self.root, True)
         self.maint_state = os.path.join(self.root, "maintainer")
-        self.swarm_state = os.path.join(self.root, "swarm")
         self.hermes_home = os.path.join(self.root, "hermes")
         self.haiku_state = os.path.join(self.root, "claude-haiku")
         self.work_dir = os.path.join(self.root, "work")
@@ -386,11 +365,11 @@ class MaintWorld:
         self.stub = MaintStub()
         test.addCleanup(self.stub.close)
         self.stub.add_repo(REPO, self.remote.sha("main"), tasklist=tasklist or (seed or SEED)[TASKLIST_PATH])
-        self.gateway = swarm_helpers.FakeGateway(reply=self._reply, delay=0.0)
+        self.gateway = fakes.FakeGateway(reply=self._reply, delay=0.0)
         test.addCleanup(self.gateway.close)
         self.haiku_log = os.path.join(self.root, "haiku.log")
         self.haiku_bin = os.path.join(self.root, "claude-haiku.sh")
-        swarm_helpers.write_fake_haiku(self.haiku_bin, self.haiku_log, self.gateway.url)
+        fakes.write_fake_haiku(self.haiku_bin, self.haiku_log, self.gateway.url)
         self.repos_file = os.path.join(self.root, "no-repos.yaml")  # absent unless `repos` is given
         if repos:
             self.repos_file = os.path.join(self.root, "repos.yaml")
@@ -398,11 +377,7 @@ class MaintWorld:
                 f.write("".join(repo_section_yaml(REPO, repos)))
 
     def _reply(self, prompt):
-        if "You review one pull request" in prompt:
-            return self.verdict
-        if "input names" in prompt:
-            return planner_for(["docs/a.md"])
-        return "```file\n" + CHILD_DOC.rstrip("\n") + "\n```"  # the spec 14 child's worker (its planner is above)
+        return self.verdict
 
     # ---- fixtures
     def pr(self, n, *, task=TASK_A, remove_task=True, edits=None, ref=None, author=LOGIN, labels=("swarm",),
@@ -433,14 +408,14 @@ class MaintWorld:
     def env(self, **over):
         e = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": GIT_HOME, "GIT_CONFIG_NOSYSTEM": "1",
              "GIT_CONFIG_GLOBAL": os.devnull, "GIT_TERMINAL_PROMPT": "0", "PYTHONDONTWRITEBYTECODE": "1",
-             "SWARM_DIR": SWARM_DIR, "MAINT_STATE": self.maint_state, "SWARM_STATE": self.swarm_state,
+             "MAINT_STATE": self.maint_state,
              "HERMES_HOME": self.hermes_home, "CLAUDE_HAIKU_STATE": self.haiku_state, "SWARM_TODAY": TODAY,
              "MAINT_REPOS": REPO, "MAINT_MODE_DEFAULT": self.mode, "MAINT_REPOS_FILE": self.repos_file,
              "MAINT_ALLOWED_REPOS": REPO, "SWARM_ALLOWED_REPOS": REPO,
              "SWARM_GITHUB_API": self.stub.url, "GITHUB_TOKEN": FAKE_TOKEN,
-             "MAINT_CLONE_URL": self.remote.path, "SWARM_CLONE_URL": self.remote.path, "SWARM_WORK": self.work_dir,
+             "MAINT_CLONE_URL": self.remote.path, "SWARM_WORK": self.work_dir,
              "SWARM_HAIKU_BIN": self.haiku_bin, "SWARM_LITELLM_URL": self.gateway.url + "/v1",
-             "LITELLM_HERMES_KEY": FAKE_LITELLM_KEY, "SWARM_ORCHESTRATOR": "chat", "MAINT_WORK_TIMEOUT": "120"}
+             "LITELLM_HERMES_KEY": FAKE_LITELLM_KEY}
         e.update(GIT_IDENTITY)  # the engine's git commits (needs-owner PR, revert PR) need an identity
         for k, v in over.items():
             if v is None:
@@ -462,12 +437,6 @@ class MaintWorld:
 
     def runs(self):
         return [e for e in self.audit() if e.get("event") == "run"]
-
-    def swarm_audit(self):
-        p = os.path.join(self.swarm_state, "audit.jsonl")
-        if not os.path.exists(p):
-            return []
-        return _read_jsonl(p)
 
     def metrics(self):
         p = os.path.join(self.maint_state, "metrics.prom")

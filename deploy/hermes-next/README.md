@@ -1,6 +1,6 @@
 # Hermes 1.1.3 beside the live Hermes (spec 26)
 
-Two instances of Hermes 1.1.3 run beside the live Hermes 0.23.1 (`deploy/hermes/`), which keeps its data and its work: swarm, repo maintainer, Discord and the `hermes` model in Open WebUI.
+Two instances of Hermes 1.1.3 run beside the live Hermes 0.23.1 (`deploy/hermes/`), which keeps its data and its work: repo maintainer, Discord and the `hermes` model in Open WebUI.
 
 | | `hermes-next` (private chat) | `hermes-tasks` (delegated tasks) |
 |---|---|---|
@@ -96,15 +96,15 @@ The model address is one setting: `HERMES_MODEL_BASE_URL` in `kustomization.yaml
 
 ## Scheduled jobs and the task board
 
-The live Hermes has two cron entries, `swarm-example` and `swarm-repo-work`. Both are paused there and stay paused in the copy. The work that really recurs, the repo maintainer and env-health, runs as Kubernetes CronJobs of the live deployment and is not duplicated.
+The live Hermes has two cron entries, `swarm-example` and `swarm-repo-work`. Both are paused there and stay paused in the copy. Their scripts were removed with the swarm (spec 28 step 2), so they can never run again. The work that really recurs, the repo maintainer, runs as a Kubernetes CronJob of the live deployment and is not duplicated.
 
 | Job | Here | Why |
 |---|---|---|
 | `openviking-watch` | committed in `jobs/`, registered paused | The one check that fits 1.x cron: no model, no token. Resume: `hermes cron list`, then `hermes cron resume <id>` in the pod. |
 | `nightly-specter` | not carried over | It needs a GitHub token, which this pod does not get. |
-| `swarm-example`, `swarm-repo-work` | copied, paused | They need the swarm folder, which is not copied. Spec 28 decides their fate. |
+| `swarm-example`, `swarm-repo-work` | copied, paused | The swarm is gone (spec 28 step 2). Leave them paused or remove them with `hermes cron remove <id>`. |
 
-The 1.x task board (`hermes kanban`) could replace the queue, retry and worker bookkeeping of `swarm-repo-work` and of ad hoc swarm tasks. It could not replace the repo maintainer (merge gates and a GitHub token), env-health (must work when Hermes is down), or the swarm's non-model verifiers. The board starts no workers now (`kanban.dispatch_in_gateway: false`).
+The 1.x task board (`hermes kanban`) replaces the swarm's queue. It does not replace the repo maintainer, which needs merge gates and a GitHub token. The board starts no workers now (`kanban.dispatch_in_gateway: false`).
 
 ## Is it in daily use?
 

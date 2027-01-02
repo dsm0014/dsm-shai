@@ -1,6 +1,6 @@
 # Hermes features audit: custom jobs versus Hermes Agent
 
-**As of 2026-11-20.** Audit only; no job code changed. Scope: the custom jobs under `deploy/hermes/jobs/` (swarm, repo-maintainer, nightly-specter, claude-haiku, plus the swarm-example, swarm-repo-work and swarm-template wrappers).
+**As of 2026-11-20.** The swarm jobs named here were removed on 2027-01-01 (spec 28 step 2). Audit only; no job code changed. Scope: the custom jobs under `deploy/hermes/jobs/` (swarm, repo-maintainer, nightly-specter, claude-haiku, plus the swarm-example, swarm-repo-work and swarm-template wrappers).
 
 ## Method
 

@@ -10,7 +10,7 @@ metadata:
 spec:
   template:
     spec:
-      # Lets the executor see swarm.py processes started from the hermes container (busy check and stop). Pod-wide.
+      # Was needed to see swarm.py in the hermes container. The swarm is gone (spec 28 step 2); kept so the realm works as before. Pod-wide.
       shareProcessNamespace: true
       containers:
         - name: realm-exec
@@ -54,12 +54,12 @@ spec:
             - {name: no_proxy, value: ".svc,.cluster.local,localhost,127.0.0.1,10.42.0.0/16,10.43.0.0/16"}
             - {name: REALM_SPOOL, value: /opt/data/realm}
           envFrom:
-            # Allowlists and swarm settings only (fail closed: an empty allowlist refuses every command).
+            # Allowlists and limits only (fail closed: an empty allowlist refuses every command).
             - configMapRef: {name: maintainer-env, optional: true}
             - configMapRef: {name: swarm-env, optional: true}
           resources:
-            # Requests stay tiny. The limits are not: swarm.py and the Claude CLI run as children of this container, so
-            # they count against its limit (a 128Mi limit would OOM a swarm run). See realm-exec.patch.md.
+            # Requests stay tiny. The limits are not: a maintainer pass and the Claude CLI run as children of this
+            # container, so they count against its limit. See realm-exec.patch.md.
             requests:
               cpu: 50m
               memory: 64Mi
@@ -71,9 +71,6 @@ spec:
             - {name: workspace, mountPath: /workspace}
             - {name: tmp, mountPath: /tmp}
             - {name: claude-haiku-job, mountPath: /opt/jobs/claude-haiku, readOnly: true}
-            - {name: swarm-job, mountPath: /opt/jobs/swarm, readOnly: true}
-            - {name: swarm-example-job, mountPath: /opt/jobs/swarm-example, readOnly: true}
-            - {name: swarm-repo-work-job, mountPath: /opt/jobs/swarm-repo-work, readOnly: true}
             - {name: repo-maintainer-job, mountPath: /opt/jobs/repo-maintainer, readOnly: true}
             - {name: realm-exec-job, mountPath: /opt/jobs/realm, readOnly: true}
       volumes:

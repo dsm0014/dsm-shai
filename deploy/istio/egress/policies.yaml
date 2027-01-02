@@ -1,4 +1,4 @@
-# Who may use the proxy: the hermes and env-health service accounts on 3128 and 3129 (specs 11, 15), and hermes-next and hermes-tasks on
+# Who may use the proxy: the hermes service account on 3128 and 3129 (specs 11, 15), and hermes-next and hermes-tasks on
 # 3130 only (spec 26). Everything else is denied.
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
@@ -14,7 +14,7 @@ spec:
   action: ALLOW
   rules:
     - from:
-        - source: {principals: ["cluster.local/ns/hermes/sa/hermes", "cluster.local/ns/hermes/sa/env-health"]}
+        - source: {principals: ["cluster.local/ns/hermes/sa/hermes"]}
       to:
         - operation: {ports: ["3128", "3129"]}   # 3129: open-web research listener, used by claude-haiku.sh only (spec 15)
 ---

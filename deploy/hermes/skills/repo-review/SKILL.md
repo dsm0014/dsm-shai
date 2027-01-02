@@ -1,6 +1,6 @@
 ---
 name: repo-review
-description: "Review the dsm-shai repository status with fixed checks: open pull requests, recent merges, tasklist counts and recent swarm results. Use for 'review the repo', 'how did we do', or any repo status question."
+description: "Review the dsm-shai repository status with fixed checks: open pull requests, recent merges, tasklist counts and recent maintainer results. Use for 'review the repo', 'how did we do', or any repo status question."
 version: 1.0.0
 metadata:
   hermes:
@@ -31,13 +31,13 @@ Set `REPO=dsm0014/dsm-shai`. The token is in the `CHAT_GITHUB_TOKEN` environment
 3. **Tasklist counts.** Read the file from `main` and count the open items by marker.
 
    ```
-   curl -s -H "Authorization: Bearer $CHAT_GITHUB_TOKEN" "https://raw.githubusercontent.com/$REPO/main/.specter/tasklist.md" | python3 -c 'import sys,re; t=sys.stdin.read().splitlines(); print("open", sum(l.startswith("- [ ]") for l in t), "started", sum(l.startswith("- [~]") for l in t), "swarm", sum("[swarm]" in l for l in t), "needs-owner", sum("[needs-owner]" in l for l in t))'
+   curl -s -H "Authorization: Bearer $CHAT_GITHUB_TOKEN" "https://raw.githubusercontent.com/$REPO/main/.specter/tasklist.md" | python3 -c 'import sys,re; t=sys.stdin.read().splitlines(); print("open", sum(l.startswith("- [ ]") for l in t), "started", sum(l.startswith("- [~]") for l in t), "needs-owner", sum("[needs-owner]" in l for l in t))'
    ```
 
-4. **Recent swarm results.** The last ten lines of the local digest, which the swarm writes.
+4. **Recent maintainer results.** The last ten lines of the digest that the repo maintainer writes.
 
    ```
-   tail -n 10 /opt/data/swarm/digest.log
+   tail -n 10 /opt/data/maintainer/digest.log
    ```
 
 ## Report
@@ -46,7 +46,7 @@ Give one short report, in this order:
 
 - The open pull requests, with any that have been open for more than two days flagged.
 - The merges in the last week.
-- The tasklist counts, with the number of open swarm items.
-- Failures in the last ten swarm lines, grouped by message, with the count.
+- The tasklist counts.
+- Failures in the last ten maintainer lines, grouped by message, with the count.
 
 Say what you verified and what you could not check. Do not guess at anything the checks did not return.

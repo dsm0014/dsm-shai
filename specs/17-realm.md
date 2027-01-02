@@ -2,6 +2,8 @@
 
 **Status:** DONE (rolled out 2026-12-10, realm 0.2.0 by digest through the Flux stage `realm`; every live check verified 2026-12-10)
 
+> **Amendment 2027-01-01 (spec 28 step 2):** the swarm is gone, so the executor's catalog holds no task and it refuses `plan` and `run`. It still starts, reports its heartbeat, and can start a maintainer pass.
+
 ## Purpose
 
 Give the owner a read-mostly view of the swarm (the quest board, the world snapshot, the local and Haiku slots, the maintainer state) and a small command path (`plan`, `run`, `stop`, `maint-run`, `pause`, `resume`), served from the dsm-shai cluster on the host only. The app lives in its own repository, `dsm0014/dsm-realm`, and its contract is `docs/contract.md` there. This spec covers the dsm-shai side only: the Deployment, ingress and network policy, the executor's place in the Hermes pod, and the Flux stage. Depends on specs 04 (Hermes), 05 (host-local ingress), 08 (mesh policy), 13 (swarm verbs) and 16 (repo maintainer).

@@ -1,6 +1,8 @@
 # Spec 19 — Skill Tasks (Haiku with the owner's Claude Code skills)
 
-**Status:** IN PROGRESS (built, tested offline and deployed 2026-12-07; the skills cache works live; open: one live skill task end to end)
+> **Removed 2027-01-01 (spec 28 step 2).** The engine, its jobs and its make targets are gone; the text below is history. Delegated tasks go to Hermes 1.x (spec 26).
+
+**Status:** REMOVED (was IN PROGRESS)
 
 > Number 18 is reserved for the proposed image-generation spec (`.specter/tasklist.md`, section 0c), which has no file yet.
 

@@ -46,7 +46,6 @@ spec:
               - "cluster.local/ns/hermes/sa/hermes"
               - "cluster.local/ns/hermes/sa/hermes-next"  # Hermes 1.x, the private chat (spec 26)
               - "cluster.local/ns/hermes/sa/hermes-tasks" # Hermes 1.x for delegated tasks (spec 26); not in the openviking rule below
-              - "cluster.local/ns/hermes/sa/env-health"   # env-health checks /health/liveliness (spec env-health)
               - "cluster.local/ns/litellm/sa/litellm-key-reconcile"  # declarative key allowlists (deploy/litellm/key-reconcile)
               - "cluster.local/ns/monitoring/sa/kube-prometheus-stack-prometheus"
       to:
@@ -84,7 +83,6 @@ spec:
             principals:
               - "cluster.local/ns/hermes/sa/hermes"
               - "cluster.local/ns/hermes/sa/hermes-next"  # Hermes 1.x, the private chat (spec 26)
-              - "cluster.local/ns/hermes/sa/env-health"  # env-health checks /health (spec env-health)
               - "cluster.local/ns/litellm/sa/default"   # the LiteLLM MCP gateway (spec 09)
       to:
         - operation: {ports: ["1933"]}
@@ -109,20 +107,6 @@ apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
 metadata: {name: deny-all, namespace: hermes}
 spec: {}
----
-# env-health (every two hours) calls realm's /api/health and nothing else in hermes.
-apiVersion: security.istio.io/v1
-kind: AuthorizationPolicy
-metadata: {name: realm-health-from-envhealth, namespace: hermes}
-spec:
-  selector:
-    matchLabels: {app.kubernetes.io/name: realm}
-  action: ALLOW
-  rules:
-    - from:
-        - source: {principals: ["cluster.local/ns/hermes/sa/env-health"]}
-      to:
-        - operation: {ports: ["8080"]}   # L4 only; the path is not checked here (no waypoint)
 ---
 # Spec 11: Prometheus scrapes the nightly job's metrics exporter (port 9101).
 apiVersion: security.istio.io/v1

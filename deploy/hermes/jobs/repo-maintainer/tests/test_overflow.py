@@ -1,5 +1,5 @@
-"""The maintainer's local reviewer mode (`reviewer: chat`) is the owner's local-only choice: spec 13 amendment 2026-12-10 never
-overflows it to Haiku. Its call keeps the old path (call_chat retries 429s) and call_haiku is never reached."""
+"""The maintainer's local reviewer mode (`reviewer: chat`) is the owner's local-only choice: it never
+overflows to Haiku. Its call keeps the old path (call_chat retries 429s) and call_haiku is never reached."""
 import unittest
 from unittest import mock
 
@@ -16,7 +16,6 @@ class LocalReviewerNeverOverflows(unittest.TestCase):
             v = maint._review({"reviewer": "chat"}, {"text": "t"}, files, {"haiku": 0})
         haiku.assert_not_called()
         self.assertEqual(chat.call_count, 1)
-        self.assertNotIn("busy_raises", chat.call_args.kwargs)
         self.assertEqual(v["verdict"], "fix")
 
 

@@ -23,7 +23,7 @@ Phase 5 of the redesign approved on 2027-01-01. Scripts do the checking, Claude 
 
 ### Part B: pause
 
-- `scripts/pause-all.sh` is the `/pause` command. It sets Hermes's own emergency stop in all three instances, stops delegated tasks that are running (the emergency stop does not touch them), ends running swarm, maintainer and env-health processes and automated Claude runs, and turns off every later audit, test, diagnosis and automatic repair.
+- `scripts/pause-all.sh` is the `/pause` command. It sets Hermes's own emergency stop in all three instances, stops delegated tasks that are running (the emergency stop does not touch them), ends running maintainer passes and automated Claude runs, and turns off every later audit, test, diagnosis and automatic repair.
 - Backups, the heartbeat, the watchdog's checks and alerts go on. So do the owner's own Claude sessions, and a chat turn that is already being answered.
 - `scripts/pause-all.sh --resume` puts back what was there: a Hermes that was stopped before the pause, or that somebody else stopped after it, stays stopped. There is no resume command in the chat, because a paused Hermes may not be able to answer. `/pause off` in the private chat lifts only that instance.
 - The CronJobs are not suspended, because Flux would undo that. They start, see the emergency stop, and end.
@@ -36,7 +36,7 @@ Phase 5 of the redesign approved on 2027-01-01. Scripts do the checking, Claude 
 - Claude gets the tools Read, Glob and Grep for one folder, and Edit and Write only for a diagnosis. No shell, network, cluster, plugins, hooks, memory or CLAUDE.md. Flags: `--restricted --safe-mode --strict-mcp-config --tools <list>`. No flag that skips permission checks.
 - `claude-runs.jsonl` records the start and end of each run, with its cost figure. The plan-use audit and the digest read it.
 - `claude -p` uses the plan login from `claude /login`. An `ANTHROPIC_API_KEY` in the environment would win over it, so the wrapper passes no keys on. `--bare` ignores the plan login and needs an API key. Anthropic's documentation says `--bare` will become the default for `-p` in a future release; then these runs stop working, and the failure is reported.
-- The swarm in the live Hermes pod has its own wrapper (`claude-haiku.sh`) and its own daily cap. It is **not** part of the 3. The audit shows its count. It goes away with the swarm in phase 6.
+- The jobs in the live Hermes pod (the repo maintainer) have their own wrapper (`claude-haiku.sh`) and their own daily cap. They are **not** part of the 3. The audit shows their count.
 
 **Diagnosis.** When the two repairs did not help, `HEAL_MODE=auto` is set and nothing is paused, the watchdog starts `diagnose.py` (at most once a day per fault).
 - The script, not Claude, reads the cluster, redacts what it read and puts it into a new worktree. Claude (Opus) reads that as data.
@@ -52,13 +52,13 @@ Phase 5 of the redesign approved on 2027-01-01. Scripts do the checking, Claude 
 
 ### Part D: morning digest
 
-`digest.py` sends one message a day at 07:32 through `scripts/notify.sh`, without a model. What is broken comes first; then the pause, repairs, backup ages, jobs, automated Claude runs against the cap, the swarm's calls, pull requests, the end of the Claude login, and what is not set up. It holds counts and status only, never a chat or a task.
+`digest.py` sends one message a day at 07:32 through `scripts/notify.sh`, without a model. What is broken comes first; then the pause, repairs, backup ages, jobs, automated Claude runs against the cap, the calls of the live Hermes jobs, pull requests, the end of the Claude login, and what is not set up. It holds counts and status only, never a chat or a task.
 
 ### One repairer
 | Checker | Until now | From this spec |
 |---|---|---|
-| `scripts/swarm-health.sh` (host, 30 min) | deleted up to 3 unenrolled pods by itself | repairs nothing, whatever the switch says; removed with the swarm in phase 6 |
-| `env-health` (cluster, 2 h) | opens a pull request, never changes the cluster | unchanged; removal proposed in phase 6 |
+| `scripts/swarm-health.sh` (host, 30 min) | deleted up to 3 unenrolled pods by itself | removed (spec 28 step 2) |
+| `env-health` (cluster, 2 h) | opens a pull request, never changes the cluster | removed (spec 28 step 2); the watchdog took over its calls through the mesh and its look at the stop files |
 | watchdog | | the only part that repairs |
 
 ### The mesh fault of December 22 was a false alarm

@@ -1,6 +1,6 @@
 # deploy/realm
 
-The realm (spec 17) is the read-mostly view of the swarm and its command server, in namespace `hermes`. The app lives in `dsm0014/dsm-realm`. This directory deploys it. Its executor runs in the Hermes pod as the `realm-exec` container (see `deploy/hermes/realm-exec.patch.md`). Status: **deployed** by Flux (stage `clusters/dsm-shai/realm.yaml`), image `dsm-shai/realm:0.2.1` pinned by digest.
+The realm (spec 17) is the read-mostly view of the automated work and its command server, in namespace `hermes`. The app lives in `dsm0014/dsm-realm`. This directory deploys it. Its executor runs in the Hermes pod as the `realm-exec` container (see `deploy/hermes/realm-exec.patch.md`). Status: **deployed** by Flux (stage `clusters/dsm-shai/realm.yaml`), image `dsm-shai/realm:0.2.1` pinned by digest.
 
 ## What is deployed
 
@@ -10,7 +10,7 @@ The realm (spec 17) is the read-mostly view of the swarm and its command server,
 - ServiceMonitor `realm` (`/api/metrics`, 30 s) with AuthorizationPolicy `realm-metrics-from-prometheus` (Prometheus principal, port 8080).
 - NetworkPolicy `realm-egress`: DNS, Prometheus on 9090 and the HBONE tunnel. Nothing else.
 
-The realm server executes nothing. It writes command files to the spool and returns 202. The executor reads them, applies the allowlists and the fail-closed rules, and runs the same scripts as `make swarm-*`.
+The realm server executes nothing. It writes command files to the spool and returns 202. The executor reads them, applies the allowlists and the fail-closed rules, and runs the same script as `make maint-run`. Since the swarm was removed (spec 28 step 2) its catalog holds no task, so the page has nothing to plan or run.
 
 ## Kill switch
 
@@ -21,7 +21,7 @@ flux suspend kustomization realm
 kubectl -n hermes scale deploy/realm --replicas=0
 ```
 
-Undo with `kubectl -n hermes scale deploy/realm --replicas=1` and `flux resume kustomization realm`. To stop a swarm that is running, use `make swarm-stop`. To block new swarm starts, use `make hermes-pause`.
+Undo with `kubectl -n hermes scale deploy/realm --replicas=1` and `flux resume kustomization realm`. To stop a maintainer pass that is running, use `make maint-stop`. To block new ones, use `make hermes-pause`.
 
 ## The token
 

@@ -8,7 +8,7 @@ owner command. Status is one of:
   off             turned off on purpose (paused, graphics card freed)
   starting        a rollout is under way
   unknown         the check itself could not run
-The rules for pods, Flux and CronJobs come from env-health (deploy/hermes/jobs/env-health/), and were tested there first.
+The rules for pods, Flux and CronJobs, and the calls through the mesh, come from the env-health job, which this replaced (spec 28 step 2).
 """
 import calendar
 import json
@@ -28,7 +28,7 @@ RESTARTABLE = {"hermes/hermes", "hermes/hermes-next", "hermes/hermes-tasks", "he
 # A restart cannot help these: the pod cannot even be created from its manifest.
 NO_RESTART_REASONS = ("ImagePullBackOff", "ErrImagePull", "InvalidImageName", "ErrImageNeverPull", "CreateContainerConfigError",
                       "CreateContainerError", "Pending", "Unschedulable")
-CRON_MAX_GAP = {"hermes/repo-maintainer": HOUR, "hermes/env-health": 3 * HOUR, "litellm/litellm-key-reconcile": 2 * HOUR,
+CRON_MAX_GAP = {"hermes/repo-maintainer": HOUR, "litellm/litellm-key-reconcile": 2 * HOUR,
                 "ollama/ollama-embed-pin": HOUR}
 ADVISORY_CRONJOBS = ("openviking-extraction-watch",)     # a failed run reports past data, not a broken cluster
 MIN_FREE_GB = {"/": 50, "/mnt/c": 30}                    # the backup refuses to run below 20 GB on C:
@@ -48,6 +48,24 @@ try:
     print(s.recv(200).decode("latin-1").splitlines()[0][:120])
 except Exception as e:
     print("error: " + type(e).__name__)
+"""
+
+# (Deployment, its health address): called from the live Hermes pod, as env-health did. A pod can be ready and still refuse its callers, because
+# the kubelet's own probe does not go through the mesh policy or the Service.
+CALLED_FROM_HERMES = (("openviking/openviking", "http://openviking.openviking.svc:1933/health"),
+                      ("litellm/litellm", "http://litellm.litellm.svc:4000/health/liveliness"))
+STOP_FILES = ("ESTOP", "claude-haiku/disabled", "maintainer/disabled")
+FROM_HERMES = """import json, os, urllib.error, urllib.request
+ask = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+def status(url):
+    try:
+        return ask.open(url, timeout=8).status
+    except urllib.error.HTTPError as e:
+        return e.code
+    except Exception as e:
+        return type(e).__name__
+home = os.environ.get("HERMES_HOME", "/opt/data")
+print(json.dumps({"http": {n: status(u) for n, u in %r}, "stops": [f for f in %r if os.path.exists(os.path.join(home, f))]}))
 """
 
 
@@ -249,6 +267,37 @@ def check_proxy(items):
             online = "200" in line or run(["curl", "-sS", "-m", "10", "-o", "/dev/null", "https://api.github.com/zen"], 15)[0] == 0
             return [judge_proxy(line, online)]
     return [result("squid", UNKNOWN, "no Hermes pod is up to test the egress proxy from")]
+
+
+def judge_from_hermes(answer, called):
+    out = []
+    for name in called:
+        code = answer["http"].get(name)
+        if code != 200:
+            out.append(result("call:" + name, BROKEN, "%s is ready but does not answer Hermes (%s)" % (name, code), None,
+                              "compare deploy/istio/policies/ with the last change; kubectl -n %s logs deploy/%s --tail=50" % tuple(name.split("/"))))
+    if called and not out:
+        out.append(result("calls", OK, "Hermes reaches " + ", ".join(n.split("/")[1] for n in called)))
+    if answer["stops"]:
+        out.append(result("kill-switch", OFF, "stop file set in the live Hermes: " + ", ".join(answer["stops"]), None, "make hermes-resume, or remove the file in /opt/data"))
+    return out
+
+
+def check_from_hermes(items):
+    """What only a pod in the mesh can see. A Deployment that is not ready is left to check_workloads, and the live Hermes may be gone one day."""
+    up = {d["metadata"]["namespace"] + "/" + d["metadata"]["name"] for d in items if d["kind"] == "Deployment" and (d.get("status") or {}).get("readyReplicas")}
+    pod = live_pod(items, "hermes", "hermes")
+    if not pod:
+        return []
+    called = [(n, u) for n, u in CALLED_FROM_HERMES if n in up]
+    code, out, _ = run(["kubectl", "-n", "hermes", "exec", "-i", pod, "-c", "hermes", "--", "python3", "-I", "-"], 45, FROM_HERMES % (called, STOP_FILES))
+    try:
+        answer = json.loads(out.strip().splitlines()[-1]) if code == 0 else None
+    except (ValueError, IndexError):
+        answer = None
+    if answer is None:
+        return [result("calls", UNKNOWN, "the live Hermes pod cannot be asked")]
+    return judge_from_hermes(answer, [n for n, _ in called])
 
 
 # ---- model ---------------------------------------------------------------------------------------------------------------------------
@@ -504,7 +553,8 @@ def run_all(now=None):
         out += guarded("pods", check_workloads, items) if items else [result("pods", UNKNOWN, "cannot list the pods")]
         out += guarded("jobs", check_jobs, items, now) if items else []
         out += guarded("flux", check_flux, flux) if flux else [result("flux", UNKNOWN, "cannot list the Flux objects")]
-        out += guarded("mesh", check_mesh) + guarded("squid", check_proxy, items) + guarded("model", check_model, items or [], now)
+        out += guarded("mesh", check_mesh) + guarded("squid", check_proxy, items) + guarded("calls", check_from_hermes, items or [])
+        out += guarded("model", check_model, items or [], now)
     for name, check, args in (("disk", check_disk, ()), ("gpu", check_gpu, ()), ("remote-control", check_remote_control, (now,)), ("units", check_units, ()),
                               ("telegram", check_telegram, ()), ("heartbeat", check_heartbeat, (now,)), ("backups", check_backups, (now,)),
                               ("scheduled-jobs", check_scheduled, (now,)), ("pause", check_pause, ())):

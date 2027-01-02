@@ -1,4 +1,4 @@
-# Realm (spec 17): read-mostly view of the swarm and its command server. The app lives in dsm0014/dsm-realm and is pinned by
+# Realm (spec 17): read-mostly view of the automated work and its command server. The app lives in dsm0014/dsm-realm and is pinned by
 # digest. It runs in namespace hermes with its own ServiceAccount (no RBAC, no cluster credentials). It reads the Hermes data
 # PVC read-only and writes only the spool (subPath realm). It executes nothing: the executor is the realm-exec container of
 # the Hermes pod (deploy/hermes/realm-exec-patch.yaml). Not labelled app.kubernetes.io/name: hermes, so the Hermes egress
