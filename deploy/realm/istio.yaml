@@ -15,6 +15,7 @@ spec:
         protocol: HTTP
       hosts:
         - realm.localhost
+        - "*.ts.net"          # the phone, through `tailscale serve` (scripts/systemd/README.md)
 ---
 apiVersion: networking.istio.io/v1
 kind: VirtualService
@@ -24,6 +25,7 @@ metadata:
 spec:
   hosts:
     - realm.localhost
+    - "*.ts.net"
   gateways:
     - hermes/realm
   http:

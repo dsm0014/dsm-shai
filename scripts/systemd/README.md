@@ -128,7 +128,7 @@ Check with `systemctl status gateway-forward` and `journalctl -u gateway-forward
 
 # Tailscale (user service, spec 21)
 
-`tailscaled.service` runs Tailscale without root, in userspace networking mode, and publishes the ingress gateway to the tailnet over HTTPS. Since Open WebUI was removed (spec 28) no route answers on the tailnet name, so it returns 404. The binaries are the official static build from https://pkgs.tailscale.com/stable/ (check the published sha256) in `~/.local/bin`. They do not update themselves.
+`tailscaled.service` runs Tailscale without root, in userspace networking mode, and publishes the ingress gateway to the tailnet over HTTPS. The tailnet name serves the realm (`deploy/realm/istio.yaml`), so a phone signed in to the tailnet can open it; commands still need the realm token. The binaries are the official static build from https://pkgs.tailscale.com/stable/ (check the published sha256) in `~/.local/bin`. They do not update themselves.
 
 ```sh
 mkdir -p -m 700 ~/.local/share/tailscale
