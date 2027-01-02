@@ -1,5 +1,5 @@
 [Unit]
-Description=dsm-shai scheduled job %i (spec 27)
+Description=dsm-shai scheduled job %i (specs 27 and 29)
 Wants=network-online.target
 After=network-online.target
 
@@ -7,5 +7,5 @@ After=network-online.target
 Type=oneshot
 Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin:/usr/lib/wsl/lib
 ExecStart=/usr/bin/python3 -I /mnt/c/Users/danth/Code/dsm-shai/scripts/healing/job.py %i
-TimeoutStartSec=65min
+TimeoutStartSec=70min
 MemoryMax=2G

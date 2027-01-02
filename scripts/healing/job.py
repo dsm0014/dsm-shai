@@ -1,4 +1,4 @@
-"""Runs the scheduled jobs of spec 27, and records a start and an end of each in jobs.jsonl.
+"""Runs the scheduled jobs of specs 27 and 29, and records a start and an end of each in jobs.jsonl.
 
   job.py NAME     run one job now (what the timers dsm-shai-job@NAME.timer do)
   job.py --list   the jobs, and how the last run of each went
@@ -24,6 +24,10 @@ JOBS = {
     "memory": ("audits", "memory", 8 * DAY, 40 * 60, False),
     "full-test": ("fulltest", "full_test", 9 * HOUR, 40 * 60, True),
     "fire-drill": ("drill", "fire_drill", 33 * DAY, 60 * 60, True),
+    "failure-review": ("improve", "failure_review", 30 * HOUR, 40 * 60, True),
+    "bake-off": ("improve", "bake_off", 8 * DAY, 65 * 60, True),
+    "skills": ("improve", "skills", 8 * DAY, 10 * 60, False),
+    "scouting": ("improve", "scouting", 33 * DAY, 40 * 60, False),
     "digest": ("digest", "digest", 26 * HOUR, 10 * 60, False),
 }
 LOG = "jobs.jsonl"
@@ -59,7 +63,7 @@ def main(argv):
         runs = last_runs()
         for name in JOBS:
             start, end = runs.get(name, (None, None))
-            print("%-11s %s" % (name, "never ran" if not start else "%s  %s" % (time.strftime("%Y-%m-%d %H:%M", time.localtime(start["at"])), (
+            print("%-14s %s" % (name, "never ran" if not start else "%s  %s" % (time.strftime("%Y-%m-%d %H:%M", time.localtime(start["at"])), (
                 "no end recorded" if not end else "skipped: " + end["skipped"] if end.get("skipped") else ("ok: " if end["ok"] else "FAILED: ") + end["text"].split("\n")[0]))))
         return 0
     if len(argv) != 2 or argv[1] not in JOBS:

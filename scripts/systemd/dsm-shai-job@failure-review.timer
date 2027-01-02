@@ -1,0 +1,10 @@
+[Unit]
+Description=dsm-shai job failure-review: nightly
+
+[Timer]
+OnCalendar=*-*-* 02:10:00
+Persistent=true
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target

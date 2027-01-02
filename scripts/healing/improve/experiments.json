@@ -1,0 +1,8 @@
+[
+  {"id": "temp-07", "why": "Less randomness may make tool choice steadier.",
+   "file": "deploy/llamacpp/model.args", "find": "--temp 1.0", "replace": "--temp 0.7"},
+  {"id": "effort-low", "why": "Shorter thinking may answer faster without more mistakes.",
+   "file": "deploy/hermes/config.yaml", "find": "  reasoning_effort: \"medium\"", "replace": "  reasoning_effort: \"low\""},
+  {"id": "min-p-005", "why": "Cutting very unlikely words may prevent odd tool arguments.",
+   "file": "deploy/llamacpp/model.args", "find": "--min-p 0 ", "replace": "--min-p 0.05 "}
+]

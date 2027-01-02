@@ -59,8 +59,9 @@ kanban:
   dispatch_in_gateway: false                     # the task board starts no workers yet (see README, "Scheduled jobs and the task board")
   max_in_progress: 1
 
-curator:
-  enabled: false                                 # spec 29 turns it on
+curator:                                         # once a week, without a model: skills unused for 30 days go to an archive, none is deleted (spec 29)
+  enabled: true
+  consolidate: false
 
 compression:
   prepare_ahead: false                           # would spend the one model slot on summaries nobody may need

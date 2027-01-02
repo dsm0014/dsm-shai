@@ -69,10 +69,11 @@ One reply is written at a time and the rest wait. Qwen4-35B-A3B was tried and lo
 
 Scripts check, Claude only diagnoses, and something outside the PC notices if all of it stops ([spec 27](../specs/27-healing-audits.md)).
 
-1. The **watchdog** runs every 5 minutes, without a model. It can restart a few services, the model server included, and re-sync Flux, at most twice per fault. As installed it only reports; `HEAL_MODE=auto` turns repairs on.
+1. The **watchdog** runs every 5 minutes, without a model. It can restart a few services, the model server included, and re-sync Flux, at most twice per fault. Repairs are on since 2027-01-02 (`HEAL_MODE=auto`).
 2. **Audits and tests** run on their own timers: security, plan use, memory, a full test four times a day, and a monthly fire drill. They, and the watchdog, are listed in [`scripts/systemd/README.md`](../scripts/systemd/README.md).
-3. **Messages** go to Telegram: alerts, and a digest every morning. Until the owner sets up the bot, they go to a log file only.
-4. The **heartbeat** calls an outside monitor every minute. It is not set up yet.
+3. The **improvement loop** ([spec 29](../specs/29-improvement-loop.md)) collects failures every night as private test cases and tries one change a week against all tests. A change that wins becomes a pull request; the owner decides.
+4. **Messages** go to Telegram: alerts, and a digest every morning. Until the owner sets up the bot, they go to a log file only.
+5. The **heartbeat** calls an outside monitor every minute. It is not set up yet.
 
 ## Data and backups
 
