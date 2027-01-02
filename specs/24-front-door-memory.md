@@ -1,6 +1,6 @@
 # Spec 24 — Front Door and Shared Memory
 
-**Status:** IN PROGRESS (part 1 runs on the host; the phone check is open. Part 2 is tested before merge; its live checks follow the merge. Private mode is off)
+**Status:** IN PROGRESS (part 1 runs on the host; the phone check is open. Part 2 is live since 2027-01-01)
 
 ## Purpose
 Phase 2 of the redesign approved on 2027-01-01. The owner drives Claude Code from the Claude app, and Hermes keeps doing background and private work on the local model. Both use one OpenViking memory, except private work.
@@ -32,13 +32,13 @@ flowchart LR
 - **Idle sessions** are committed by the server (`session_auto_commit`, off by default upstream), so a phone session that is never closed still becomes memory.
 - **When the GPU is busy,** recall returns nothing and the turn goes ahead.
 
-### Private mode: off
-- OpenViking can keep private memory apart, and a separate user is not enough: the first user of an account is its admin and can issue keys for the others. The separate account `hermes-private` exists, with its key in `deploy/secrets/openviking-private.sops.yaml`.
-- There is no private Hermes yet. A second profile in the running Hermes pod would share its user id, volume and terminal tool with the shared profile, so either could read the other's key. It needs its own pod, volume and mesh identity, and phase 4 gives it a front end.
-- **Until then nothing said to Hermes is private.** It goes into the shared memory, and Claude Code can recall it.
+### Private memory
+- The private chat is `hermes-next` (spec 26): its own pod, volume and OpenViking account, `hermes-private`. What is said there stays out of the shared memory.
+- A separate user is not enough. The first user of an account is its admin and can issue keys for the others, so private memory has its own account.
+- **What is said to Hermes 0.23.1 is not private.** It goes into the shared memory, and Claude Code can recall it.
 
 ### Memory from before the split
-Counted 2027-01-01, not moved or deleted: 230 files. `hermes/hermes` owns 218, and `dsm-shai/agent`, `verify/verify`, `litellm-mcp/gateway` and `default/default` own 3 each. Claude Code can recall the 218 once this is merged.
+Counted 2027-01-01, not moved or deleted: 230 files. `hermes/hermes` owns 218, and `dsm-shai/agent`, `verify/verify`, `litellm-mcp/gateway` and `default/default` own 3 each. Claude Code can recall the 218. The owner chose to share all of them (2027-01-01).
 
 ## Acceptance Criteria
 - [x] The service runs for dsm-shai on the plan login (`pro`), with no API key variable in the process (checked by variable name).
@@ -51,7 +51,10 @@ Counted 2027-01-01, not moved or deleted: 230 files. `hermes/hermes` owns 218, a
 - [x] Hermes to Claude Code, before merge: a second made-up fact told to Hermes was recalled by Claude Code. Same setup.
 - [x] A project install covers sessions in the repository's git worktrees.
 - [x] `hermes/hermes` and `hermes-private` cannot read each other: search, file read, tree, grep and forged identity headers found nothing, and the admin calls returned 403, in both directions. Each side found its own fact. 2027-01-01.
-- [ ] Both recalls again on the live system, with the shared identity.
-- [ ] The relay is refused to pods, and has no address on the LAN or the tailnet.
-- [ ] An idle session is committed by the server.
-- [ ] A private Hermes runs in its own pod (phase 4), and a private fact told to it never reaches Claude Code.
+- [x] Live, both ways: a made-up fact told to Claude Code was recalled by Hermes, and another one the other way round. 2027-01-01.
+- [x] The relay, live: a missing or wrong key gets 401, admin and tree paths get 403, and only the nine allowed MCP tools are offered. Refusing deletes and writes is covered by the offline tests only, so that no test can harm real memory.
+- [x] Pods cannot call the relay: connection reset from `hermes` and `hermes-tasks`, by service and by pod address.
+- [x] A fact in `hermes-private` is not found or read through the relay, also with forged identity headers.
+- [x] No address for the relay outside the PC, by configuration: ClusterIP only, no Ingress or route, no listener on the host, no tailnet subnet route. Not tried from a second device.
+- [x] Existing memories are intact: the same 217 memory files, hidden files not counted, before and after the rollout.
+- [ ] An idle session is committed by the server. Not within 20 minutes on 2027-01-01, because the scan was slow (`deploy/openviking/README.md`). The scan rate is raised; check again.
