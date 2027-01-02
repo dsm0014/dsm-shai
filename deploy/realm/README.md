@@ -6,7 +6,7 @@ The realm (spec 17) is the read-mostly view of the automated work and its comman
 
 - Deployment `realm`, Service `realm` (port 8080), ServiceAccount `realm` (no RBAC, no token automount).
 - The Hermes data PVC `hermes-home`: read-only at `/opt/data`, and writable only at `/opt/realm-spool` (`subPath: realm`).
-- Ingress: Gateway `realm` for `realm.localhost`, with an AuthorizationPolicy that admits only the Istio ingress gateway. The NetworkPolicy `realm-callers` in `deploy/network` says the same.
+- Ingress: Gateway `realm` for `realm.localhost` and the tailnet name (`*.ts.net`, through `tailscale serve`), with an AuthorizationPolicy that admits only the Istio ingress gateway. The NetworkPolicy `realm-callers` in `deploy/network` says the same.
 - ServiceMonitor `realm` (`/api/metrics`, 30 s) with AuthorizationPolicy `realm-metrics-from-prometheus` (Prometheus principal, port 8080).
 - NetworkPolicy `realm-egress`: DNS, Prometheus on 9090 and the HBONE tunnel. Nothing else.
 
