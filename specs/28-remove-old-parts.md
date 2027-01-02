@@ -27,6 +27,7 @@ Each part goes in its own pull request, so each can be put back by reverting one
 - Checks, alerts, backups and repairs that name a part change in the same pull request as the part.
 - The live Hermes 0.23.1 is not removed here.
 - Step 2: the maintainer keeps only the rules it uses, beside its own code. It starts nothing, and in this repository it only observes. `/opt/data/swarm` stays on the volume. The watchdog took over what env-health alone checked: calls from Hermes through the mesh, and the stop files.
+- Step 5 goes in three pull requests: the network policies beside Istio; the mesh switched off while Istio is still installed, tested with `scripts/network-matrix.py`, which tries the forbidden connections too; then Istio itself. If the test finds a difference, the second one is reverted.
 
 ## Acceptance Criteria
 
@@ -35,4 +36,5 @@ Each part goes in its own pull request, so each can be put back by reverting one
 - [ ] Step 2 is live: nothing starts swarm work, and the maintainer's tests pass.
 - [ ] Step 3 is live: Hermes, OpenViking and the delegated worker answer without LiteLLM.
 - [ ] Step 4 is live, or the model trial says that Ollama stays.
+- [ ] The network policies of `deploy/network` are live beside Istio, and `scripts/network-matrix.py` finds no difference.
 - [ ] Step 5 is live: every connection that Istio refused is still refused.
