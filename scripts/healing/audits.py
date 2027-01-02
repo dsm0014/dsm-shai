@@ -44,7 +44,8 @@ def repo_state(now):
     if changed:
         bad.append("uncommitted changes in the main checkout: " + ", ".join(changed[:5]))
     for script in ("check-no-tokens.py", "check-sops.sh"):
-        code, out, err = run(["python3" if script.endswith(".py") else "bash", os.path.join(ROOT, "scripts", script)], 120)
+        # Both look at the repository of the current folder, and a timer starts in the home folder.
+        code, out, err = run(["env", "-C", ROOT, "python3" if script.endswith(".py") else "bash", "scripts/" + script], 120)
         if code:
             bad.append("%s failed: %s" % (script, (out + err).strip()[-200:]))
     return bad, head == main and not changed

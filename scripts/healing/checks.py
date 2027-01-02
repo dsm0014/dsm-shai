@@ -474,7 +474,8 @@ def check_scheduled(now):
     missing = sorted(set(job.JOBS) - on)
     if missing:
         out.append(result("scheduled-jobs", NOT_CONFIGURED, "no timer installed for: " + ", ".join(missing)))
-    return out or [result("scheduled-jobs", OK, "%d jobs ran on time" % len(on))]
+    waiting = sorted(n for n in on if n in job.JOBS and n not in runs)
+    return out or [result("scheduled-jobs", OK, "%d jobs on time%s" % (len(on), "; not run yet: " + ", ".join(waiting) if waiting else ""))]
 
 
 def check_pause():
