@@ -71,6 +71,9 @@ backup_pvc() {  # name namespace deployment selector pvc mountpath
 }
 
 backup_pvc hermes      hermes      hermes      "app.kubernetes.io/name=hermes"      hermes-home    /opt/data
+# Hermes 1.x: the private chat and the delegated tasks. Opaque archives: nothing here lists or prints what is in them.
+backup_pvc hermes-next  hermes hermes-next  "app.kubernetes.io/name=hermes-next"  hermes-next-home  /opt/data
+backup_pvc hermes-tasks hermes hermes-tasks "app.kubernetes.io/name=hermes-tasks" hermes-tasks-home /opt/data
 backup_pvc openviking  openviking  openviking  "app.kubernetes.io/name=openviking"  openviking-data /app/.openviking
 backup_pvc grafana     monitoring  kube-prometheus-stack-grafana "app.kubernetes.io/name=grafana" kube-prometheus-stack-grafana /var/lib/grafana
 

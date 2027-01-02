@@ -33,7 +33,7 @@ What this does not cover: Claude Code on this PC has `kubectl`, and with it can 
 
 Left behind on purpose: credentials, pairings, plugins, caches, and the swarm, maintainer and realm folders. In the copy, every scheduled job is paused, open task-board tasks are blocked, and requests or messages in flight are dropped, so nothing runs twice.
 
-**These volumes are not backed up yet.** `scripts/backup.sh` does not read them, so the private chat's history exists only on this PC.
+**Backup:** both volumes are in the nightly backup (`scripts/backup.sh`, tags `hermes-next` and `hermes-tasks`), encrypted before they leave this PC. Each app is stopped for a moment while its volume is read.
 
 ## Secrets
 

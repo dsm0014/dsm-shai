@@ -86,7 +86,7 @@ Scripts check, Claude only diagnoses, and something outside the PC notices if al
 | Grafana | volume `kube-prometheus-stack-grafana` | yes |
 | LiteLLM keys and spend | volume `data-postgres-0` | yes, as a database dump |
 | Age key, Istio CA | Secrets | yes |
-| **Private chat and delegated tasks** | volumes `hermes-next-home`, `hermes-tasks-home` | **no, not yet** |
+| Private chat and delegated tasks | volumes `hermes-next-home`, `hermes-tasks-home` | yes |
 | Metrics, model files | volumes of Prometheus and Ollama | no, on purpose |
 | Open WebUI (removed) | volume `open-webui-data`, kept until 2027-01-31 | last one is tagged `v1.0.0` |
 

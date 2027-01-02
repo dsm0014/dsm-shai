@@ -2,8 +2,6 @@
 
 Spec 07 part B. Restores the state that is not in git: PVC data (Hermes, OpenViking, Grafana), the LiteLLM Postgres (virtual keys, budgets, spend), the Istio CA, and the SOPS keys. Cluster desired state is in git, so a rebuild is: install k3s, restore the age key, bootstrap Flux, restore data, then verify.
 
-**Not covered yet:** the volumes of the private chat and of delegated tasks (`hermes-next-home`, `hermes-tasks-home`) are not in the backup.
-
 **To undo a removal of spec 28** instead of recovering from a loss: revert its pull request. The volume is still in the cluster until 2027-01-31, so nothing needs to be restored. After that, use the snapshots tagged `v1.0.0`.
 
 ## What you need first (outside this machine)
@@ -104,6 +102,8 @@ Restore each snapshot to a staging folder first, then copy into the PVC of a sto
 | Tag | What | Target |
 |---|---|---|
 | `hermes` | `/opt/data` (config, sessions, skills) | `hermes` deployment, PVC `hermes-home`, mounted at `/opt/data` |
+| `hermes-next` | the private chat: its sessions and settings | `hermes-next` deployment, PVC `hermes-next-home`, mounted at `/opt/data`. First snapshot: the night after 2027-01-01 |
+| `hermes-tasks` | delegated tasks | `hermes-tasks` deployment, PVC `hermes-tasks-home`, mounted at `/opt/data`. First snapshot: the same night |
 | `openviking` | OpenViking data | `openviking` deployment, PVC `openviking-data`, mounted at `/app/.openviking` |
 | `open-webui` | `/app/backend/data` (`webui.db`, uploads) | removed in spec 28; no new snapshots. The last ones also carry the tag `v1.0.0` |
 | `grafana` | `/var/lib/grafana` (Grafana DB) | `kube-prometheus-stack-grafana` in `monitoring`, PVC of the same name |
