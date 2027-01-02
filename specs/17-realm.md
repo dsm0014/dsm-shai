@@ -4,6 +4,8 @@
 
 > **Amendment 2027-01-01 (spec 28 step 2):** the swarm is gone, so the executor's catalog holds no task and it refuses `plan` and `run`. It still starts, reports its heartbeat, and can start a maintainer pass.
 
+> **Amendment 2027-01-01 (owner's decision):** the command token is removed (realm 0.4.0). The `realm-token` Secret, `REALM_TOKEN` and `X-Realm-Token` below are history; `make realm-test` now expects an unknown verb to answer 400.
+
 ## Purpose
 
 Give the owner a read-mostly view of the swarm (the quest board, the world snapshot, the local and Haiku slots, the maintainer state) and a small command path (`plan`, `run`, `stop`, `maint-run`, `pause`, `resume`), served from the dsm-shai cluster on the host only. The app lives in its own repository, `dsm0014/dsm-realm`, and its contract is `docs/contract.md` there. This spec covers the dsm-shai side only: the Deployment, ingress and network policy, the executor's place in the Hermes pod, and the Flux stage. Depends on specs 04 (Hermes), 05 (host-local ingress), 08 (mesh policy), 13 (swarm verbs) and 16 (repo maintainer).

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Spec 17 live smoke test, run inside the realm container with stdlib only (make realm-test). GET /api/health must answer 200,
-# and a command without the X-Realm-Token header must be refused with 403. The verb is deliberately not a real one: even if
+# and an unknown verb must be refused with 400 (there is no command token). The verb is deliberately not a real one: even if
 # the server wrongly accepted it, the executor would refuse an unknown verb and nothing would run.
 import json
 import sys
@@ -22,9 +22,9 @@ def main():
     try:
         urllib.request.urlopen(req, timeout=5)
     except urllib.error.HTTPError as e:
-        print("command without token", e.code)
-        return 0 if e.code == 403 else 1
-    print("FAIL: command accepted without a token")
+        print("unknown verb", e.code)
+        return 0 if e.code == 400 else 1
+    print("FAIL: unknown verb accepted")
     return 1
 
 
