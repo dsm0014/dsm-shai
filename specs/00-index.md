@@ -30,7 +30,7 @@ Status as of 2027-01-02. "DONE" means every acceptance criterion is verified. "P
 | 25 | [Model Trial: Qwen4 and llama.cpp](./25-model-trial.md) | DONE | Keep Qwen 3.8 27B, on llama.cpp. Live since 2027-01-01 |
 | 26 | [Hermes 1.x Beside the Live One](./26-hermes-1x.md) | IN PROGRESS | Live, private and delegated work apart; open: the owner's Telegram bot, the one-week gate |
 | 27 | [Healing and Audits](./27-healing-audits.md) | IN PROGRESS | Watchdog, audits, full test and fire drill run live. Automatic repairs are on since 2027-01-02. Open: messages (Telegram bot), four real faults tested live |
-| 28 | [Remove the Old Parts](./28-remove-old-parts.md) | IN PROGRESS | All five steps are live. Open: the first nightly backup without Open WebUI. Tag `v1.0.0` is the state before |
+| 28 | [Remove the Old Parts](./28-remove-old-parts.md) | DONE | All five steps are live, and the nightly backup passes without them. Tag `v1.0.0` is the state before |
 | 29 | [Improvement Loop](./29-improvement-loop.md) | IN PROGRESS | Failure review, bake-off, skill clean-up and scouting are built. Open: the first winner |
 
 Number 18 (image generation) is reserved.
