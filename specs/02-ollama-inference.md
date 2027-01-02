@@ -1,6 +1,6 @@
 # Spec 02 — Ollama Inference
 
-**Status:** DONE (see deploy/ollama/README.md; planned to be replaced, spec 28 step 4)
+**Status:** REMOVED (2027-01-01, spec 28 step 4; `deploy/llamacpp` serves the models, spec 25). The text is history.
 
 > **Amendment (2026-11-16):** the chat model is `llama3.1:8b` (Q4_K_M, 128K native), not `qwen3:14b`, and `OLLAMA_CONTEXT_LENGTH` is 65536. Reason: Hermes Agent refuses any model below 64K context, and `qwen3:14b` cannot serve 64K on this card (the scheduler shrinks it to 40960 with q8 and q4_0 KV). The VRAM measurements are in deploy/ollama/README.md. The VLM and embedding models are unchanged.
 

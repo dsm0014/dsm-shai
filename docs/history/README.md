@@ -4,7 +4,7 @@ Old measurements and decisions. They were true when written and are kept for the
 
 | File | What |
 |---|---|
-| [`chat-model-decisions.md`](chat-model-decisions.md) | Why each chat model before Qwen 3.8 was chosen and dropped |
+| [`chat-model-decisions.md`](chat-model-decisions.md) | Why each chat model up to Qwen 3.8 was chosen, as measured on Ollama |
 | [`hermes-tool-use.md`](hermes-tool-use.md) | Why Hermes failed at tool calls with small models, and the settings that came out of it |
 | [`hermes-features-audit.md`](hermes-features-audit.md) | Which of the custom jobs Hermes could have replaced, before the swarm was removed |
 

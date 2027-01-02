@@ -74,11 +74,8 @@ for k in sorted(set(off) | set(loc)):
 PY
 [ -s "$TMP/plan" ] || { bad "the off-PC repository has no snapshots"; exit 1; }
 
-pg_readable() {  # the dump's table of contents, with whichever tool is at hand
+pg_readable() {  # the dump's table of contents, for the snapshots from before LiteLLM was removed
   if command -v pg_restore >/dev/null; then how="pg_restore -l"; pg_restore -l "$1" > "$TMP/list"; return; fi
-  # The remote side must read all input: kubectl hangs when the command ends before its input does.
-  if timeout 60 $KUBECTL -n litellm exec -i postgres-0 -- sh -c 'pg_restore -l; rc=$?; cat >/dev/null; exit $rc' \
-    < "$1" > "$TMP/list" 2>/dev/null; then how="pg_restore -l in postgres-0"; return; fi
   how="header only, pg_restore not available"; : > "$TMP/list"; [ "$(head -c5 "$1")" = PGDMP ]
 }
 

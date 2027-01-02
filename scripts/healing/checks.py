@@ -23,13 +23,13 @@ from common import DAY, HOUR, STATE, CONF, age_text, run
 OK, BROKEN, NOT_CONFIGURED, OFF, STARTING, UNKNOWN = "ok", "broken", "not_configured", "off", "starting", "unknown"
 
 # Deployments that the watchdog may restart. Nothing that holds a database (Postgres, Prometheus), nothing of Flux, Istio or k3s.
-RESTARTABLE = {"hermes/hermes", "hermes/hermes-next", "hermes/hermes-tasks", "hermes/realm", "openviking/openviking", "litellm/litellm",
+RESTARTABLE = {"hermes/hermes", "hermes/hermes-next", "hermes/hermes-tasks", "hermes/realm", "openviking/openviking",
                "llamacpp/chat", "llamacpp/embed", "egress-proxy/squid", "monitoring/gpu-exporter", "ops/canary"}
 MODEL_SERVERS = {"llamacpp/chat"}                        # not ready on purpose after scripts/gpu.sh off (spec 25)
 # A restart cannot help these: the pod cannot even be created from its manifest.
 NO_RESTART_REASONS = ("ImagePullBackOff", "ErrImagePull", "InvalidImageName", "ErrImageNeverPull", "CreateContainerConfigError",
                       "CreateContainerError", "Pending", "Unschedulable")
-CRON_MAX_GAP = {"hermes/repo-maintainer": HOUR, "litellm/litellm-key-reconcile": 2 * HOUR}
+CRON_MAX_GAP = {"hermes/repo-maintainer": HOUR}
 ADVISORY_CRONJOBS = ("openviking-extraction-watch",)     # a failed run reports past data, not a broken cluster
 MIN_FREE_GB = {"/": 50, "/mnt/c": 30}                    # the backup refuses to run below 20 GB on C:
 BACKUP_MAX_AGE, DRILL_MAX_AGE, HEARTBEAT_MAX_AGE = 26 * HOUR, 35 * DAY, 10 * 60
@@ -420,7 +420,7 @@ def check_remote_control(now):
 
 def check_units():
     out = []
-    for unit, fix in (("hermes-control.service", "restart-unit hermes-control.service"), ("tailscaled.service", None), ("ollama-forward.socket", None),
+    for unit, fix in (("hermes-control.service", "restart-unit hermes-control.service"), ("tailscaled.service", None),
                       (CANARY_UNIT, "restart-unit " + CANARY_UNIT)):
         code, text, _ = run(["systemctl", "--user", "show", unit, "-p", "LoadState", "-p", "ActiveState"])
         props = dict(l.split("=", 1) for l in text.splitlines() if "=" in l)

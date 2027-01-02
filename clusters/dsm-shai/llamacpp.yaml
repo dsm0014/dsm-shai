@@ -1,5 +1,4 @@
-# Stage "llamacpp" (spec 25): the chat model on the GPU and the embedding model on the CPU. After "inference", which takes Ollama off the
-# GPU first: Kubernetes has one GPU to give. The model files must be on the host (scripts/fetch-models.sh).
+# Stage "llamacpp" (spec 25): the chat model on the GPU and the embedding model on the CPU. The model files must be on the host (scripts/fetch-models.sh).
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
@@ -13,7 +12,6 @@ spec:
   timeout: 15m0s
   retryInterval: 2m0s
   dependsOn:
-    - name: inference
     - name: istio
   sourceRef:
     kind: GitRepository

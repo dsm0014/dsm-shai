@@ -26,7 +26,7 @@ Agreement with the host `nvidia-smi`: memory 11012 MiB in both; temperature 40 C
 
 ## Exporter (`gpu-exporter/`)
 
-One Python exporter (`exporter.py`, stdlib only) in the pinned LiteLLM image, which already has `python3`. It runs on the `nvidia` runtime with `NVIDIA_DRIVER_CAPABILITIES=utility` so `nvidia-smi` is injected. It also asks both llama.cpp servers for `/props`: `model_server_up` and `model_loaded`, per server. That call does not wake a sleeping model; `/slots` does, so nothing may poll it. Port 9400, ServiceMonitor every 30s. The exporter's identity is allowed on Ollama by the mesh policy.
+One Python exporter (`exporter.py`, stdlib only) in an image that only has to have `python3` (still the pinned LiteLLM one). It runs on the `nvidia` runtime with `NVIDIA_DRIVER_CAPABILITIES=utility` so `nvidia-smi` is injected. It also asks both llama.cpp servers for `/props`: `model_server_up` and `model_loaded`, per server. That call does not wake a sleeping model; `/slots` does, so nothing may poll it. Port 9400, ServiceMonitor every 30s. The exporter's identity is allowed on Ollama by the mesh policy.
 
 Covered: GPU memory, utilization, temperature, power, and whether each model server is up and its model loaded. Not covered: per-process VRAM, and requests per model.
 

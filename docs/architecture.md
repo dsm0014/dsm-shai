@@ -59,8 +59,6 @@ Two llama.cpp servers ([`deploy/llamacpp`](../deploy/llamacpp/README.md)). The c
 
 One reply is written at a time and the rest wait. Qwen4-35B-A3B was tried and lost narrowly ([spec 25](../specs/25-model-trial.md)). Nothing reads images any more: the only model for it went with Ollama, and nothing called it. Two cloud exceptions, both on the owner's Claude plan: Claude Code itself, and the Haiku wrapper in the live Hermes pod (spec 12).
 
-LiteLLM and Ollama are still installed, idle, until they are removed ([spec 28](../specs/28-remove-old-parts.md)).
-
 ## Network
 
 - **In:** one gateway, reachable from this PC only. It serves `grafana.localhost` and `realm.localhost` and answers 404 to everything else. `gateway-forward.service` makes it reachable from a Windows browser.
@@ -83,10 +81,9 @@ Scripts check, Claude only diagnoses, and something outside the PC notices if al
 | Live Hermes: sessions, skills, state of the maintainer | volume `hermes-home` | yes |
 | Agent memory | volume `openviking-data` | yes |
 | Grafana | volume `kube-prometheus-stack-grafana` | yes |
-| LiteLLM keys and spend | volume `data-postgres-0` | yes, as a database dump |
 | Age key, Istio CA | Secrets | yes |
 | Private chat and delegated tasks | volumes `hermes-next-home`, `hermes-tasks-home` | yes |
 | Metrics, model files | the Prometheus volume, `~/models` on the PC | no, on purpose: `scripts/fetch-models.sh` downloads the models again |
-| Open WebUI (removed) | volume `open-webui-data`, kept until 2027-01-31 | last one is tagged `v1.0.0` |
+| Open WebUI, LiteLLM, Ollama (removed) | volumes `open-webui-data`, `data-postgres-0`, `ollama-models`, kept until 2027-01-31 | the last ones are tagged `v1.0.0`; Ollama's models were never in it |
 
 Backups go to an encrypted restic repository on the C: drive and then to a private bucket. See [`restore.md`](restore.md).

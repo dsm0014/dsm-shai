@@ -50,11 +50,6 @@ spec:
           env:
             - name: OPENVIKING_CONFIG_FILE
               value: /etc/openviking/ov.conf
-            - name: OPENVIKING_LITELLM_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: openviking-secrets
-                  key: litellm-key
             - name: OPENVIKING_ROOT_API_KEY
               valueFrom:
                 secretKeyRef:

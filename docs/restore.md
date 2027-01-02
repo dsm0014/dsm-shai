@@ -1,6 +1,6 @@
 # Restore runbook
 
-Spec 07 part B. Restores the state that is not in git: PVC data (Hermes, OpenViking, Grafana), the LiteLLM Postgres (virtual keys, budgets, spend), the Istio CA, and the SOPS keys. Cluster desired state is in git, so a rebuild is: install k3s, restore the age key, bootstrap Flux, restore data, then verify.
+Spec 07 part B. Restores the state that is not in git: PVC data (Hermes, OpenViking, Grafana), the Istio CA, and the SOPS keys. Cluster desired state is in git, so a rebuild is: install k3s, restore the age key, bootstrap Flux, restore data, then verify.
 
 **To undo a removal of spec 28** instead of recovering from a loss: revert its pull request. The volume is still in the cluster until 2027-01-31, so nothing needs to be restored. After that, use the snapshots tagged `v1.0.0`.
 
@@ -107,7 +107,7 @@ Restore each snapshot to a staging folder first, then copy into the PVC of a sto
 | `openviking` | OpenViking data | `openviking` deployment, PVC `openviking-data`, mounted at `/app/.openviking` |
 | `open-webui` | `/app/backend/data` (`webui.db`, uploads) | removed in spec 28; no new snapshots. The last ones also carry the tag `v1.0.0` |
 | `grafana` | `/var/lib/grafana` (Grafana DB) | `kube-prometheus-stack-grafana` in `monitoring`, PVC of the same name |
-| `litellm-postgres` | `pg_dump -Fc` of database `litellm` | restore with `pg_restore` into the `litellm` Postgres |
+| `litellm-postgres` | `pg_dump -Fc` of database `litellm` | removed in spec 28; no new snapshots. Needed only after reverting that removal: `pg_restore` into the `litellm` Postgres |
 | `istio` | `istio-ca-secret` and config maps (YAML) | `kubectl apply -f` after Istio is installed |
 | `keys` | `sops-age` Secret (YAML) and the age key file | `kubectl apply` for the Secret; the file is the key you already restored in step 2 |
 
@@ -119,20 +119,11 @@ restic dump --tag hermes latest hermes.tar | kubectl -n hermes exec -i <helper-p
 kubectl -n hermes scale deploy/hermes --replicas=1
 ```
 
-Postgres:
-
-```sh
-restic dump --tag litellm-postgres latest litellm.dump > /path/to/staging/litellm.dump
-kubectl -n litellm cp /path/to/staging/litellm.dump postgres-0:/tmp/litellm.dump
-kubectl -n litellm exec postgres-0 -- pg_restore -U litellm -d litellm --clean --if-exists /tmp/litellm.dump
-```
-
 ## 5. Verify
 
 - Hermes: `kubectl -n hermes exec deploy/hermes -- sh -c 'hermes -z "Reply with exactly the word PONG and nothing else."'`.
 - OpenViking: search for a known memory with the `hermes` tenant key.
 - Models: run `scripts/fetch-models.sh` (11 GB) before the `llamacpp` stage, then `scripts/gpu.sh status`.
-- LiteLLM, until it is removed: list keys with the master key.
 - Grafana: `grafana.localhost` through the ingress (see `deploy/monitoring/README.md`). Dashboards come from git (ConfigMaps), not from the backup.
 
 ## Restore drill record

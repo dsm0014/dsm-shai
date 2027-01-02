@@ -9,8 +9,6 @@ Declarative manifests for the dsm-shai stack. One directory per concern; each is
 | `network/` | who may call whom, as network policies | 28 |
 | `istio/` | the mesh, its policies, the ingress gateway; `istio/egress/` is the Squid proxy | 08, 11 |
 | `llamacpp/` | the local models: chat on the GPU, embeddings on the CPU | 25 |
-| `ollama/` | the old model server, scaled to zero; to be removed | 02 |
-| `litellm/` | the old model gateway, with Postgres; nothing calls it, to be removed | 09 |
 | `openviking/` | agent memory, and the relay for Claude Code | 03, 24 |
 | `hermes/` | the live Hermes 0.23.1, the repo maintainer, the Haiku wrapper | 04, 12, 16 |
 | `hermes-next/` | Hermes 1.1.3 twice: a private chat and delegated tasks | 26 |

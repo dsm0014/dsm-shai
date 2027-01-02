@@ -4,19 +4,17 @@ model:
   default: "chat"                                # Qwen 3.8 27B. llama.cpp answers to any name; it stays "chat" because Hermes tunes prompts by model name
   provider: "custom"                             # any OpenAI-compatible endpoint
   base_url: "http://chat.llamacpp.svc:8080/v1"  # llama.cpp (deploy/llamacpp), the only model route
-  key_env: "LITELLM_HERMES_KEY"                  # the old LiteLLM key; llama.cpp ignores it, the network policy decides who may call
+  key_env: "MODEL_KEY"                  # a placeholder: the network policy decides who may call, not a key
   context_length: 98304                          # = -c in deploy/llamacpp/model.args; Hermes floor is 64K
-  streaming: false                               # kept off so that a rollback to ministral-3 works (its LiteLLM tool-call hook needs non-streamed replies)
+  streaming: false                               # every measurement of this setup was made without streaming
 
 # Hermes drops a non-streamed model call after 90s by default and asks again. A long thinking reply from Qwen 3.8 takes longer,
-# and Ollama keeps generating the dropped one, so the retries queued behind it and a chat looked hung (2027-01-01).
-# 1800s = the LiteLLM "chat" timeout (spec 09).
+# and a chat looked hung (2027-01-01).
 providers:
   custom:
     stale_timeout_seconds: 1800
 
 # Agent behaviour. Qwen 3.8 picks tools with thinking ON (40/40 natural requests, ministral-3:14b 17/40; spec 02 amendment 2026-12-31).
-# A rollback to ministral-3:14b must set reasoning_effort back to "none": that model rejects any other value with HTTP 400.
 # The built-in memory toolset is disabled so that OpenViking is the only memory backend (spec 04).
 # Tool Search (deferred tools behind bridge tools) stays off: the bridge calls were unreliable with llama3.1:8b
 # (malformed tool_call wrappers). Not yet retested with qwen3.5:9b. Tools are sent with their real names.
@@ -26,7 +24,7 @@ tools:
 
 agent:
   reasoning_effort: "medium"
-  # After its 3 quick attempts, Hermes by default waits and repeats them in 5 more cycles (about 5 minutes) on any HTTP 500. Ollama
+  # After its 3 quick attempts, Hermes by default waits and repeats them in 5 more cycles (about 5 minutes) on any HTTP 500. The old server
   # answers 500 when the model calls a tool that does not exist ("tool 'github' not found"), and the repeat fails the same way, so a
   # chat looked hung (2027-01-01). 0 turns the cycles off: the error shows after the quick attempts. A real outage also fails sooner.
   auto_recovery_cycles: 0
@@ -64,8 +62,7 @@ plugins:
   auto_apply: false
   auto_update_check_hours: 0
 
-# OpenViking as memory/knowledge backend over MCP (spec 04). Direct to OpenViking for now: the LiteLLM MCP
-# gateway registration (spec 09) is not yet in place. Key is the tenant user key for account "hermes".
+# OpenViking as memory/knowledge backend over MCP (spec 04). Key is the tenant user key for account "hermes".
 mcp_servers:
   openviking:
     url: "http://openviking.openviking.svc:1933/mcp"

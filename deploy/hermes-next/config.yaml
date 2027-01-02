@@ -6,7 +6,7 @@ model:
   default: "chat"                                # Qwen 3.8 27B. llama-server answers to any name.
   provider: "custom"
   base_url: "${HERMES_MODEL_BASE_URL}"           # THE model setting: HERMES_MODEL_BASE_URL in kustomization.yaml
-  key_env: "LITELLM_KEY"                         # the old LiteLLM key; llama.cpp ignores it
+  key_env: "MODEL_KEY"                         # a placeholder: llama.cpp asks for no key
   context_length: 65536                          # the Hermes floor, and what the spec 25 trial targets; the live Hermes uses 98304
   streaming: false
 

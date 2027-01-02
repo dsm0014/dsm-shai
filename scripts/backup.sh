@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Backup of irreplaceable state (spec 07 part B) to an encrypted restic repository outside the WSL disk.
 # Each app is scaled to zero while its PVC is read through a read-only helper pod, so SQLite files are consistent.
-# Ollama model weights are excluded (re-pullable). Afterwards scripts/offsite.sh copies the snapshots off this PC (spec 23).
+# Model files are not in it: scripts/fetch-models.sh downloads them again. Afterwards scripts/offsite.sh copies the snapshots off this PC (spec 23).
 # Usage: scripts/backup.sh   (env overrides below)   Exit 1 = local backup failed; 3 = local is fine, off-PC copy failed.
 set -euo pipefail
 
@@ -11,6 +11,7 @@ AGE_KEY="${SOPS_AGE_KEY_FILE:-$HOME/.config/sops/age/keys.txt}"
 RESTIC="${RESTIC:-$HOME/.local/bin/restic}"
 MIN_FREE_GB="${MIN_FREE_GB:-20}"      # abort below this much free space on the destination
 MAX_REPO_GB="${MAX_REPO_GB:-30}"      # warn above this raw repository size
+# Only needs sh and tar; this one is on the node anyway, for the GPU exporter.
 HELPER_IMAGE="docker.io/litellm/litellm:1.109.1@sha256:11175975a3093e05e92faee2fe2fe3412a3ae2fcaa849eb0fe25d5f0d8bcb2e9"
 STATUS_DIR="${STATUS_DIR:-$HOME/.local/state/dsm-shai}"
 
@@ -76,11 +77,6 @@ backup_pvc hermes-next  hermes hermes-next  "app.kubernetes.io/name=hermes-next"
 backup_pvc hermes-tasks hermes hermes-tasks "app.kubernetes.io/name=hermes-tasks" hermes-tasks-home /opt/data
 backup_pvc openviking  openviking  openviking  "app.kubernetes.io/name=openviking"  openviking-data /app/.openviking
 backup_pvc grafana     monitoring  kube-prometheus-stack-grafana "app.kubernetes.io/name=grafana" kube-prometheus-stack-grafana /var/lib/grafana
-
-# ---- LiteLLM Postgres: logical dump (consistent without stopping the app)
-log "[litellm-postgres] pg_dump"
-kubectl -n litellm exec postgres-0 -- pg_dump -U litellm -d litellm -Fc \
-  | "$RESTIC" backup --stdin --stdin-filename litellm.dump --tag litellm-postgres --quiet
 
 # ---- cluster state that is not in git: Istio CA and config, the SOPS age key secret, the age key itself
 log "[istio + keys]"

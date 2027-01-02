@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Who can really call what in the cluster (spec 28 step 5). Real pods try every connection in the table, the forbidden ones included, and any
-difference from CALLERS is a failure. It sends one harmless request per connection ("GET /", or a TLS question to Postgres) and prints no reply.
+difference from CALLERS is a failure. It sends one harmless request per connection ("GET /") and prints no reply.
 
   network-matrix.py           exit 0 when everything matches, 1 on a difference, 2 when a source pod could not be asked
   network-matrix.py --table   also print every result
@@ -16,11 +16,8 @@ import sys
 CALLERS = {
     "chat": ("chat.llamacpp.svc", 8080, {"openviking", "hermes", "hermes-next", "hermes-tasks", "gpu-exporter"}),
     "embed": ("embed.llamacpp.svc", 8080, {"openviking", "gpu-exporter"}),
-    "litellm": ("litellm.litellm.svc", 4000, set()),
-    "postgres": ("postgres.litellm.svc", 5432, {"litellm"}),
-    "openviking": ("openviking.openviking.svc", 1933, {"hermes", "hermes-next", "claude-gate", "litellm"}),   # litellm: its MCP gateway; goes with it
+    "openviking": ("openviking.openviking.svc", 1933, {"hermes", "hermes-next", "claude-gate"}),
     "claude-gate": ("claude-gate.openviking.svc", 8080, set()),
-    "hermes-api": ("hermes-api.hermes.svc", 8642, {"litellm"}),
     "hermes-metrics": ("hermes-metrics.hermes.svc", 9101, set()),
     "realm": ("realm.hermes.svc", 8080, set()),
     "squid-restricted": ("squid.egress-proxy.svc", 3128, {"hermes"}),
@@ -39,7 +36,6 @@ SOURCES = {
     "realm": ("hermes", "realm", None, "python3"),
     "openviking": ("openviking", "openviking", None, "python3"),
     "claude-gate": ("openviking", "claude-gate", None, "python3"),
-    "litellm": ("litellm", "litellm", None, "python3"),
     "gpu-exporter": ("monitoring", "gpu-exporter", None, "python3"),
 }
 PROBE = r"""
@@ -49,7 +45,7 @@ def probe(t):
     try:
         with socket.create_connection((host, port), timeout=6) as s:
             s.settimeout(6)
-            s.sendall(b"\x00\x00\x00\x08\x04\xd2\x16\x2f" if port == 5432 else b"GET / HTTP/1.0\r\nHost: " + host.encode() + b"\r\n\r\n")
+            s.sendall(b"GET / HTTP/1.0\r\nHost: " + host.encode() + b"\r\n\r\n")
             return name, "open" if s.recv(1) else "closed"
     except socket.gaierror: return name, "no such name"
     except Exception as e: return name, type(e).__name__
@@ -72,7 +68,7 @@ def ask(source):
 
 def differences(source, got):
     """A pod may always call itself, so that is not judged."""
-    own = {"hermes": ("hermes-api", "hermes-metrics")}.get(source, (source,))
+    own = {"hermes": ("hermes-metrics",)}.get(source, (source,))
     out = []
     for name, state in got.items():
         want = source in CALLERS[name][2]
