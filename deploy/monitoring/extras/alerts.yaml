@@ -14,7 +14,7 @@ spec:
           labels: {severity: warning}
           annotations:
             summary: "VRAM above 15 GiB for 5 minutes"
-            description: "Device VRAM is {{ $value }} MiB. The 16 GiB card is shared by chat, embed and VLM (spec 02)."
+            description: "Device VRAM is {{ $value }} MiB. The 16 GiB card is used by the chat model alone (spec 25)."
         - alert: GpuTemperatureHigh
           expr: max(gpu_temperature_celsius) > 83
           for: 5m
@@ -22,12 +22,13 @@ spec:
           annotations:
             summary: "GPU temperature above 83 C"
             description: "GPU temperature is {{ $value }} C."
-        - alert: OllamaExporterDown
-          expr: max(ollama_up) == 0 or absent(ollama_up)
+        - alert: ModelServerDown
+          expr: min by (server) (model_server_up) == 0 or absent(model_server_up)
           for: 5m
           labels: {severity: warning}
           annotations:
-            summary: "Ollama metrics unavailable"
+            summary: "Model server {{ $labels.server }} does not answer"
+            description: "Expected for the chat model while the GPU is freed with scripts/gpu.sh off."
     - name: host
       rules:
         - alert: WslMemoryPressure
@@ -53,7 +54,7 @@ spec:
     - name: stack
       rules:
         - alert: PodCrashLooping
-          expr: increase(kube_pod_container_status_restarts_total{namespace=~"ollama|litellm|openviking|hermes|monitoring|istio-system"}[15m]) > 3
+          expr: increase(kube_pod_container_status_restarts_total{namespace=~"llamacpp|litellm|openviking|hermes|monitoring|istio-system"}[15m]) > 3
           labels: {severity: warning}
           annotations:
             summary: "{{ $labels.namespace }}/{{ $labels.pod }} restarting"

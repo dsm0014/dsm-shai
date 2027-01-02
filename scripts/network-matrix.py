@@ -14,8 +14,9 @@ import sys
 
 # target: (host, port, who may call it)
 CALLERS = {
-    "ollama": ("ollama.ollama.svc", 11434, {"litellm", "gpu-exporter"}),
-    "litellm": ("litellm.litellm.svc", 4000, {"openviking", "hermes", "hermes-next", "hermes-tasks"}),
+    "chat": ("chat.llamacpp.svc", 8080, {"openviking", "hermes", "hermes-next", "hermes-tasks", "gpu-exporter"}),
+    "embed": ("embed.llamacpp.svc", 8080, {"openviking", "gpu-exporter"}),
+    "litellm": ("litellm.litellm.svc", 4000, set()),
     "postgres": ("postgres.litellm.svc", 5432, {"litellm"}),
     "openviking": ("openviking.openviking.svc", 1933, {"hermes", "hermes-next", "claude-gate", "litellm"}),   # litellm: its MCP gateway; goes with it
     "claude-gate": ("claude-gate.openviking.svc", 8080, set()),

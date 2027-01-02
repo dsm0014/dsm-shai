@@ -19,6 +19,7 @@ spec:
               - "cluster.local/ns/hermes/sa/hermes"
               - "cluster.local/ns/hermes/sa/hermes-next"
               - "cluster.local/ns/hermes/sa/hermes-tasks"
+              - "cluster.local/ns/monitoring/sa/gpu-exporter"   # is it up, is the model loaded
       to:
         - operation: {ports: ["8080"]}
 ---
@@ -32,6 +33,6 @@ spec:
   rules:
     - from:
         - source:
-            principals: ["cluster.local/ns/openviking/sa/default"]
+            principals: ["cluster.local/ns/openviking/sa/default", "cluster.local/ns/monitoring/sa/gpu-exporter"]
       to:
         - operation: {ports: ["8080"]}

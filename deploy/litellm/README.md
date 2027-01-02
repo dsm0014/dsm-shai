@@ -1,5 +1,7 @@
 # deploy/litellm
 
+**Nothing calls this since 2027-01-01.** Every caller went to `deploy/llamacpp`. It still runs, without a model behind it, until it is removed (spec 28 step 3).
+
 LiteLLM gateway (spec 09). Namespace `litellm`. Image `docker.io/litellm/litellm:1.109.1`, pinned by tag and digest. Postgres 16 alongside it for virtual keys. ClusterIP only, admin UI disabled (`DISABLE_ADMIN_UI=true`). Planned to be removed (spec 28 step 3).
 
 ## Model aliases

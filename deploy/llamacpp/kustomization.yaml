@@ -1,9 +1,7 @@
-# Two llama.cpp servers (spec 25): chat on the GPU, embed on the CPU. No Flux stage points here yet, so nothing is deployed:
-# README.md, "Switch over", lists what changes together.
+# Two llama.cpp servers (spec 25): chat on the GPU, embed on the CPU. Flux stage clusters/dsm-shai/llamacpp.yaml.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - namespace.yaml
   - chat.yaml
   - embed.yaml
   - networkpolicy.yaml

@@ -20,7 +20,7 @@ traefik_flag(){ grep -Eq '^\s*-\s*traefik\s*$' /etc/rancher/k3s/config.yaml; }
 gpu_alloc()   { [ "$(kubectl get nodes -o jsonpath='{.items[0].status.allocatable.nvidia\.com/gpu}')" = 1 ]; }
 default_sc()  { [ "$(kubectl get sc local-path -o jsonpath='{.metadata.annotations.storageclass\.kubernetes\.io/is-default-class}')" = true ]; }
 storage_ext4(){ [ "$(df --output=fstype /var/lib/rancher/k3s | tail -1 | tr -d ' ')" = ext4 ]; }
-namespaces()  { for n in ollama openviking hermes; do kubectl get ns "$n" || return 1; done; }
+namespaces()  { for n in llamacpp openviking hermes; do kubectl get ns "$n" || return 1; done; }
 
 job_done() { # job_done <name> : wait for completion, fail fast on failure
   kubectl -n platform-test wait --for=condition=complete "job/$1" --timeout=300s
@@ -70,7 +70,7 @@ check "node advertises nvidia.com/gpu: 1" gpu_alloc
 echo "Storage and namespaces"
 check "local-path is the default StorageClass" default_sc
 check "k3s data dir is on ext4, not /mnt/c" storage_ext4
-check "namespaces ollama, openviking, hermes exist" namespaces
+check "namespaces llamacpp, openviking, hermes exist" namespaces
 
 echo "Smoke tests (creates and removes namespace platform-test)"
 check "GPU smoke test completes and logs the RTX 4080" gpu_smoke

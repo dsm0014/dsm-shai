@@ -6,10 +6,10 @@ resources:
   - tasks.yaml
   - networkpolicy.yaml
 configMapGenerator:
-  # THE model setting. Today LiteLLM; for llama.cpp put its /v1 address here (README, "Move to llama.cpp").
+  # THE model setting. The /v1 address of llama.cpp (deploy/llamacpp).
   - name: hermes-next-env
     literals:
-      - HERMES_MODEL_BASE_URL=http://litellm.litellm.svc:4000/v1
+      - HERMES_MODEL_BASE_URL=http://chat.llamacpp.svc:8080/v1
   - name: hermes-next-config
     files:
       - config.yaml

@@ -14,6 +14,13 @@ spec:
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
+metadata: {name: default-deny-ingress, namespace: llamacpp}        # its callers are in deploy/llamacpp/networkpolicy.yaml
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
 metadata: {name: default-deny-ingress, namespace: litellm}
 spec:
   podSelector: {}

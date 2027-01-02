@@ -1,4 +1,4 @@
-# Default-deny egress for Hermes (spec 04 / spec 08). Allowed: cluster DNS, LiteLLM, OpenViking, and the
+# Default-deny egress for Hermes (spec 04 / spec 08). Allowed: cluster DNS, the chat model, OpenViking, and the
 # ambient HBONE tunnel (15008) that carries mesh traffic. Everything else, including the public internet, is refused.
 # Hostname allowlisting is not possible at this layer; the nightly job (spec 11) reaches GitHub through the proxy in
 # namespace egress-proxy (port 3128), which allows five GitHub hosts only. See deploy/hermes/README.md.
@@ -23,9 +23,11 @@ spec:
         - {protocol: TCP, port: 53}
     - to:
         - namespaceSelector:
-            matchLabels: {kubernetes.io/metadata.name: litellm}
+            matchLabels: {kubernetes.io/metadata.name: llamacpp}
+          podSelector:
+            matchLabels: {app.kubernetes.io/name: chat}
       ports:
-        - {protocol: TCP, port: 4000}
+        - {protocol: TCP, port: 8080}
     - to:
         - namespaceSelector:
             matchLabels: {kubernetes.io/metadata.name: openviking}

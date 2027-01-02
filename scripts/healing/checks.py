@@ -24,13 +24,12 @@ OK, BROKEN, NOT_CONFIGURED, OFF, STARTING, UNKNOWN = "ok", "broken", "not_config
 
 # Deployments that the watchdog may restart. Nothing that holds a database (Postgres, Prometheus), nothing of Flux, Istio or k3s.
 RESTARTABLE = {"hermes/hermes", "hermes/hermes-next", "hermes/hermes-tasks", "hermes/realm", "openviking/openviking", "litellm/litellm",
-               "ollama/ollama", "egress-proxy/squid", "monitoring/gpu-exporter", "ops/canary"}
-MODEL_SERVERS = {"ollama/ollama", "llamacpp/chat"}       # not ready on purpose after scripts/gpu.sh off (spec 25)
+               "llamacpp/chat", "llamacpp/embed", "egress-proxy/squid", "monitoring/gpu-exporter", "ops/canary"}
+MODEL_SERVERS = {"llamacpp/chat"}                        # not ready on purpose after scripts/gpu.sh off (spec 25)
 # A restart cannot help these: the pod cannot even be created from its manifest.
 NO_RESTART_REASONS = ("ImagePullBackOff", "ErrImagePull", "InvalidImageName", "ErrImageNeverPull", "CreateContainerConfigError",
                       "CreateContainerError", "Pending", "Unschedulable")
-CRON_MAX_GAP = {"hermes/repo-maintainer": HOUR, "litellm/litellm-key-reconcile": 2 * HOUR,
-                "ollama/ollama-embed-pin": HOUR}
+CRON_MAX_GAP = {"hermes/repo-maintainer": HOUR, "litellm/litellm-key-reconcile": 2 * HOUR}
 ADVISORY_CRONJOBS = ("openviking-extraction-watch",)     # a failed run reports past data, not a broken cluster
 MIN_FREE_GB = {"/": 50, "/mnt/c": 30}                    # the backup refuses to run below 20 GB on C:
 BACKUP_MAX_AGE, DRILL_MAX_AGE, HEARTBEAT_MAX_AGE = 26 * HOUR, 35 * DAY, 10 * 60
@@ -54,7 +53,7 @@ except Exception as e:
 # (Deployment, its health address): called from the live Hermes pod, as env-health did. A pod can be ready and still refuse its callers, because
 # the kubelet's own probe does not go through the mesh policy or the Service.
 CALLED_FROM_HERMES = (("openviking/openviking", "http://openviking.openviking.svc:1933/health"),
-                      ("litellm/litellm", "http://litellm.litellm.svc:4000/health/liveliness"))
+                      ("llamacpp/chat", "http://chat.llamacpp.svc:8080/health"))
 STOP_FILES = ("ESTOP", "claude-haiku/disabled", "maintainer/disabled")
 FROM_HERMES = """import json, os, urllib.error, urllib.request
 ask = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -232,7 +231,7 @@ def check_flux(items):
         message = str(ready[-1].get("message", "")) if ready else "no Ready condition"
         if ready and ready[-1].get("status") == "True":
             continue
-        if name in ("inference", "llamacpp") and gpu_off():
+        if name == "llamacpp" and gpu_off():
             out.append(result(key, OFF, label + " waits: the graphics card was freed with /gpu off"))
         elif re.search(r"dependency|in progress", message, re.I) or (ready and ready[-1].get("status") == "Unknown"):
             out.append(result(key, STARTING, label + ": " + message))       # a stage that only waits is a symptom, not a fault
@@ -318,14 +317,13 @@ def check_from_hermes(items):
 
 # ---- model ---------------------------------------------------------------------------------------------------------------------------
 def stuck_task(log, now):
-    """Seconds since the last sign of life of an Ollama generation that started and did not end, or None.
-    The log is read with --timestamps. The embedding model writes to the same log, so each task is followed by its number."""
+    """Seconds since the last sign of life of a reply that started and did not end, or None. The log is read with --timestamps."""
     last, model_restarted = {}, None
     for line in log.splitlines():
         at = parse_time(line)
         if at is None:
             continue
-        if "starting runner" in line or "llama-server started" in line:
+        if "load_model: loading model" in line:
             model_restarted = at
         m = re.search(r"task (\d+) \|", line)
         if not m:
@@ -341,25 +339,22 @@ def stuck_task(log, now):
 def check_model(items, now):
     if gpu_off():
         return [result("model", OFF, "the graphics card was freed with /gpu off")]
-    if not any(i["kind"] == "Deployment" and i["metadata"]["namespace"] == "ollama" and i["metadata"]["name"] == "ollama" for i in items):
-        return [result("model", NOT_CONFIGURED, "no Ollama deployment")]
-    pod = live_pod(items, "ollama", "ollama")
+    if not any(i["kind"] == "Deployment" and i["metadata"]["namespace"] == "llamacpp" and i["metadata"]["name"] == "chat" for i in items):
+        return [result("model", NOT_CONFIGURED, "no model server")]
+    pod = live_pod(items, "llamacpp", "chat")
     if not pod:
         return [result("model", UNKNOWN, "no running model server")]
-    code, log, _ = run(["kubectl", "-n", "ollama", "logs", pod, "--timestamps", "--since=45m"], 30)
+    code, log, _ = run(["kubectl", "-n", "llamacpp", "logs", pod, "--timestamps", "--since=45m"], 30)
     if code:
         return [result("model", UNKNOWN, "cannot read the model server's log")]
     return [judge_model(log, now)]
 
 
 def judge_model(log, now):
+    """A server that cannot load its model exits, so that fault shows as a pod that restarts (check_workloads), not here."""
     silent = stuck_task(log, now)
     if silent is not None and silent > MODEL_STUCK_AFTER:
-        return result("model", BROKEN, "the model has been working on one reply for %s without progress" % age_text(silent), "unload-model")
-    recent = [l for l in log.splitlines() if re.search(r'POST\s+"/(api/(chat|generate)|v1/chat/completions)"', l) and now - (parse_time(l) or 0) < 1800]
-    failed = [l for l in recent if re.search(r"\| 5\d\d \|", l)]
-    if len(failed) >= 3 and len(failed) == len(recent):
-        return result("model", BROKEN, "all %d model calls of the last 30 minutes failed" % len(failed), "unload-model")
+        return result("model", BROKEN, "the model has been working on one reply for %s without progress" % age_text(silent), "restart llamacpp/chat")
     return result("model", OK, "busy" if silent is not None else "idle or answering")
 
 

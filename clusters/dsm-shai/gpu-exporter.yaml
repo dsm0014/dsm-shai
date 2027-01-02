@@ -1,4 +1,4 @@
-# Stage "gpu-exporter" (spec 06 part B): nvidia-smi and Ollama metrics exporter. Needs the monitoring CRDs and the nvidia runtime.
+# Stage "gpu-exporter" (spec 06 part B): nvidia-smi and model server metrics exporter. Needs the monitoring CRDs and the nvidia runtime.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:

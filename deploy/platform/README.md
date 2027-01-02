@@ -1,6 +1,6 @@
 # deploy/platform
 
-Cluster foundation delivered first by Flux (spec 10, `platform` stage): the namespaces (`ollama`, `litellm`, `openviking`, `hermes`, `monitoring`, `egress-proxy`, `ops`, `nvidia-device-plugin`, and `open-webui`, which is empty but for a volume kept until 2027-01-31), `RuntimeClass nvidia`, and the NVIDIA device plugin as a pinned `HelmRelease`.
+Cluster foundation delivered first by Flux (spec 10, `platform` stage): the namespaces (`llamacpp`, `ollama`, `litellm`, `openviking`, `hermes`, `monitoring`, `egress-proxy`, `ops`, `nvidia-device-plugin`, and `open-webui`, which is empty but for a volume kept until 2027-01-31), `RuntimeClass nvidia`, and the NVIDIA device plugin as a pinned `HelmRelease`.
 
 Flux never deletes a namespace (`prune: disabled`), because that would delete its volumes. The label `istio.io/dataplane-mode: ambient` puts a namespace into the mesh.
 

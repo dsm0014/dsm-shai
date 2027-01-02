@@ -9,7 +9,7 @@ here: only changes to existing deploy/**.yaml files of the kinds below are propo
 explanation goes to the owner's Telegram and to a file on this PC, not into the pull request.
 
 Never collected: anything of hermes-next beyond "ready or not", and logs of anything that may quote a chat (Hermes, OpenViking, Open WebUI,
-LiteLLM, Ollama, Squid, Postgres). What is collected goes to Anthropic.
+llama.cpp, LiteLLM, Squid, Postgres). What is collected goes to Anthropic.
 """
 import json
 import os

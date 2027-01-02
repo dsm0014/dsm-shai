@@ -49,7 +49,7 @@ mesh-enrolment-fix: ## Spec 08: delete the pods listed by mesh-enrolment so thei
 	bash scripts/mesh-enrolment.sh --apply
 
 stop: ## Stop k3s and every container, frees the GPU (asks first; YES=1 skips; needs sudo)
-	@if [ "$(YES)" != "1" ]; then read -r -p "Stop k3s and ALL workloads (Ollama, Hermes, everything)? [y/N] " a; [ "$$a" = y ] || { echo aborted; exit 1; }; fi
+	@if [ "$(YES)" != "1" ]; then read -r -p "Stop k3s and ALL workloads (the models, Hermes, everything)? [y/N] " a; [ "$$a" = y ] || { echo aborted; exit 1; }; fi
 	sudo /usr/local/bin/k3s-killall.sh
 
 status: ## Node, Flux stages and any pod that is not Running or Completed

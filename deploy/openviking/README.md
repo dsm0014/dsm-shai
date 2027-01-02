@@ -12,17 +12,17 @@ The upstream project publishes this image, so the repo does not build one (spec 
 
 `ov.conf` (ConfigMap `openviking-config`, mounted at `/etc/openviking`, selected with `OPENVIKING_CONFIG_FILE`):
 
-- `embedding.dense`: provider `openai` at `http://litellm.litellm.svc:4000/v1`, model alias `embed`, dimension 768.
+- `embedding.dense`: provider `openai` at `http://embed.llamacpp.svc:8080/v1`, model `embed`, dimension 768. Keep these three: OpenViking records them with the stored vectors. `embedding.max_input_tokens` is 1024, so that a long text is cut before the model's own limit (`deploy/llamacpp/README.md`).
 - `vlm`, the model that turns sessions into memories: the same endpoint, alias `chat` since 2026-11-25, `max_retries: 10`, one at a time. The reasons are under "Memory extraction" below.
 - `server.root_api_key` and the LiteLLM key come from `${...}` placeholders, filled from the SOPS Secret `openviking-secrets`.
 
-No cloud provider and no direct Ollama URL appear anywhere in the config.
+No cloud provider appears anywhere in the config. Since 2027-01-01 it calls llama.cpp directly; what this file says about LiteLLM's keys and limits below is from before.
 
 ## Secrets (SOPS, `deploy/secrets/openviking.sops.yaml`)
 
 | Key | Use |
 |---|---|
-| `litellm-key` | LiteLLM virtual key `openviking`, allowlist must include `embed` (embeddings) and `chat` (memory extraction, `ov.conf` `vlm.model`), budget 20, 120 rpm |
+| `litellm-key` | The old LiteLLM key; llama.cpp ignores it. In LiteLLM: virtual key `openviking`, allowlist must include `embed` (embeddings) and `chat` (memory extraction, `ov.conf` `vlm.model`), budget 20, 120 rpm |
 | `root-api-key` | OpenViking root key. Required because the server binds `0.0.0.0`. Root keys cannot reach tenant data APIs in `api_key` mode. |
 | `verify-user-key` | User key of the verification account `verify` (verification only; revoke when no longer needed) |
 

@@ -131,7 +131,8 @@ kubectl -n litellm exec postgres-0 -- pg_restore -U litellm -d litellm --clean -
 
 - Hermes: `kubectl -n hermes exec deploy/hermes -- sh -c 'hermes -z "Reply with exactly the word PONG and nothing else."'`.
 - OpenViking: search for a known memory with the `hermes` tenant key.
-- LiteLLM: `GET /key/info` or list keys with the master key; `hermes`, `hermes-next`, `hermes-tasks` and `openviking` must exist.
+- Models: run `scripts/fetch-models.sh` (11 GB) before the `llamacpp` stage, then `scripts/gpu.sh status`.
+- LiteLLM, until it is removed: list keys with the master key.
 - Grafana: `grafana.localhost` through the ingress (see `deploy/monitoring/README.md`). Dashboards come from git (ConfigMaps), not from the backup.
 
 ## Restore drill record

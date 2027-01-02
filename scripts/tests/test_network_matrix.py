@@ -11,9 +11,9 @@ spec.loader.exec_module(m)
 
 class NetworkMatrixTest(unittest.TestCase):
     def test_both_kinds_of_difference_are_found(self):
-        self.assertEqual(m.differences("hermes-tasks", {"litellm": "open", "openviking": "ConnectionResetError"}), [])
+        self.assertEqual(m.differences("hermes-tasks", {"chat": "open", "openviking": "ConnectionResetError"}), [])
         self.assertIn("must be refused", m.differences("hermes-tasks", {"openviking": "open"})[0])
-        self.assertIn("must be open", m.differences("hermes-tasks", {"litellm": "TimeoutError"})[0])
+        self.assertIn("must be open", m.differences("hermes-tasks", {"chat": "TimeoutError"})[0])
 
     def test_a_missing_service_is_not_called_refused(self):
         self.assertIn("does not exist", m.differences("hermes-tasks", {"openviking": "no such name"})[0])

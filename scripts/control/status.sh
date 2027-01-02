@@ -20,8 +20,12 @@ else
   echo "Updates from git: unknown"
 fi
 
-models="$(k -n ollama exec deploy/ollama -- ollama ps | awk 'NR>1 {printf "%s%s", s, $1; s=", "}')" && [ -n "$models" ] \
-  && echo "Models loaded: $models" || echo "Models loaded: none, or unknown"
+# /props does not wake a model that sleeps.
+case "$(k -n llamacpp exec deploy/chat -- curl -sf -m 4 http://127.0.0.1:8080/props | grep -o '"is_sleeping":[a-z]*')" in
+  *false) echo "Chat model: in GPU memory" ;;
+  *true)  echo "Chat model: unloaded, the next message loads it" ;;
+  *)      echo "Chat model: unknown, it does not answer$([ -e "$HOME/.local/state/dsm-shai/gpu-off" ] && echo " (the GPU was freed with /gpu off)")" ;;
+esac
 
 PATH="$PATH:/usr/lib/wsl/lib"
 gpu="$(timeout 5 nvidia-smi --query-gpu=utilization.gpu,memory.used,memory.total --format=csv,noheader,nounits 2>/dev/null | head -1)"

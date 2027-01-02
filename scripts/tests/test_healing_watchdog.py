@@ -15,7 +15,7 @@ import repairs
 import watchdog
 
 HERMES = checks.result("service:hermes/hermes", "broken", "hermes/hermes: CrashLoopBackOff", "restart hermes/hermes")
-MODEL = checks.result("model", "broken", "no progress for 20 min", "unload-model")
+MODEL = checks.result("model", "broken", "no progress for 20 min", "restart llamacpp/chat")
 SQUID = checks.result("squid", "broken", "the proxy does not pass traffic", "restart egress-proxy/squid")
 REMOTE = checks.result("remote-control:dsm-shai", "broken", "Remote Control does not run", "restart-unit claude-remote-control@dsm-shai.service")
 DISK = checks.result("disk:/", "broken", "3 GB free")
@@ -175,17 +175,16 @@ class FixNow(Base):
 
 class Repairs(Base):
     def test_only_approved_commands(self):
-        repairs.run = FakeRun(("kubectl", ""), ("systemctl", ""), ("flux", ""), ("/api/ps", '{"models":[{"name":"m"}]}'), ("curl", ""))
-        for fix in ("restart hermes/hermes", "restart-unit hermes-control.service", "flux kustomization flux-system realm", "flux source-git flux-system flux-system", "unload-model"):
+        repairs.run = FakeRun(("kubectl", ""), ("systemctl", ""), ("flux", ""), ("curl", ""))
+        for fix in ("restart hermes/hermes", "restart-unit hermes-control.service", "flux kustomization flux-system realm", "flux source-git flux-system flux-system", "restart llamacpp/chat"):
             self.assertTrue(repairs.perform(fix)[0], fix)
-        self.assertTrue(repairs.perform("unload-model", 2)[0])
         text = "\n".join(repairs.run.calls)
         for word in ("delete", "suspend", "scale", "patch", " apply "):
             self.assertNotIn(word, text)
         self.assertIn("flux reconcile source git flux-system", text)
-        self.assertIn("rollout restart deploy/ollama", text)
+        self.assertIn("rollout restart deploy/chat", text)
         before = len(repairs.run.calls)
-        for fix in ("restart litellm/postgres", "restart hermes/hermes; id", "restart-unit dsm-shai-backup.service", "restart-unit ../x.service", "flux suspend x y", "delete hermes/x", "", "flux kustomization a b --x"):
+        for fix in ("restart litellm/postgres", "restart hermes/hermes; id", "restart-unit dsm-shai-backup.service", "restart-unit ../x.service", "flux suspend x y", "delete hermes/x", "unload-model", "", "flux kustomization a b --x"):
             self.assertFalse(repairs.perform(fix)[0], fix)
         self.assertEqual(len(repairs.run.calls), before)
 
@@ -197,9 +196,9 @@ class Repairs(Base):
         self.assertEqual(repairs.hold(now=NOW)[0], "backup")
         repairs.run = FakeRun(("dsm-shai-backup.timer", "NextElapseUSecRealtime=@%d" % (NOW + 200)), *idle)
         self.assertEqual(repairs.hold(now=NOW)[0], "soon")
-        repairs.run = FakeRun(("pgrep -a", "12 /opt/llama-server -m /models/qwen4.gguf"), *idle)
+        repairs.run = FakeRun(("pgrep -a", "12 /opt/llama-server -m /home/me/models/qwen4.gguf"), *idle)
         self.assertEqual(repairs.hold(now=NOW)[0], "hold")
-        repairs.run = FakeRun(("pgrep -a", "12 /usr/lib/ollama/llama-server --model /root/.ollama/models/blobs/x"), *idle)
+        repairs.run = FakeRun(("pgrep -a", "12 /app/llama-server -m /models/qwen3.8-27b/x.gguf"), *idle)
         self.assertNotEqual(repairs.hold(now=NOW)[0], "hold")
         repairs.run = FakeRun(("docker ps", "model-trial-llama ghcr.io/ggml-org/llama.cpp@sha256:0\n"))
         self.assertEqual(repairs.hold(now=NOW)[0], "hold")

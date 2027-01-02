@@ -5,7 +5,7 @@ metadata:
   name: ollama
   namespace: ollama
 spec:
-  replicas: 1
+  replicas: 0   # replaced by deploy/llamacpp, which needs the GPU (spec 25); removed next
   strategy:
     type: Recreate
   selector:

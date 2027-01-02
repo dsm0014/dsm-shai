@@ -1,5 +1,7 @@
 # deploy/ollama
 
+**Scaled to zero since 2027-01-01.** `deploy/llamacpp` serves the same model file faster (spec 25). The volume stays until 2027-01-31. To go back, revert the pull request that switched over.
+
 Ollama inference (spec 02). Single replica, `Recreate`, RTX 4080 via `RuntimeClass nvidia`, ClusterIP `ollama.ollama.svc:11434`.
 
 ## Models (pinned tags, never `latest`)
@@ -20,9 +22,6 @@ This part is planned to be replaced by llama.cpp if the model trial succeeds (sp
 - Flash attention on, KV cache `q4_0`, `NUM_PARALLEL=1`, `MAX_LOADED_MODELS=2`, `KEEP_ALIVE=10m`.
 - `ollama-preload` Job pulls the three models and warms them. Idempotent: a re-run with models present completes in seconds with no re-download.
 - `ollama-embed-pin` CronJob (every 5 min) re-pins the embedding model with `keep_alive: -1`. Needed because `/v1/embeddings` has no keep-alive parameter, so any embedding call resets the model to the default 10m.
-
-- **Free the GPU:** `scripts/gpu.sh off` unloads every model and keeps them out until `scripts/gpu.sh on`. The readiness probe fails while `/root/.ollama/gpu-off` exists on the volume, so no request reaches the server, and the Flux stage `inference` is not ready.
-- **Next server:** the trial in `specs/25-model-trial.md` found llama.cpp faster with the same model file. `deploy/llamacpp` is ready and not deployed.
 
 ## Decision: Qwen 3.8 27B (2026-12-31)
 

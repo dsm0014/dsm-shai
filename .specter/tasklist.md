@@ -18,9 +18,9 @@ Markers: `[needs-owner]` = needs the cluster, a second device, a decision or the
 
 **Can be done without you**
 
-- [~] **Model trial (L, spec 25):** Qwen4 35B on llama.cpp against today's model. Decides whether LiteLLM and Ollama go together.
+- [x] **Model trial (L, spec 25):** Qwen4 lost narrowly; llama.cpp replaces Ollama with the same model. Switched over 2027-01-01.
 - [x] **Back up the 1.x Hermes volumes (S):** `hermes-next-home` and `hermes-tasks-home` are in `scripts/backup.sh`. The restore drill reads every tag it finds, so it needed no change. Still to confirm: the first nightly run with them.
-- [ ] **Remove LiteLLM, then Ollama (L, spec 28 steps 3 and 4):** after the trial. Then test again whether cancelling a Hermes task stops the model.
+- [ ] **Remove LiteLLM and Ollama (M, spec 28 steps 3 and 4):** nothing calls them any more. Delete the folders, keys, rules and dashboards; keep the volumes until 2027-01-31.
 - [ ] **Remove Istio (L, spec 28 step 5):** the mesh off first, tested with `scripts/network-matrix.py`, then the uninstall. Last and alone.
 - [ ] **Memory part of the full test (S, spec 27):** `memory_round_trip()` in `scripts/healing/fulltest.py` asks an instance without memory. Tell the fact to the live Hermes, then set `FULLTEST_MEMORY=on`.
 - [ ] **Automatic repairs (XS, spec 27):** set `HEAL_MODE=auto` after a clean week in report-only mode.

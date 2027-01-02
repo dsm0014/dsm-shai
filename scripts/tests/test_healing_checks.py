@@ -80,8 +80,8 @@ class Flux(unittest.TestCase):
 class GpuOff(unittest.TestCase):
     """scripts/gpu.sh off (spec 25): the model server is not ready on purpose, and nothing may bring it back."""
     def judge(self, off):
-        items = [deployment("ollama", "ollama", ready=0), pod("ollama-abc-1", "ollama", ready=False), deployment("hermes", ready=0), pod("hermes-abc-1", ready=False)]
-        stages = [flux("inference", "health check failed", "False"), flux("apps", "health check failed", "False")]
+        items = [deployment("chat", "llamacpp", ready=0), pod("chat-abc-1", "llamacpp", ready=False), deployment("hermes", ready=0), pod("hermes-abc-1", ready=False)]
+        stages = [flux("llamacpp", "health check failed", "False"), flux("apps", "health check failed", "False")]
         with tempfile.TemporaryDirectory() as d, mock.patch.object(common, "STATE", d):
             if off:
                 pathlib.Path(d, "gpu-off").touch()
@@ -89,15 +89,15 @@ class GpuOff(unittest.TestCase):
 
     def test_freed_card_is_off_and_other_faults_still_count(self):
         r = self.judge(True)
-        self.assertEqual(r["service:ollama/ollama"], ("off", False))
-        self.assertEqual(r["flux:kustomization/inference"], ("off", False))
+        self.assertEqual(r["service:llamacpp/chat"], ("off", False))
+        self.assertEqual(r["flux:kustomization/llamacpp"], ("off", False))
         self.assertEqual(r["service:hermes/hermes"], ("broken", True))
         self.assertEqual(r["flux:kustomization/apps"], ("broken", True))
 
     def test_without_the_flag_it_is_a_fault(self):
         r = self.judge(False)
-        self.assertEqual(r["service:ollama/ollama"], ("broken", True))
-        self.assertEqual(r["flux:kustomization/inference"], ("broken", True))
+        self.assertEqual(r["service:llamacpp/chat"], ("broken", True))
+        self.assertEqual(r["flux:kustomization/llamacpp"], ("broken", True))
 
 
 class Mesh(unittest.TestCase):
@@ -152,9 +152,9 @@ class FromHermes(unittest.TestCase):
         scripts = []
         fake = lambda args, timeout=30, stdin=None: (scripts.append(stdin), (0, '{"http": {}, "stops": []}', ""))[1]
         with mock.patch.object(checks, "run", fake):
-            checks.check_from_hermes(self.items + [deployment("litellm", ns="litellm", ready=0)])
+            checks.check_from_hermes(self.items + [deployment("chat", ns="llamacpp", ready=0)])
         self.assertIn("openviking.openviking.svc", scripts[0])
-        self.assertNotIn("litellm.litellm.svc", scripts[0])
+        self.assertNotIn("chat.llamacpp.svc", scripts[0])
 
     def test_a_stop_file_is_shown_as_off(self):
         out, _ = self.ask({"http": {"openviking/openviking": 200}, "stops": ["claude-haiku/disabled"]})
@@ -179,21 +179,16 @@ class Model(unittest.TestCase):
         r = checks.judge_model("\n".join(self.line(*l) for l in lines), NOW)
         return r["status"], r["fix"]
 
-    def test_stuck_even_while_the_embedder_goes_on(self):
+    def test_stuck_even_while_a_later_task_ends(self):
         self.assertEqual(self.judge((1800, "slot launch_slot_: id 0 | task 77 | processing task, is_child = 0"), (1700, "slot x: id 0 | task 77 | n_gen = 10, tg = 40.0"),
                                     (300, "slot launch_slot_: id 0 | task 3 | processing task"), (299, "slot release: id 0 | task 3 | stop processing"),
-                                    (299, "srv update_slots: all slots are idle")), ("broken", "unload-model"))
+                                    (299, "srv update_slots: all slots are idle")), ("broken", "restart llamacpp/chat"))
 
     def test_long_reply_with_progress_is_fine(self):
         self.assertEqual(self.judge((1800, "slot launch_slot_: id 0 | task 77 | processing task"), (30, "slot x: id 0 | task 77 | n_gen = 900, tg = 40.0"))[0], "ok")
 
     def test_server_restart_ends_old_tasks(self):
-        self.assertEqual(self.judge((1800, "slot launch_slot_: id 0 | task 77 | processing task"), (1000, 'msg="llama-server started in 1.25 seconds"'))[0], "ok")
-
-    def test_every_call_fails(self):
-        bad = '[GIN] 2027/01/01 - 21:55:05 | 500 |    4.34s |      10.42.0.58 | POST     "/v1/chat/completions"'
-        self.assertEqual(self.judge((60, bad), (50, bad), (40, bad))[1], "unload-model")
-        self.assertEqual(self.judge((60, bad), (50, bad), (40, bad.replace("500", "200")))[0], "ok")
+        self.assertEqual(self.judge((1800, "slot launch_slot_: id 0 | task 77 | processing task"), (1000, "srv    load_model: loading model '/models/x.gguf'"))[0], "ok")
 
 
 class ModelLocalTime(Model):
