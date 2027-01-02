@@ -19,7 +19,7 @@ Markers: `[needs-owner]` = needs the cluster, a second device, a decision or the
 **Can be done without you**
 
 - [x] **Model trial (L, spec 25):** Qwen4 lost narrowly; llama.cpp replaces Ollama with the same model. Switched over 2027-01-01.
-- [x] **Back up the 1.x Hermes volumes (S):** `hermes-next-home` and `hermes-tasks-home` are in `scripts/backup.sh`. The restore drill reads every tag it finds, so it needed no change. Still to confirm: the first nightly run with them.
+- [x] **Back up the 1.x Hermes volumes (S):** `hermes-next-home` and `hermes-tasks-home` are in `scripts/backup.sh`. The restore drill reads every tag it finds, so it needed no change. Confirmed by the nightly run of 2027-01-02, here and off the PC.
 - [x] **Remove LiteLLM and Ollama (M, spec 28 steps 3 and 4):** done 2027-01-01. Cancelling a Hermes task now stops the model. The volumes stay until 2027-01-31.
 - [x] **Delete the unused LiteLLM keys (S):** done 2027-01-02. `litellm-key` in the Secrets of `hermes`, `hermes-tasks` and `openviking`, and the whole `hermes-next` Secret. Nothing reads them.
 - [ ] **Smaller image for the GPU exporter and the backup helper (S):** both still use the LiteLLM image, only for its Python, `sh` and `tar`.

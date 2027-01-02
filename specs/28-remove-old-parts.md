@@ -1,6 +1,6 @@
 # Spec 28 — Remove the Old Parts
 
-**Status:** IN PROGRESS
+**Status:** DONE (2027-01-02). The kept volumes are decided on after 2027-01-31.
 
 ## Purpose
 
@@ -34,7 +34,7 @@ Each part goes in its own pull request, so each can be put back by reverting one
 
 - [x] Tag `v1.0.0` and its release exist; the volumes are protected; the backups were read back and copied off the PC.
 - [x] Step 1 is live: no Open WebUI or ops pods, and `open-webui-data` still bound. 2027-01-01.
-- [ ] The nightly backup passes without Open WebUI.
+- [x] The nightly backup passes without the removed parts: 7 snapshots in 10 minutes, the same 7 off the PC, and every service back. 2027-01-02.
 - [x] Step 2 is live: nothing starts swarm work, and the first maintainer pass on the new code succeeded in all four repositories; the realm answers. 2027-01-01.
 - [x] Step 3 is live: Hermes, OpenViking and the delegated worker answer without LiteLLM. 2027-01-01.
 - [x] Step 4 is live: llama.cpp serves the same model, and `data-postgres-0` and `ollama-models` are still bound. 2027-01-01.
