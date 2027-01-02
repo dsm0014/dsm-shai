@@ -7,8 +7,10 @@ Who may call whom, as Kubernetes network policies (spec 28 step 5, live since 20
 
 | Service | Port | Callers |
 |---|---|---|
-| Ollama | 11434 | LiteLLM, the metrics exporter, the jobs in its own namespace |
-| LiteLLM | 4000 | OpenViking, the three Hermes instances, its own key job, Prometheus |
+| Chat model (llama.cpp) | 8080 | OpenViking, the three Hermes instances, the metrics exporter. Set in `deploy/llamacpp/networkpolicy.yaml` |
+| Embedding model (llama.cpp) | 8080 | OpenViking, the metrics exporter. Same file |
+| Ollama | 11434 | LiteLLM, the metrics exporter, the jobs in its own namespace. Scaled to zero |
+| LiteLLM | 4000 | its own key job, Prometheus. Its old callers are still listed, but their own rules no longer let them out to it |
 | LiteLLM's Postgres | 5432 | LiteLLM |
 | OpenViking | 1933 | `hermes`, `hermes-next`, the Claude Code relay, LiteLLM. Not `hermes-tasks`. |
 | Claude Code relay (`claude-gate`) | 8080 | no pod; only the PC itself |

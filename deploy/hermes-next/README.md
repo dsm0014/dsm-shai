@@ -39,9 +39,9 @@ Left behind on purpose: credentials, pairings, plugins, caches, and the swarm, m
 
 | Secret | Keys | Made by |
 |---|---|---|
-| `hermes-next` | `litellm-key` (alias `hermes-next`, model `chat` only) | in git, encrypted |
+| `hermes-next` | `litellm-key` (not used any more: llama.cpp has no keys) | in git, encrypted |
 | `hermes-private-openviking` | `openviking-key` of the account `hermes-private` (spec 24) | in git, encrypted |
-| `hermes-tasks` | `litellm-key` (alias `hermes-tasks`, model `chat` only), `api-key` | in git, encrypted |
+| `hermes-tasks` | `litellm-key` (not used any more), `api-key` | in git, encrypted |
 | `hermes-telegram` | `bot-token`, `user-id`, `changed` (the time of the last change) | the owner, below |
 
 The host reads the API key of `hermes-tasks` from `~/.config/dsm-shai/hermes-tasks.env` (mode 600, one line `HERMES_TASKS_API_KEY=...`). To write that file again on a PC with the age key, without showing the key:
@@ -50,8 +50,6 @@ The host reads the API key of `hermes-tasks` from `~/.config/dsm-shai/hermes-tas
 (umask 077; sops -d --extract '["stringData"]["api-key"]' deploy/secrets/hermes-tasks.sops.yaml \
   | sed 's/^/HERMES_TASKS_API_KEY=/' > ~/.config/dsm-shai/hermes-tasks.env)
 ```
-
-`deploy/litellm/key-reconcile/keys.json` holds the model allowlist. The LiteLLM keys themselves were made once with `/key/generate`; after a rebuild of the LiteLLM database, make them again with the values from the Secrets.
 
 ## Turn Telegram on
 
@@ -71,7 +69,7 @@ After the merge the container notices the Secret and restarts itself within abou
 
 ## Emergency commands
 
-`/status`, `/fix`, `/gpu off`, `/gpu on`, `/pause` and `/undo` use no model, and work while a task runs or Hermes is paused. **`/gpu off` and `/gpu on` do nothing yet:** they answer "not available yet" until spec 25 is built.
+`/status`, `/fix`, `/gpu off`, `/gpu on`, `/pause` and `/undo` use no model, and work while a task runs or Hermes is paused. `/gpu off` cuts a reply that is being written, and keeps the chat model out of the graphics card until `/gpu on`.
 
 ```mermaid
 flowchart LR
@@ -90,9 +88,9 @@ These commands act on the PC. Hermes's own pause is per instance: `/pause off` a
 
 Hermes's own versions of three commands stay reachable with an argument: `/pause off` lifts Hermes's own pause, `/undo 1` drops the last exchange, `/status full` shows the session.
 
-## Move to llama.cpp
+## The model
 
-The model address is one setting: `HERMES_MODEL_BASE_URL` in `kustomization.yaml`. Put the `/v1` address of llama-server there. The address must also be reachable: add its namespace and port to both rules in `networkpolicy.yaml`, and the service accounts `hermes-next` and `hermes-tasks` to that namespace's AuthorizationPolicy. `context_length` in `config.yaml` is 65536, which must not be more than the server's context per slot.
+The model address is one setting: `HERMES_MODEL_BASE_URL` in `kustomization.yaml`, the `/v1` address of `deploy/llamacpp`. A different address must also be allowed in both rules of `networkpolicy.yaml`, and in the rules of the server's own namespace. `context_length` in `config.yaml` is 65536, which must not be more than `-c` in `deploy/llamacpp/model.args`.
 
 ## Scheduled jobs and the task board
 

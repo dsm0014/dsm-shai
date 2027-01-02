@@ -1,8 +1,8 @@
-"""Reviewer calls of the repo maintainer. `chat` goes to LiteLLM with the hermes key; Haiku goes only through the spec 12 wrapper.
+"""Reviewer calls of the repo maintainer. `chat` goes to llama.cpp (deploy/llamacpp); Haiku goes only through the spec 12 wrapper.
 Content is untrusted: it is wrapped in delimiters and the marker is stripped from it."""
 import json, os, subprocess, time, urllib.request, urllib.error
 
-LITELLM = os.environ.get("SWARM_LITELLM_URL", "http://litellm.litellm.svc:4000/v1")
+LITELLM = os.environ.get("SWARM_LITELLM_URL", "http://chat.llamacpp.svc:8080/v1")
 HAIKU_BIN = os.environ.get("SWARM_HAIKU_BIN", "/opt/jobs/claude-haiku/claude-haiku.sh")
 MARK_OPEN, MARK_CLOSE = "<<<UNTRUSTED_CONTENT", "UNTRUSTED_CONTENT>>>"
 
@@ -24,7 +24,7 @@ def untrusted(label, text):
     return "%s %s\n%s\n%s" % (MARK_OPEN, label, text, MARK_CLOSE)
 
 
-CHAT_ATTEMPTS = 3      # a LiteLLM restart or a mesh gap lasts seconds: three tries, then the task fails as before
+CHAT_ATTEMPTS = 3      # a restart of the model server or a mesh gap lasts seconds: three tries, then the task fails as before
 CHAT_RETRY_SLEEP = 5  # seconds to wait after a failed attempt
 
 

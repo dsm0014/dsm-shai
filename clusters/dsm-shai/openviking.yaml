@@ -1,4 +1,4 @@
-# Stage 7 "openviking" (spec 03): context service. Needs LiteLLM for its embed and vision aliases, and its secrets.
+# Stage 7 "openviking" (spec 03): context service. Needs the chat and embedding servers, and its secrets.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
@@ -12,7 +12,7 @@ spec:
   timeout: 15m0s
   retryInterval: 2m0s
   dependsOn:
-    - name: litellm
+    - name: llamacpp
     - name: secrets
   sourceRef:
     kind: GitRepository

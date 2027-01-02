@@ -14,7 +14,7 @@ spec:
   retryInterval: 2m0s
   dependsOn:
     - name: hermes
-    - name: litellm
+    - name: llamacpp
     - name: openviking
     - name: secrets
     - name: egress

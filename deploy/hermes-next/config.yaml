@@ -3,10 +3,10 @@
 _config_version: 69                              # the 1.1.3 schema; without it every start would run all config migrations again
 
 model:
-  default: "chat"                                # LiteLLM alias -> Qwen 3.8 27B. llama-server answers to any name.
+  default: "chat"                                # Qwen 3.8 27B. llama-server answers to any name.
   provider: "custom"
-  base_url: "${HERMES_MODEL_BASE_URL}"           # THE model setting: HERMES_MODEL_BASE_URL in kustomization.yaml (see README, "Move to llama.cpp")
-  key_env: "LITELLM_KEY"                         # each instance has its own LiteLLM virtual key; llama.cpp without --api-key ignores it
+  base_url: "${HERMES_MODEL_BASE_URL}"           # THE model setting: HERMES_MODEL_BASE_URL in kustomization.yaml
+  key_env: "LITELLM_KEY"                         # the old LiteLLM key; llama.cpp ignores it
   context_length: 65536                          # the Hermes floor, and what the spec 25 trial targets; the live Hermes uses 98304
   streaming: false
 

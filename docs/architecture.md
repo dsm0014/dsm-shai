@@ -18,8 +18,8 @@ flowchart TB
             next["hermes-next<br/>(private chat)"]
             tasks["hermes-tasks<br/>(delegated work)"]
             ov["OpenViking<br/>(memory)"]
-            llm["LiteLLM<br/>+ Postgres"]
-            ollama["Ollama<br/>(GPU)"]
+            chat["llama.cpp chat<br/>(GPU)"]
+            embed["llama.cpp embed<br/>(CPU)"]
             squid["Squid<br/>(the way out)"]
             web["Grafana, realm"]
         end
@@ -31,8 +31,8 @@ flowchart TB
     browser --> gw --> web
     live --> ov
     next -- "own account" --> ov
-    live & next & tasks --> llm
-    ov --> llm --> ollama
+    live & next & tasks --> chat
+    ov --> chat & embed
     live & next & tasks --> squid --> net
     timers -. check, back up .-> k3s
 ```
@@ -50,17 +50,16 @@ Flux reads `main` every 10 minutes and applies it. `flux reconcile source git fl
 
 ## Models
 
-All local models share one GPU with 16 GB. Hermes calls them by alias, through LiteLLM.
+Two llama.cpp servers ([`deploy/llamacpp`](../deploy/llamacpp/README.md)). The chat model has the 16 GB GPU to itself.
 
-| Alias | Model | Notes |
+| Server | Model | Notes |
 |---|---|---|
-| `chat` | Qwen 3.8 27B, 3-bit | context 98304 tokens; about 46 tokens per second when measured at 65536; unloaded after 10 idle minutes |
-| `embed` | `nomic-embed-text` | always loaded, about 0.3 GB |
-| `vision` | `qwen2.5vl:3b` | loaded on demand, in place of the chat model |
+| `chat` | Qwen 3.8 27B, 3-bit | context 98304 tokens; writes 53 to 87 tokens per second; unloaded after 5 idle minutes |
+| `embed` | `nomic-embed-text` | on the CPU, always loaded, about 0.6 GB of RAM |
 
-One generation runs at a time, and LiteLLM refuses a third request to `chat`. A model of 30B or more does not fit as a dense model. Whether a mixture-of-experts model with part of its weights in RAM does better is being measured now (spec 25, not written up yet). Two cloud exceptions, both on the owner's Claude plan: Claude Code itself, and the Haiku wrapper in the live Hermes pod (spec 12).
+One reply is written at a time and the rest wait. Qwen4-35B-A3B was tried and lost narrowly ([spec 25](../specs/25-model-trial.md)). Nothing reads images any more: the only model for it went with Ollama, and nothing called it. Two cloud exceptions, both on the owner's Claude plan: Claude Code itself, and the Haiku wrapper in the live Hermes pod (spec 12).
 
-**Known fault:** cancelling a Hermes task does not stop the model. LiteLLM keeps its connection to Ollama, so the reply is generated to the end and holds the GPU (11 minutes in one case, 2027-01-01). To free it, restart the model server: `kubectl -n ollama rollout restart deploy/ollama --field-manager=flux-client-side-apply` (without that option Flux restarts it a second time).
+LiteLLM and Ollama are still installed, idle, until they are removed ([spec 28](../specs/28-remove-old-parts.md)).
 
 ## Network
 
@@ -72,7 +71,7 @@ One generation runs at a time, and LiteLLM refuses a third request to `chat`. A 
 
 Scripts check, Claude only diagnoses, and something outside the PC notices if all of it stops ([spec 27](../specs/27-healing-audits.md)).
 
-1. The **watchdog** runs every 5 minutes, without a model. It can restart a few services, unload the model and re-sync Flux, at most twice per fault. As installed it only reports; `HEAL_MODE=auto` turns repairs on.
+1. The **watchdog** runs every 5 minutes, without a model. It can restart a few services, the model server included, and re-sync Flux, at most twice per fault. As installed it only reports; `HEAL_MODE=auto` turns repairs on.
 2. **Audits and tests** run on their own timers: security, plan use, memory, a full test four times a day, and a monthly fire drill. They, and the watchdog, are listed in [`scripts/systemd/README.md`](../scripts/systemd/README.md).
 3. **Messages** go to Telegram: alerts, and a digest every morning. Until the owner sets up the bot, they go to a log file only.
 4. The **heartbeat** calls an outside monitor every minute. It is not set up yet.
@@ -87,7 +86,7 @@ Scripts check, Claude only diagnoses, and something outside the PC notices if al
 | LiteLLM keys and spend | volume `data-postgres-0` | yes, as a database dump |
 | Age key, Istio CA | Secrets | yes |
 | Private chat and delegated tasks | volumes `hermes-next-home`, `hermes-tasks-home` | yes |
-| Metrics, model files | volumes of Prometheus and Ollama | no, on purpose |
+| Metrics, model files | the Prometheus volume, `~/models` on the PC | no, on purpose: `scripts/fetch-models.sh` downloads the models again |
 | Open WebUI (removed) | volume `open-webui-data`, kept until 2027-01-31 | last one is tagged `v1.0.0` |
 
 Backups go to an encrypted restic repository on the C: drive and then to a private bucket. See [`restore.md`](restore.md).

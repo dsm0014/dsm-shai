@@ -43,11 +43,11 @@ class Split(unittest.TestCase):
         policies = code(HERE / "networkpolicy.yaml").split("\n---")
         tasks = [p for p in policies if "app.kubernetes.io/name: hermes-tasks" in p]
         self.assertEqual(len(tasks), 1)
-        self.assertEqual(self.names(r"kubernetes.io/metadata.name: ([\w-]+)", tasks[0]), {"kube-system", "litellm", "egress-proxy"})
+        self.assertEqual(self.names(r"kubernetes.io/metadata.name: ([\w-]+)", tasks[0]), {"kube-system", "llamacpp", "egress-proxy"})
         self.assertIn("ingress: []", tasks[0])
-        mesh = code(ROOT / "deploy/istio/policies/policies.yaml").split("\n---")
+        mesh = (code(ROOT / "deploy/istio/policies/policies.yaml") + "\n---" + code(ROOT / "deploy/llamacpp/mesh-policy.yaml")).split("\n---")
         allowed = [re.search(r"metadata: \{name: ([\w-]+)", p)[1] for p in mesh if "sa/hermes-tasks" in p]
-        self.assertEqual(allowed, ["litellm-gateway"])
+        self.assertEqual(allowed, ["litellm-gateway", "chat-callers"])
 
     def test_skill_talks_to_tasks_only(self):
         script = code(ROOT / ".claude/skills/ask-hermes/ask_hermes.py")

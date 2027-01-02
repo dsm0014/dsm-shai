@@ -11,7 +11,7 @@ A private AI server on one PC: k3s in WSL2, one NVIDIA RTX 4080, and everything 
 | **Hermes 1.1.3, private** (`hermes-next`) | The owner's private chat, with its own memory that nothing else reads ([spec 26](./specs/26-hermes-1x.md)). Waits for the Telegram bot. |
 | **Hermes 1.1.3, delegated** (`hermes-tasks`) | Does tasks that Claude Code hands over. No memory. |
 | **OpenViking** | The memory of the agents. |
-| **LiteLLM and Ollama** | The local models: Qwen 3.8 27B for chat, one small model for search and one for images. |
+| **llama.cpp** | The local models: Qwen 3.8 27B for chat on the graphics card, and a small one for search on the processor. |
 | **Repo maintainer** | Every 15 minutes, checks automated pull requests. It merges good ones in three other repositories and only comments in this one. |
 | **Watchdog, audits, digest** | Look for faults, repair a short list of them (off until `HEAL_MODE=auto`), and report ([spec 27](./specs/27-healing-audits.md)). |
 | **Backups** | Nightly, encrypted, to the C: drive and to a private bucket ([spec 23](./specs/23-safety-net.md)). |
@@ -20,7 +20,7 @@ A private AI server on one PC: k3s in WSL2, one NVIDIA RTX 4080, and everything 
 
 Hermes and everything in the cluster use local models, with one exception: the Haiku wrapper (spec 12). No Anthropic API key is used anywhere.
 
-Open WebUI, the swarm and two small helper services were removed on 2027-01-01. LiteLLM, Ollama and Istio are planned to go next ([spec 28](./specs/28-remove-old-parts.md)).
+Open WebUI, the swarm and two small helper services were removed on 2027-01-01. Nothing uses LiteLLM and Ollama any more; they go next, then Istio ([spec 28](./specs/28-remove-old-parts.md)).
 
 ## Use it
 
@@ -28,7 +28,7 @@ Open WebUI, the swarm and two small helper services were removed on 2027-01-01. 
 - **On the PC, in a browser:** `http://grafana.localhost` and `http://realm.localhost`.
 - **Is everything fine?** `bash scripts/heal.sh --check` looks at the whole system and changes nothing.
 - **Stop all autonomous work:** `bash scripts/pause-all.sh`. Put it back with `--resume`.
-- **Give the GPU to a game:** there is no command for it yet; `/gpu off` comes with spec 25. The chat model unloads by itself after 10 idle minutes.
+- **Give the GPU to a game:** `scripts/gpu.sh off`, and `scripts/gpu.sh on` afterwards (`/gpu off` and `/gpu on` in the Hermes chat). The chat model also unloads by itself after 5 idle minutes.
 - `make help` lists the other commands. `make test` runs every offline test.
 
 ## Undo a change

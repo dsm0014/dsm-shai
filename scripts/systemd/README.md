@@ -14,7 +14,7 @@ All of these are user services or timers, except the gateway forwarder. `systemc
 | `dsm-shai-canary.service` | always on | Scheduled jobs (fire drill) |
 | `tailscaled.service` | always on | Tailscale |
 | `gateway-forward.service` (system) | always on | Gateway loopback forwarder |
-| `ollama-forward.socket` | always on | not in this repository: it forwards 127.0.0.1:11434 to Ollama for a program that was removed on 2027-01-01. It goes with Ollama (spec 28 step 4). |
+| `ollama-forward.socket` | always on | not in this repository: it forwards 127.0.0.1:11434 to Ollama for a program that was removed on 2027-01-01. Ollama is off, so it leads nowhere; it goes with Ollama (spec 28 step 4). |
 
 # Backup schedule (systemd user timer)
 
@@ -34,7 +34,7 @@ After the local backup, `scripts/offsite.sh` copies the new snapshots to the buc
 
 The service path in `dsm-shai-backup.service` is absolute (`/mnt/c/Users/danth/Code/dsm-shai/...`). Edit it if the repository moves.
 
-During each run, Hermes, OpenViking and Grafana are scaled to zero for about 1 to 4 minutes each, then restored. Ollama and LiteLLM keep running.
+During each run, Hermes, OpenViking and Grafana are scaled to zero for about 1 to 4 minutes each, then restored. The models keep running.
 
 # Restore drill (systemd user timer, monthly)
 
@@ -76,7 +76,7 @@ python3 -I scripts/healing/watchdog.py --show        # the last result; --dry-ru
 echo HEAL_MODE=auto >> ~/.config/dsm-shai/healing.env      # bash scripts/heal.sh --mode shows the state
 ```
 
-- Repairs: restart one of the services listed in `RESTARTABLE` (`scripts/healing/checks.py`), restart the Remote Control or emergency-command service, unload the model, re-sync Flux. At most two per fault in six hours. Everything else is a message with the command to run.
+- Repairs: restart one of the services listed in `RESTARTABLE` (`scripts/healing/checks.py`), restart the Remote Control or emergency-command service, re-sync Flux. At most two per fault in six hours. Everything else is a message with the command to run.
 - Nothing is restarted while a backup or restore drill runs, in the first 15 minutes after the PC starts, or while a file in `~/.local/state/dsm-shai/holds/` is younger than 12 hours. Anyone who needs quiet (a model benchmark) creates one: `mkdir -p ~/.local/state/dsm-shai/holds && echo "why" > ~/.local/state/dsm-shai/holds/<name>`.
 - Every repair is logged in `~/.local/state/dsm-shai/heal.jsonl`.
 - If the watchdog stops, the heartbeat stops too, so the outside monitor notices. To retire the watchdog, disable the timer and remove `~/.local/state/dsm-shai/watchdog.json`.
@@ -141,7 +141,7 @@ ts serve status                                   # shows the https://<name>.ts.
 ```
 
 - Do not use `tailscale funnel`: it publishes to the internet.
-- **Limit the open ports.** In userspace mode, tailscaled forwards an incoming tailnet connection on any port to the same port on WSL's 127.0.0.1. Loopback-only services (Ollama on 11434, for example) are therefore reachable from your other tailnet devices. Restrict this node to port 443 in the tailnet access controls.
+- **Limit the open ports.** In userspace mode, tailscaled forwards an incoming tailnet connection on any port to the same port on WSL's 127.0.0.1. Loopback-only services are therefore reachable from your other tailnet devices. Restrict this node to port 443 in the tailnet access controls.
 
 # Claude Code Remote Control (user service, spec 24)
 

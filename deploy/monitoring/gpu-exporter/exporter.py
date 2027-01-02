@@ -1,6 +1,6 @@
-"""GPU and Ollama exporter (spec 06, nvidia-smi fallback; DCGM is not used on this WSL2 host).
+"""GPU and model exporter (spec 06, nvidia-smi fallback; DCGM is not used on this WSL2 host).
 
-Reads GPU state with nvidia-smi and loaded-model state from Ollama's /api/ps, and serves Prometheus text on :9400.
+Reads GPU state with nvidia-smi and the state of the llama.cpp servers, and serves Prometheus text on :9400.
 Stdlib only, so it runs in the LiteLLM image, which already has python3 and is pinned by digest.
 """
 import http.server
@@ -11,7 +11,7 @@ import threading
 import time
 import urllib.request
 
-OLLAMA = os.environ.get("OLLAMA_URL", "http://ollama.ollama.svc:11434")
+SERVERS = os.environ.get("MODEL_SERVERS", "chat=http://chat.llamacpp.svc:8080 embed=http://embed.llamacpp.svc:8080")
 INTERVAL = float(os.environ.get("SCRAPE_INTERVAL", "15"))
 GPU_FIELDS = "memory.used,memory.total,utilization.gpu,temperature.gpu,power.draw"
 
@@ -40,21 +40,17 @@ def gpu_lines():
     return lines
 
 
-def ollama_lines():
-    try:
-        with urllib.request.urlopen(OLLAMA + "/api/ps", timeout=10) as r:
-            data = json.load(r)
-    except Exception:
-        return ["ollama_up 0"]
-    lines = ["ollama_up 1", f"ollama_loaded_models {len(data.get('models', []))}"]
-    for m in data.get("models", []):
-        model = m.get("name", "unknown").replace('"', "")
-        lab = f'model="{model}"'
-        lines += [
-            f"ollama_model_vram_bytes{{{lab}}} {m.get('size_vram', 0)}",
-            f"ollama_model_size_bytes{{{lab}}} {m.get('size', 0)}",
-            f"ollama_model_context_length{{{lab}}} {m.get('context_length', 0)}",
-        ]
+def model_lines():
+    """Only GET /props: it does not wake a sleeping model. /slots does."""
+    lines = []
+    for name, url in (pair.split("=", 1) for pair in SERVERS.split()):
+        try:
+            with urllib.request.urlopen(url + "/props", timeout=10) as r:
+                loaded = not json.load(r).get("is_sleeping", False)
+        except Exception:
+            lines.append(f'model_server_up{{server="{name}"}} 0')
+            continue
+        lines += [f'model_server_up{{server="{name}"}} 1', f'model_loaded{{server="{name}"}} {int(loaded)}']
     return lines
 
 
@@ -62,7 +58,7 @@ def collect_loop():
     global _text
     while True:
         lines = []
-        for fn in (gpu_lines, ollama_lines):
+        for fn in (gpu_lines, model_lines):
             try:
                 lines += fn()
             except Exception as exc:  # keep serving even if one source fails

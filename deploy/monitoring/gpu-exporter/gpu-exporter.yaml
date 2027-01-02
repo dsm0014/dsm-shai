@@ -1,4 +1,4 @@
-# GPU and Ollama metrics exporter (spec 06 fallback for DCGM). Runs on the nvidia runtime to see the GPU.
+# GPU and model server metrics exporter (spec 06 fallback for DCGM). Runs on the nvidia runtime to see the GPU.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -46,8 +46,6 @@ spec:
               value: all
             - name: NVIDIA_DRIVER_CAPABILITIES
               value: utility
-            - name: OLLAMA_URL
-              value: http://ollama.ollama.svc:11434
             - name: SCRAPE_INTERVAL
               value: "15"
           resources:

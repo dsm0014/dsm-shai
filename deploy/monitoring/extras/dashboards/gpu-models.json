@@ -1,6 +1,6 @@
 {
-  "uid": "dsm-gpu-ollama",
-  "title": "GPU and Ollama",
+  "uid": "dsm-gpu-models",
+  "title": "GPU and models",
   "tags": [
     "dsm-shai"
   ],
@@ -94,7 +94,7 @@
     {
       "id": 3,
       "type": "stat",
-      "title": "Loaded Ollama models",
+      "title": "Chat model in GPU memory (1 = yes)",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -112,7 +112,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max(ollama_loaded_models)",
+          "expr": "max(model_loaded{server=\"chat\"})",
           "legendFormat": ""
         }
       ],
@@ -329,7 +329,7 @@
     {
       "id": 9,
       "type": "timeseries",
-      "title": "Ollama loaded-model VRAM",
+      "title": "Model servers up, and loaded",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -337,7 +337,7 @@
       "gridPos": {
         "x": 0,
         "y": 20,
-        "w": 12,
+        "w": 24,
         "h": 8
       },
       "targets": [
@@ -347,51 +347,22 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "ollama_model_vram_bytes",
-          "legendFormat": "{{model}}"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "bytes"
+          "expr": "model_server_up",
+          "legendFormat": "{{server}} up"
         },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom"
-        }
-      }
-    },
-    {
-      "id": 10,
-      "type": "timeseries",
-      "title": "LiteLLM requests per model (per 5m)",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 20,
-        "w": 12,
-        "h": 8
-      },
-      "targets": [
         {
-          "refId": "A",
+          "refId": "B",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (requested_model) (rate(litellm_proxy_total_requests_metric_total[5m]))",
-          "legendFormat": "{{requested_model}}"
+          "expr": "model_loaded",
+          "legendFormat": "{{server}} loaded"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "reqps"
+          "unit": "none"
         },
         "overrides": []
       },

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The approved repairs (spec 27): restart a service, unload the model, re-sync Flux. They never delete anything and never touch data, secrets,
+# The approved repairs (spec 27): restart a service, re-sync Flux. They never delete anything and never touch data, secrets,
 # permissions or network rules. A stuck job is reported with the command that clears it, because clearing it means deleting it.
 # Usage: scripts/heal.sh --now    check, repair every fault that has an approved repair, and say what was done (the /fix command)
 #        scripts/heal.sh --check  check and report only

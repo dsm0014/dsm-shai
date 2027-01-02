@@ -14,18 +14,19 @@ Each stage is a Flux `Kustomization` in `clusters/dsm-shai/`. A stage applies on
 | `monitoring` | `deploy/monitoring` | secrets |
 | `istio` | `deploy/istio` | monitoring |
 | `inference` | `deploy/ollama` | istio |
+| `llamacpp` | `deploy/llamacpp` | inference, istio |
 | `egress` | `deploy/istio/egress` (Squid) | platform, istio |
 | `ops` | `deploy/ops` (the canary) | platform, istio |
 | `litellm` | `deploy/litellm` | inference, istio |
-| `openviking` | `deploy/openviking` | litellm, secrets |
+| `openviking` | `deploy/openviking` | llamacpp, secrets |
 | `mesh-policies` | `deploy/istio/policies` | istio, litellm, openviking, inference |
-| `hermes` | `deploy/hermes` | litellm, openviking, secrets, egress |
-| `hermes-next` | `deploy/hermes-next` | hermes, litellm, openviking, secrets, egress, mesh-policies |
+| `hermes` | `deploy/hermes` | llamacpp, openviking, secrets, egress |
+| `hermes-next` | `deploy/hermes-next` | hermes, llamacpp, openviking, secrets, egress, mesh-policies |
 | `realm` | `deploy/realm` | hermes, mesh-policies |
 | `monitoring-extras` | `deploy/monitoring/extras` | monitoring, istio |
 | `gpu-exporter` | `deploy/monitoring/gpu-exporter` | monitoring, platform |
 
-That is 16 stages, plus `flux-system`, which applies this list. What runs on the PC outside the cluster (backup, watchdog, audits) is not managed by Flux; see `scripts/systemd/README.md`.
+That is 17 stages, plus `flux-system`, which applies this list. What runs on the PC outside the cluster (backup, watchdog, audits) is not managed by Flux; see `scripts/systemd/README.md`.
 
 ## Secrets
 

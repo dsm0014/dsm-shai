@@ -1,11 +1,11 @@
 # Hermes config (spec 04). The ConfigMap is the source of truth: an init container copies it into
-# HERMES_HOME (/opt/data) on every start. Keep context_length equal to OLLAMA_CONTEXT_LENGTH (spec 02).
+# HERMES_HOME (/opt/data) on every start. Keep context_length equal to -c in deploy/llamacpp/model.args.
 model:
-  default: "chat"                                # LiteLLM alias -> Qwen 3.8 27B (alias name stays "chat": Hermes tunes prompts by model name)
+  default: "chat"                                # Qwen 3.8 27B. llama.cpp answers to any name; it stays "chat" because Hermes tunes prompts by model name
   provider: "custom"                             # any OpenAI-compatible endpoint
-  base_url: "http://litellm.litellm.svc:4000/v1" # the only model route (no direct Ollama)
-  key_env: "LITELLM_HERMES_KEY"                  # env var holding the LiteLLM virtual key (hermes)
-  context_length: 98304                          # = OLLAMA_CONTEXT_LENGTH; Hermes floor is 64K
+  base_url: "http://chat.llamacpp.svc:8080/v1"  # llama.cpp (deploy/llamacpp), the only model route
+  key_env: "LITELLM_HERMES_KEY"                  # the old LiteLLM key; llama.cpp ignores it, the network policy decides who may call
+  context_length: 98304                          # = -c in deploy/llamacpp/model.args; Hermes floor is 64K
   streaming: false                               # kept off so that a rollback to ministral-3 works (its LiteLLM tool-call hook needs non-streamed replies)
 
 # Hermes drops a non-streamed model call after 90s by default and asks again. A long thinking reply from Qwen 3.8 takes longer,

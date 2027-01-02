@@ -8,9 +8,9 @@ resources:
   - nightly-alerts.yaml
   - maintainer-alerts.yaml
 configMapGenerator:
-  - name: dsm-dashboard-gpu-ollama
+  - name: dsm-dashboard-gpu-models
     files:
-      - dashboards/gpu-ollama.json
+      - dashboards/gpu-models.json
     options:
       labels: {grafana_dashboard: "1"}
   - name: dsm-dashboard-workloads-node
