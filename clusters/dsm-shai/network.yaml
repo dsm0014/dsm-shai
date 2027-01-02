@@ -1,0 +1,18 @@
+# Stage "network": which pod may call which (spec 28 step 5). Needs only the namespaces.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: network
+  namespace: flux-system
+spec:
+  interval: 10m0s
+  path: ./deploy/network
+  prune: true
+  wait: false
+  timeout: 5m0s
+  retryInterval: 2m0s
+  dependsOn:
+    - name: platform
+  sourceRef:
+    kind: GitRepository
+    name: flux-system

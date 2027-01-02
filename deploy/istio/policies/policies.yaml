@@ -165,6 +165,20 @@ spec:
       to:
         - operation: {ports: ["9090"]}
 ---
+# Grafana reads Prometheus. Without this rule every dashboard was empty (found 2027-01-01: connection reset).
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata: {name: prometheus-from-grafana, namespace: monitoring}
+spec:
+  selector:
+    matchLabels: {app.kubernetes.io/name: prometheus}
+  action: ALLOW
+  rules:
+    - from:
+        - source: {principals: ["cluster.local/ns/monitoring/sa/kube-prometheus-stack-grafana"]}
+      to:
+        - operation: {ports: ["9090"]}
+---
 # Grafana is reached only through the host-local ingress gateway (spec 06).
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy

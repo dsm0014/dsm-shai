@@ -5,6 +5,7 @@ kind: Kustomization
 resources:
   - flux-system
   - platform.yaml
+  - network.yaml
   - data.yaml
   - monitoring.yaml
   - istio.yaml
