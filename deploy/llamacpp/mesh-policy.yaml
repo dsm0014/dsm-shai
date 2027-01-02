@@ -1,0 +1,37 @@
+# The same callers by mesh identity (spec 08), for as long as Istio is there. Goes with Istio (spec 28 step 5).
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata: {name: deny-all, namespace: llamacpp}
+spec: {}
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata: {name: chat-callers, namespace: llamacpp}
+spec:
+  selector:
+    matchLabels: {app.kubernetes.io/name: chat}
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - "cluster.local/ns/openviking/sa/default"
+              - "cluster.local/ns/hermes/sa/hermes"
+              - "cluster.local/ns/hermes/sa/hermes-next"
+              - "cluster.local/ns/hermes/sa/hermes-tasks"
+      to:
+        - operation: {ports: ["8080"]}
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata: {name: embed-callers, namespace: llamacpp}
+spec:
+  selector:
+    matchLabels: {app.kubernetes.io/name: embed}
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals: ["cluster.local/ns/openviking/sa/default"]
+      to:
+        - operation: {ports: ["8080"]}
