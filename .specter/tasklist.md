@@ -2,30 +2,21 @@
 
 **As of 2027-01-01.** Only work still to do. Legend: `[ ]` not started, `[~]` started. Remove an item when it is done. Sizes: XS a few lines, S under an hour, M a session, L several sessions or needs you.
 
-Markers: `[swarm]` = queued for the Hermes swarm (small, one named file; a local model writes it and Haiku steps in after two closed attempts; the repo maintainer merges what it opens); `[swarm-skill]` = the same, but Haiku writes it from the first attempt (for tasks the local model failed, and for code); `[needs-owner]` = not for the swarm (needs the cluster, a second device, a decision, a change to the swarm's own code, or a file too large for a worker). Section S is the swarm queue; the maintainer's `auto_queue` may add `[swarm]` to short tasks that name one to three small existing files.
-
-## S. Swarm queue (small tasks the swarm does, one file each)
-
-The swarm takes the first eligible task in file order and skips a task whose title says "after X" while a task titled X is still open; the maintainer merges its pull request before the next starts. Only the edited file is in backticks. The worker sees only that file and the Haiku reviewer sees only the diff and the task, so each task states every fact the file needs. The two runbooks failed three local attempts on 2026-12-08 (the reviewer could not confirm the make targets and found a TODO line); they now go to Haiku with the facts written in.
+Markers: `[needs-owner]` = needs the cluster, a second device, a decision or the owner. The swarm is gone (spec 28 step 2), so nothing picks up tasks by itself.
 
 
 ## 0a. Left over from the realm rollout (2026-12-10)
 
 - [ ] [needs-owner] **Re-enrol the gpu-exporter (XS, needs you):** it sits at up=0 after a restart (not re-enrolled in the mesh), so the realm's river reads "GPU memory: unknown". Run `kubectl -n monitoring delete pod -l app.kubernetes.io/name=gpu-exporter`, then check that `up` for the exporter is 1 and the realm's river shows a level. The auto-mode classifier refused the delete for Claude.
-- [ ] [needs-owner] **Hand-off audit events (M, swarm code):** the realm draws a lane mark when the audit has `{"event":"handoff","from","to","ts"}` records; the swarm writes none, so none appear live. Have the swarm write one when a step moves from the local model to Haiku. The swarm may not edit its own code, so this is a `/do-spec` or hand change with offline tests.
-- [ ] [needs-owner] **Picker: "after X" matches its own title (XS, swarm code):** `pick_task.pick` skips a task while any open task's title starts with X, including the waiting task itself, so "Margin calculator tests (S, after Margin calculator)" could never run (etsy-fishing-shop, renamed 2026-12-10). Exclude the task's own line from `unfinished` and add a test.
 - [ ] [needs-owner] **Remove the leftover worktrees (XS):** `dsm-shai-realm-rollout`, `dsm-shai-realm-scrape` and `dsm-shai-realm-image-load` next to this checkout are merged; remove them with `git worktree remove`.
 
-## 0. Swarms (specs 12, 13, 14)
-
-Spec 13 is DONE (live-verified; the `swarm-example` cron entry is registered paused, resume it with `hermes cron resume 21b81355887d` when you want the nightly digest). Remaining:
+## 0. Hermes jobs (specs 11, 12, 16)
 
 - [ ] [needs-owner] **Remove the Ministral tool-call hook (S):** once Qwen 3.8 has run for a while without a rollback, delete `deploy/litellm/ministral_tools.py`, its config lines, mount and tests, and test Hermes with `streaming` on.
-- [~] **Spec 16 (repo maintainer):** deployed in `observe` mode as the CronJob `repo-maintainer` (every 30 minutes, comments once per PR head, never merges). To let it merge good swarm PRs, change `mode: observe` to `merge` (or `merge-and-run`) in `deploy/hermes/jobs/repo-maintainer/repos.yaml` in a reviewed PR; enable branch protection on `main` first. Open: a live merge-mode run, the CronJob's first scheduled pass, the `[needs-owner]` path live.
-- [ ] [needs-owner] **Nightly and swarm cron (S):** Hermes cron scripts cannot get `GITHUB_TOKEN` (stripped by design), so the paused `swarm-repo-work` and the nightly specter entries would fail with a 401 when resumed. Move them to CronJobs like the maintainer (see `deploy/hermes/maintainer-cronjob.yaml`).
+- [~] **Spec 16 (repo maintainer):** only observes in this repository and merges in the other three. Open: the `[needs-owner]` path live, and branch protection on `main` of `etsy-fishing-shop`.
+- [ ] [needs-owner] **Nightly cron (S):** Hermes cron scripts cannot get `GITHUB_TOKEN` (stripped by design), so the nightly specter entry would fail with a 401 when resumed. Move it to a CronJob like the maintainer (see `deploy/hermes/maintainer-cronjob.yaml`).
+- [ ] [needs-owner] **Two dead cron entries (XS):** the live Hermes still lists `swarm-example` and `swarm-repo-work`, both paused. Their scripts are gone. Remove them with `hermes cron remove <id>` in the pod, or leave them paused.
 - [ ] [needs-owner] **Close spec 12 (S, needs you):** the console check is confirmed (owner, 2026-11-19). Remaining: one `vision` request through LiteLLM with the Open WebUI key (I will not use the master key). Then set spec 12 DONE.
-- [~] **Spec 14 (autonomous repo work):** built, live-verified on this repo, cron entry registered paused. Open: flip `SWARM_REPO_WORK` to 1 in `swarm-env` when you want it unattended; check `skipped: pr open` and `make swarm-plan TASK=repo-work` live the next time a `[swarm]` task is queued; the rehearsal-repo run was skipped. Queue a task by adding `[swarm]` and a backticked file path (small files only, under 24000 characters).
-- [ ] [needs-owner] **Hermes-native replacements (M; from `docs/hermes-features-audit.md`):** replace the `register-cron.sh` generators for `swarm-example` and `swarm-template` with the documented `hermes cron create --script ... --no-agent --paused` command in `deploy/hermes/README.md`, and move the `digest.log` delivery to Hermes cron `deliver` to a chat platform once Discord (spec 15) exists. Keep the offline tests passing.
 
 ## 0b. Spec 15: Discord, swarm commands, Haiku web research
 

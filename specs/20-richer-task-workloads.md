@@ -4,6 +4,8 @@
 
 > Number 18 is still reserved for the proposed image-generation spec (`.specter/tasklist.md`, section 0c), which has no file yet.
 
+> **2027-01-01 (spec 28 step 2):** this spec builds on the swarm, which was removed. Do not build it as written.
+
 ## Purpose
 
 Let the swarm do work that is bigger than one prescriptive edit of one file, without giving up what makes it safe to leave running: one open pull request per repository, allowed paths, size caps, script-only verification, a maintainer review, and a Haiku that has no tools. Each capability below is small, separately switchable and added only after the one before it works live.

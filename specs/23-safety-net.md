@@ -33,7 +33,7 @@ One failed SSD must not take both the data and its backup, and a fault must reac
 | 10 `KubeJobFailed`: 5 `openviking-extraction-watch`, 3 `litellm-key-reconcile`, 2 `repo-maintainer` | **A real 11-day outage.** From the restart on 2026-12-11 01:30 until ztunnel was recreated on 2026-12-22 09:57, connections through the mesh were reset. The maintainer failed on all four repositories every 15 minutes (384 failures a day), and OpenViking lost about 354 memory extractions a day. The alerts fired and nobody was told | Delivery is the fix. Rule and Job lifetime for the leftovers |
 | 1 `KubeJobFailed`, `repo-maintainer` of 2026-12-24 | GitHub closed one connection; the next run passed | Rule and Job lifetime |
 | 2 `KubeJobFailed`, `ollama-embed-pin` | The runs of 2026-12-08 and 2026-12-09; logs are gone. The first was 3 minutes before a restart | Rule and Job lifetime |
-| `SwarmStale` | The swarm has no eligible task | Rule removed; `SwarmLastRunFailed` and `MaintainerStale` cover real faults |
+| `SwarmStale` | The swarm has no eligible task | Rule removed; `MaintainerStale` covers real faults (the swarm itself was removed in spec 28 step 2) |
 | `PrometheusNotConnectedToAlertmanagers` | Alertmanager was off | Alertmanager is on |
 | `Watchdog` | Always fires by design | Not sent |
 

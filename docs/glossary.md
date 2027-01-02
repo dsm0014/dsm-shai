@@ -1,26 +1,20 @@
 # Glossary
 
 - **ambient mesh**: Network layer that handles service-to-service traffic for the stack without per-app configuration.
-- **auto_queue**: Maintainer setting (per repository in repos.yaml) that lets a maintainer pull request add the [swarm] marker to short tasks naming one to three small existing files.
 - **Flux**: GitOps tool that reconciles cluster state from the repository.
 - **Haiku wrapper**: claude-haiku.sh, the only way to call Claude Haiku: through the Claude Code CLI on the owner's subscription, from the Hermes pod only, with a daily call cap and a disabled kill switch.
 - **Hermes**: The agent runtime this repository's specs and tasks are built around.
 - **LiteLLM**: Proxy that gives a single OpenAI-compatible interface across multiple LLM providers.
-- **merge**: Maintainer mode that merges swarm pull requests the reviewer approves and make test passes.
-- **merge-and-run**: Maintainer mode that merges like merge and then starts the next repo-work task.
+- **merge**: Maintainer mode that merges automated pull requests the reviewer approves and make test passes.
 - **[needs-owner]**: Label marking a task that is blocked until the repository owner makes a decision or provides access.
-- **observe**: Maintainer mode that only comments on swarm pull requests and never merges.
+- **observe**: Maintainer mode that only comments on automated pull requests and never merges.
 - **OpenViking**: Context and memory store used by agents to persist and retrieve working knowledge.
-- **orchestrator**: Agent that splits a larger task into steps, assigns them to workers, and collects results.
-- **realm**: The dsm-realm web page (namespace hermes, realm.localhost) that draws the swarm as villages, one per repository, and can send a few fixed commands through a spool the executor reads.
-- **repo maintainer**: The repo-maintainer CronJob (every 30 minutes) that reviews swarm pull requests with Haiku, runs make test, merges or closes them, and marks a task [needs-owner] after three closed attempts.
-- **repo-work**: Work performed directly against repository files, such as editing docs, code, or specs.
+- **realm**: The dsm-realm web page (namespace hermes, realm.localhost) that draws the automated work as villages, one per repository, and can send a few fixed commands through a spool the executor reads.
+- **repo maintainer**: The repo-maintainer CronJob (every 15 minutes) that reviews automated pull requests with Haiku, runs make test, merges or closes them, and marks a task [needs-owner] after three closed attempts.
 - **SOPS**: Mozilla tool for encrypting secrets in files so they can be stored in version control.
 - **Squid egress proxy**: Outbound proxy through which cluster or worker traffic to external hosts is routed and filtered.
-- **[swarm]**: Task-list marker: the swarm may pick this task; a local model writes the file and Haiku steps in after two closed attempts.
-- **swarm**: A set of workers coordinated by an orchestrator to complete a larger body of work in parallel.
-- **[swarm-skill]**: Task-list marker like [swarm], but Haiku writes the file from the first attempt; [swarm-skill:NAME] also gives Haiku a claude-specter skill's text as instructions.
-- **worker**: A single agent instance that executes one assigned step of a task.
+- **[swarm]**: Task-list marker for a small task that an automated worker may do. The maintainer's gates read it; nothing picks it up by itself since the swarm was removed (spec 28 step 2).
+- **swarm**: The removed engine (specs 13, 14 and 19) that did `[swarm]` tasks. The name lives on in the `swarm/` branch prefix, the `swarm` label and `SWARM_ALLOWED_REPOS`.
 
 ## Unlinked terms
 

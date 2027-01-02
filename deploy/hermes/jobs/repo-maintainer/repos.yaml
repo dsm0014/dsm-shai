@@ -1,7 +1,7 @@
 # The repositories this instance looks after (spec 16). A repo must ALSO be in MAINT_ALLOWED_REPOS and SWARM_ALLOWED_REPOS
 # (ConfigMap maintainer-env / swarm-env) or it is refused. Raise a mode only in a reviewed PR.
 dsm0014/dsm-shai:
-  mode: merge-and-run           # observe: comment only. merge: merge good swarm PRs. merge-and-run: also start the next repo-work task (owner decision 2026-11-20)
+  mode: observe                 # observe: comment only. merge: merge good automated PRs. Pull requests here are merged by the owner (spec 28 step 2)
   tasklist_path: .specter/tasklist.md
   branch_prefix: swarm/
   reviewer: haiku
@@ -9,11 +9,10 @@ dsm0014/dsm-shai:
   max_merges_per_day: 100       # also settable for every repo with MAINT_MAX_MERGES_PER_DAY (ConfigMap maintainer-env)
   max_attempts: 3
   merge_deploy: false
-  auto_queue: true              # a PR (label maintainer, merged by the owner) adds [swarm] to short tasks naming 1 to 3 small existing files
-# Added 2026-12-06. Both repos have their own .specter/tasklist.md with a [swarm] queue; the owner controls it by editing markers, so
-# auto_queue is off here. Same 100 a day cap as dsm-shai (owner decision 2026-12-06).
+# Added 2026-12-06. Both repos have their own .specter/tasklist.md with a [swarm] queue that the owner controls by
+# editing markers. At most 100 merges a day (owner decision 2026-12-06).
 dsm0014/dsm-realm:
-  mode: merge-and-run           # has make test (41 offline tests), which the maintainer runs on every PR head
+  mode: merge                   # has make test (41 offline tests), which the maintainer runs on every PR head
   tasklist_path: .specter/tasklist.md
   branch_prefix: swarm/
   reviewer: haiku
@@ -21,9 +20,8 @@ dsm0014/dsm-realm:
   max_merges_per_day: 100
   max_attempts: 3
   merge_deploy: false
-  auto_queue: false
 dsm0014/claude-specter:
-  mode: merge-and-run           # private; its first two queued tasks add scripts/check-skills.py and a Makefile test target, so later PRs are tested
+  mode: merge                   # private
   tasklist_path: .specter/tasklist.md
   branch_prefix: swarm/
   reviewer: haiku
@@ -31,12 +29,11 @@ dsm0014/claude-specter:
   max_merges_per_day: 100
   max_attempts: 3
   merge_deploy: false
-  auto_queue: false
   check_runs: false             # private repo, token has Metadata read only (check-runs return 403) and the repo has no CI; make test is still run on each PR head
 # Added 2026-12-07 (owner request). Private, no CI. Same 100 a day cap as the other repos; branch protection on main is not yet enabled,
 # so check that before the first merge-mode run.
 dsm0014/etsy-fishing-shop:
-  mode: merge-and-run
+  mode: merge
   tasklist_path: .specter/tasklist.md
   branch_prefix: swarm/
   reviewer: haiku
@@ -44,5 +41,4 @@ dsm0014/etsy-fishing-shop:
   max_merges_per_day: 100
   max_attempts: 3
   merge_deploy: false
-  auto_queue: false
   check_runs: false             # private repo, token has Metadata read only; the repo has no CI; make test is still run on each PR head

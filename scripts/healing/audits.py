@@ -23,7 +23,7 @@ HOME = os.path.expanduser("~")
 UNITS = os.path.join(HOME, ".config", "systemd", "user")
 PRIVATE_FILES = ("~/.config/dsm-shai/*.env", "~/.config/dsm-shai/*.json", "~/.config/restic/*", "~/.config/sops/age/*", "~/.claude/.credentials.json", "~/.ssh/*")
 BASELINE = "security-baseline.json"
-HAIKU_WARN = 300                                         # calls a day by the swarm in the live Hermes; its own hard cap is 1000
+HAIKU_WARN = 300                                         # calls a day through claude-haiku.sh in the live Hermes (the maintainer); its own hard cap is 1000
 LOOP = 3
 
 
@@ -150,7 +150,7 @@ def security():
 
 
 def haiku_calls():
-    """Today's Claude calls by the swarm inside the live Hermes, from its counter file, or None."""
+    """Today's Claude calls by the jobs inside the live Hermes, from its counter file, or None."""
     items = (checks.kube("-n", "hermes", "get", "pods") or {}).get("items")
     pod = checks.live_pod(items, "hermes", "hermes")
     if not pod:
@@ -196,9 +196,9 @@ def plan_use():
         bad.append("%d automated Claude process(es) outside the capped wrapper, process id %s" % (len(strangers), ", ".join(strangers[:5])))
     calls = haiku_calls()
     if calls is not None and calls > HAIKU_WARN:
-        bad.append("the swarm made %d Claude calls today" % calls)
+        bad.append("the jobs in the live Hermes made %d Claude calls today" % calls)
     n = claude_run.used(now)
-    text = "%d of %d automated Claude runs used today (%d in 7 days). Swarm calls in the live Hermes today: %s" % (
+    text = "%d of %d automated Claude runs used today (%d in 7 days). Calls by the live Hermes jobs today: %s" % (
         sum(n.values()), claude_run.CAP, sum(days.values()), "unknown" if calls is None else calls)
     return not bad, "Plan use: %s%s" % (text, "".join("\n- " + b for b in bad))
 

@@ -167,7 +167,7 @@ spec:
                 name: maintainer-env            # spec 16: MAINT_ALLOWED_REPOS and defaults (observe mode)
                 optional: true
             - configMapRef:
-                name: swarm-env                 # spec 13: SWARM_ALLOWED_REPOS (fail closed when empty) and SWARM_HAIKU_PARALLEL
+                name: swarm-env                 # SWARM_ALLOWED_REPOS, the second repo allowlist (fail closed when empty), and the daily Haiku cap
                 optional: true
           resources:
             requests:
@@ -189,10 +189,6 @@ spec:
             - name: claude-haiku-job
               mountPath: /opt/jobs/claude-haiku
               readOnly: true
-            - {name: swarm-job, mountPath: /opt/jobs/swarm, readOnly: true}
-            - {name: swarm-example-job, mountPath: /opt/jobs/swarm-example, readOnly: true}
-            - {name: swarm-template-job, mountPath: /opt/jobs/swarm-template, readOnly: true}
-            - {name: swarm-repo-work-job, mountPath: /opt/jobs/swarm-repo-work, readOnly: true}
             - {name: repo-maintainer-job, mountPath: /opt/jobs/repo-maintainer, readOnly: true}
             - {name: openviking-watch-job, mountPath: /opt/jobs/openviking-watch, readOnly: true}
         - name: metrics                         # spec 11: serves /opt/data/nightly-specter/metrics.prom on 9101, read-only
@@ -235,55 +231,19 @@ spec:
           configMap:
             name: hermes-claude-haiku
             defaultMode: 0555
-        - name: swarm-job                      # spec 13 engine, read-only; prompts are mapped into prompts/
-          configMap:
-            name: hermes-swarm
-            defaultMode: 0555
-            items:
-              - {key: swarm.py, path: swarm.py}
-              - {key: lib.py, path: lib.py}
-              - {key: route.py, path: route.py}
-              - {key: verifiers.py, path: verifiers.py}
-              - {key: workers.py, path: workers.py}
-              - {key: repo_work.py, path: repo_work.py}
-              - {key: pick_task.py, path: pick_task.py}
-              - {key: skills.py, path: skills.py}
-              - {key: run.sh, path: run.sh}
-              - {key: prompt-plan, path: prompts/plan.v1.txt}
-              - {key: prompt-worker, path: prompts/worker.v1.txt}
-        - name: swarm-example-job              # spec 13 example job (runnable instance of the template)
-          configMap:
-            name: hermes-swarm
-            defaultMode: 0555
-            items:
-              - {key: example-task, path: task.yaml}
-              - {key: example-run, path: run.sh}
-              - {key: example-register, path: register-cron.sh}
-        - name: repo-maintainer-job            # spec 16 repo maintainer (observe mode until a reviewed PR raises it)
+        - name: repo-maintainer-job            # spec 16 repo maintainer, for the manual make maint-* targets
           configMap:
             name: hermes-repo-maintainer
             defaultMode: 0555
             items:
               - {key: maintain.py, path: maintain.py}
+              - {key: lib.py, path: lib.py}
+              - {key: memory.py, path: memory.py}
+              - {key: rules.py, path: rules.py}
+              - {key: workers.py, path: workers.py}
               - {key: run.sh, path: run.sh}
               - {key: repos.yaml, path: repos.yaml}
               - {key: prompt-review, path: prompts/review.v1.txt}
-        - name: swarm-repo-work-job            # spec 14 autonomous repo work job (paused until SWARM_REPO_WORK=1)
-          configMap:
-            name: hermes-swarm
-            defaultMode: 0555
-            items:
-              - {key: repowork-task, path: task.yaml}
-              - {key: repowork-run, path: run.sh}
-              - {key: repowork-register, path: register-cron.sh}
-        - name: swarm-template-job             # spec 13 template for new jobs
-          configMap:
-            name: hermes-swarm
-            defaultMode: 0555
-            items:
-              - {key: template-task, path: task.example.yaml}
-              - {key: template-run, path: run.sh}
-              - {key: template-register, path: register-cron.sh}
         - name: nightly-jobs                   # spec 11 job scripts, read-only; prompts are mapped into prompts/
           configMap:
             name: hermes-nightly-specter

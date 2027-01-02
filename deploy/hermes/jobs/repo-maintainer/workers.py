@@ -1,4 +1,4 @@
-"""Worker calls (spec 13). `chat` goes to LiteLLM with the hermes key; Haiku goes only through the spec 12 wrapper.
+"""Reviewer calls of the repo maintainer. `chat` goes to LiteLLM with the hermes key; Haiku goes only through the spec 12 wrapper.
 Content is untrusted: it is wrapped in delimiters and the marker is stripped from it."""
 import json, os, subprocess, time, urllib.request, urllib.error
 
@@ -14,11 +14,7 @@ class WorkerError(Exception):
 
 
 class HaikuUnavailable(WorkerError):
-    """Disabled flag (4), daily cap (5) or not configured (3): not retryable, the task falls to `capped`."""
-
-
-class ChatBusy(WorkerError):
-    """LiteLLM answered 429 (its `chat` slots are full) and the caller asked not to wait: raised on the first 429, no retry."""
+    """Disabled flag (4), daily cap (5) or not configured (3): not retryable."""
 
 
 def untrusted(label, text):
@@ -38,17 +34,15 @@ def _retryable(code):
     return code is None or code == 429 or code >= 500
 
 
-def call_chat(prompt, timeout=300, json_mode=False, busy_raises=False):
-    """Return (text, usage_dict). Up to CHAT_ATTEMPTS tries, sleeping CHAT_RETRY_SLEEP seconds after each transient failure.
-    With busy_raises, the first 429 raises ChatBusy at once (no sleep, no retry) so the caller can send the call elsewhere;
-    connection errors and 5xx keep the retry behaviour."""
+def call_chat(prompt, timeout=300, json_mode=False):
+    """Return (text, usage_dict). Up to CHAT_ATTEMPTS tries, sleeping CHAT_RETRY_SLEEP seconds after each transient failure."""
     key = os.environ.get("LITELLM_HERMES_KEY", "")
     max_tokens = int(os.environ.get("SWARM_CHAT_MAX_TOKENS", "8000"))
-    # Thinking is off for swarm steps: with it on, Qwen 3.8 spent the whole token cap thinking on 5 of 26 replayed steps and returned nothing.
+    # Thinking is off: with it on, Qwen 3.8 spent the whole token cap thinking on 5 of 26 replayed steps and returned nothing.
     effort = os.environ.get("SWARM_CHAT_EFFORT", "none")
     payload = {"model": "chat", "messages": [{"role": "user", "content": prompt}], "max_tokens": max_tokens, "reasoning_effort": effort}
     if json_mode:
-        payload["response_format"] = {"type": "json_object"}  # the planner must return one JSON object
+        payload["response_format"] = {"type": "json_object"}  # the reviewer must return one JSON object
     body = json.dumps(payload).encode()
     req = urllib.request.Request(LITELLM + "/chat/completions", data=body,
                                  headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"})
@@ -57,8 +51,6 @@ def call_chat(prompt, timeout=300, json_mode=False, busy_raises=False):
             r = json.load(urllib.request.urlopen(req, timeout=timeout))
             break
         except urllib.error.HTTPError as e:
-            if e.code == 429 and busy_raises:
-                raise ChatBusy("chat HTTP 429 (slots full)", 429)
             err = WorkerError("chat HTTP %d" % e.code, e.code)
         except (urllib.error.URLError, OSError, ValueError) as e:
             err = WorkerError("chat unreachable: %s" % type(e).__name__)

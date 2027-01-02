@@ -27,7 +27,7 @@ PRIVATE = re.compile(r"hermes-next")
 FAULT_RE = re.compile(r"^[\w:./@-]{1,120}$")
 MAX_EVIDENCE, MAX_ANSWER, MAX_FILES, MAX_LINES = 60_000, 3000, 4, 120
 
-# The limits of env-health's Haiku suggestions (spec 16), on the whole change. Deny wins.
+# The limits that env-health had for its Haiku suggestions, on the whole change. Deny wins.
 EDIT_ALLOW = re.compile(r"^deploy/[A-Za-z0-9_./-]+\.yaml$")
 EDIT_DENY = re.compile(r"secret|rbac|polic|namespace|sops|flux|kustomiz|(^|/)\.\.?(/|$)", re.I)
 TEXT_DENY = re.compile(r"kind:\s*[\"']?(Secret|Role|ClusterRole|RoleBinding|ClusterRoleBinding|NetworkPolicy|AuthorizationPolicy|PeerAuthentication)\b"

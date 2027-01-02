@@ -90,16 +90,6 @@ python3 -I scripts/healing/job.py security           # the first run writes down
 - Jobs, except the digest, are skipped while autonomous work is paused; the full test and the drill also while a backup or a model trial runs. `python3 -I scripts/healing/job.py --list` shows the last run of each.
 - After a change that you made on purpose, `bash scripts/healing/accept-exposure.sh` accepts the new ports, services or proxy rules.
 
-# Swarm health check (systemd user timer, every 30 minutes)
-
-`dsm-shai-health.timer` runs `scripts/swarm-health.sh` at :00 and :30. It checks the swarm: the maintainer CronJob and its last run, repo-work failures, open swarm PRs, kill switches, GitHub reachability through Squid, and some of what the watchdog checks. **It repairs nothing any more.** Each run appends to `~/.local/state/dsm-shai/swarm-health.log`; the exit code is 0 when healthy, 1 when problems remain. It goes away with the swarm (phase 6).
-
-```sh
-cp scripts/systemd/dsm-shai-health.* ~/.config/systemd/user/
-systemctl --user daemon-reload
-systemctl --user enable --now dsm-shai-health.timer
-```
-
 # Gateway loopback forwarder (system service)
 
 The Istio ingress gateway is a k3s ServiceLB LoadBalancer, which works from WSL but not from a Windows browser: ServiceLB only adds iptables rules, and WSL2 forwards Windows `localhost` only to sockets listening in WSL. `gateway-forward.service` runs `scripts/gateway-forward.py`, which listens on 127.0.0.1:80 and [::1]:80 and forwards to the gateway's ClusterIP (10.43.178.34:80), so `http://realm.localhost`, `http://open-webui.localhost` and `http://grafana.localhost` work from Windows.

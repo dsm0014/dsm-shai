@@ -26,6 +26,7 @@ Each part goes in its own pull request, so each can be put back by reverting one
 - The canary stays in `ops`: the watchdog and the fire drill (spec 27) use it.
 - Checks, alerts, backups and repairs that name a part change in the same pull request as the part.
 - The live Hermes 0.23.1 is not removed here.
+- Step 2: the maintainer keeps only the rules it uses, beside its own code. It starts nothing, and in this repository it only observes. `/opt/data/swarm` stays on the volume. The watchdog took over what env-health alone checked: calls from Hermes through the mesh, and the stop files.
 
 ## Acceptance Criteria
 

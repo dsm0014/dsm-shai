@@ -1,4 +1,4 @@
-"""Cluster objects and a fake `run` for the healing tests (spec 27). The object builders come from env-health's tests."""
+"""Cluster objects and a fake `run` for the healing tests (spec 27). The object builders come from the tests of env-health, which the watchdog replaced."""
 import os
 import sys
 

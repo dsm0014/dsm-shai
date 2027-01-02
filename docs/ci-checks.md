@@ -1,6 +1,6 @@
 # CI checks
 
-`make test` runs `bash scripts/check-all.sh`, which runs every script named `scripts/check-*.sh` and `scripts/check-*.py` (each one runs even if an earlier one fails), then the offline unit tests for the LiteLLM, nightly specter, swarm, repo maintainer and Claude Haiku jobs. The repo maintainer runs `make test` in a fresh clone of every swarm pull request before it can merge, so a check that fails on the repository as it stands blocks every later pull request.
+`make test` runs `bash scripts/check-all.sh`, which runs every script named `scripts/check-*.sh` and `scripts/check-*.py` (each one runs even if an earlier one fails), then the offline unit tests for the LiteLLM, nightly specter, repo maintainer and Claude Haiku jobs. The repo maintainer runs `make test` in a fresh clone of every automated pull request before it can merge, so a check that fails on the repository as it stands blocks every later pull request.
 
 Run all checks with `make check`, or a subset with `make check CHECK=<part of a script name>`. Run one by hand from the repository root, for example `bash scripts/check-shebangs.sh` or `python3 -I scripts/check-json-valid.py`.
 
@@ -17,9 +17,8 @@ Run all checks with `make check`, or a subset with `make check CHECK=<part of a 
 | kustomize references | Every `.yaml`, `.yml`, `.json`, `.sh`, `.py`, `.txt` or `.md` file named in a tracked `kustomization.yaml` exists relative to that file's directory. |
 | makefile help | Every `.PHONY` target in the Makefile has a help comment, and every help target is listed in `.PHONY`. |
 | token patterns | No GitHub or Anthropic credential-shaped string appears in a tracked text file. |
-| task list lint | Each swarm task line in `.specter/tasklist.md` names 1 to 3 repository paths, none of them protected, has no owner-only marker in its tag, and does not sit under a heading that marks it as not yet approved. |
+| task list lint | Each `[swarm]` task line in `.specter/tasklist.md` names 1 to 3 repository paths, none of them protected, has no owner-only marker in its tag, and does not sit under a heading that marks it as not yet approved. |
 | spec consistency | Each `specs/NN-name.md` has a `**Status:**` line and an index row that agree, and a DONE spec has no unchecked box. It only warns (`WARN path: message`, exit 0) unless `STRICT=1` is set. |
-| swarm mounts | Every `.py` module in the `hermes-swarm` ConfigMap is listed in the explicit key lists that mount it in the Hermes Deployment and the repo-maintainer CronJob, so a new engine module cannot be an ImportError at runtime. |
 | sops | Every tracked `*.sops.yaml` is real SOPS ciphertext, and no plaintext key material appears in tracked files. |
 
 ## Adding a check

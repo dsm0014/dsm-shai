@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Enforces the task list rules in .specter/tasklist.md: each swarm task line names 1 to 3 repository paths and avoids protected paths, the owner-only marker in the tag, and headings that mark a task as not yet approved.
+# Enforces the task list rules in .specter/tasklist.md: each [swarm] task line (work for an automated worker) names 1 to 3 repository paths and avoids protected paths, the owner-only marker in the tag, and headings that mark a task as not yet approved.
 import os
 import re
 import sys
@@ -14,6 +14,7 @@ PROTECTED_PREFIXES = (
     ".github/",
     "ci/",
     "deploy/secrets/",
+    "deploy/hermes/jobs/repo-maintainer",
     "deploy/hermes/jobs/swarm",
     "deploy/hermes/jobs/claude-haiku",
 )

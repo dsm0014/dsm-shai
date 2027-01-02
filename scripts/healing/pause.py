@@ -5,7 +5,7 @@
   pause.py --status
 
 Stopped: new turns, schedules and the task board of every Hermes (Hermes's own emergency stop), delegated tasks that are already running (that
-stop does not touch them), running swarm and maintainer passes, running automated Claude runs, and, through paused.json, every later
+stop does not touch them), running maintainer passes, running automated Claude runs, and, through paused.json, every later
 audit, test, diagnosis and automatic repair. Not stopped: backups, the heartbeat, the watchdog's checks, alerts, your own Claude sessions.
 
 paused.json records what was already stopped before, so resuming never lifts a stop that somebody else had set. Exit 0 = done, 1 = a part failed.
@@ -24,9 +24,9 @@ from common import append_jsonl, read_json, run, write_json
 
 INSTANCES = ("hermes", "hermes-next", "hermes-tasks")
 PRIVATE = ("hermes-next",)
-WORK_CRONJOBS = ("repo-maintainer", "env-health")
+WORK_CRONJOBS = ("repo-maintainer",)
 MARK = "dsm pause-all"                                   # the reason text in Hermes's stop file: how we know that it is ours
-WORKERS = ["swarm.py", "maintain.py", "orchestrate.py", "envhealth.py", "claude-haiku.sh", "claude"]
+WORKERS = ["maintain.py", "orchestrate.py", "claude-haiku.sh", "claude"]
 
 # Runs inside a pod, with ORDER set in the line before it, and prints one JSON line.
 IN_POD = r'''
@@ -145,7 +145,7 @@ def pause():
     ended = end_claude_runs()
     found = cluster()
     if found is None:
-        bad.append("- the cluster does not answer, so Hermes, the swarm and the maintainer were NOT paused. Run /pause again when it is back.")
+        bad.append("- the cluster does not answer, so Hermes and the maintainer were NOT paused. Run /pause again when it is back.")
     else:
         for name, pod in found[0].items():
             answer = in_pod(pod, "hermes", do="pause", private=name in PRIVATE) if pod else None

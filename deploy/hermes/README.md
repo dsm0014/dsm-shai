@@ -194,109 +194,25 @@ The 9B model needs three things spelled out: the tool (`Use only your terminal t
 
 **GitHub from a task.** Reads of public data work through the Squid proxy with no token. Hermes strips `GITHUB_TOKEN` from the terminal tool's environment, so the same token is also set as `CHAT_GITHUB_TOKEN`: `git push` works, and pull requests are opened with curl against the REST API. Anyone who can chat with Hermes can use that token.
 
-## Swarm orchestration (spec 13)
-
-Haiku plans and merges, local `qwen3.5:9b` (alias `chat`) does the bounded steps, and scripts own routing, caps and verification. Engine: `deploy/hermes/jobs/swarm/` (mounted at `/opt/jobs/swarm`); example job `swarm-example` (daily repo digest); template `swarm-template`. State: `/opt/data/swarm/` (`audit.jsonl`, `digest.log`, `metrics.prom`, `runs/<id>/`, `locks/`).
-
-| Role | Who | Notes |
-|---|---|---|
-| Orchestrator | Haiku through `claude-haiku.sh` (`SWARM_ORCHESTRATOR=chat` makes it local) | Writes a plan of at most 12 steps; never edits files or runs commands |
-| Worker `normal` | `chat` through LiteLLM (`hermes` key) | At most 2 in flight (LiteLLM `max_parallel_requests: 2`); the scheduler queues, 429s are never used as flow control |
-| Worker `hard` or escalated | Haiku wrapper | At most `SWARM_HAIKU_PARALLEL` (default 2, must not exceed the wrapper's `CLAUDE_HAIKU_PARALLEL`) |
-
-**Routing** (`route.py`, no model input): `hard` goes to Haiku; `normal` goes to `chat`; after two local verifier failures a step goes to Haiku; with `SWARM_ORCHESTRATOR=chat` everything stays local. **Overflow (2026-12-10):** a `chat` call goes to Haiku at once when the swarm's two chat slots are taken or LiteLLM answers 429, unless `SWARM_ORCHESTRATOR=chat`; it counts as a Haiku call, obeys `max_haiku_calls` and the daily cap, and falls back to waiting for a local slot when Haiku is capped or unavailable. The audit entry has `overflow_calls` and the metrics `swarm_chat_overflow_total`. **Retry ladder:** same tier once, next tier once, then the task fails and uncommitted work is discarded. Only a non-LLM verifier result counts as success.
-
-**Caps** (any of them ends the run `capped`, never a retry loop): `max_steps`, `max_haiku_calls` (every wrapper call counts), `timeout_minutes`, the wrapper's daily cap (`CLAUDE_HAIKU_DAILY_CALLS`, shared with every Haiku caller), one run per task name (`skipped: locked`). Haiku tokens and cost are not metered on a subscription; the audit records calls and bytes (local token counts come from the LiteLLM `usage` field).
-
-**Fail closed:** a task's `repo` must be in `SWARM_ALLOWED_REPOS` (ConfigMap `swarm-env`, currently `dsm0014/dsm-shai`, `dsm0014/dsm-realm` and `dsm0014/claude-specter`); anything else, or an empty list, is refused with exit 2 before any call. Fetched content is wrapped in `UNTRUSTED_CONTENT` markers.
-
-**Local chat budget:** `SWARM_CHAT_MAX_TOKENS` (default 8000) caps each local call's output; the model thinks first, so a small cap can leave the reply empty.
-
-**Kill switches:** `make hermes-pause` (the `ESTOP` file), `touch /opt/data/swarm/disabled`, `touch /opt/data/claude-haiku/disabled` (stops every Haiku call; the run ends `capped`), `make swarm-stop`.
-
-**Task file** (restricted YAML: `key: value`, block lists, one nested map, JSON values):
-
-| Field | Meaning |
-|---|---|
-| `name`, `goal` | Required. The goal is what the orchestrator plans against |
-| `repo` | Target repo, checked against `SWARM_ALLOWED_REPOS` |
-| `source` | `{type: github_changes, commits, max_items}`: changed files of the latest commits become the inputs (public repo, unauthenticated, through the proxy) |
-| `allowed_paths` | Paths a diff-producing step may touch (`diff_allowed` verifier) |
-| `max_steps`, `max_haiku_calls`, `timeout_minutes` | The caps above |
-| `verifiers`, `min_chars`, `max_chars` | Extra verifiers for every step. Always on: `nonempty`, `no_secrets`, and `cites_inputs` for a step with inputs. Others: `json`, `diff_allowed` |
-
-**Make targets:** `swarm-preflight`, `swarm-plan TASK=<name>` (dry run: a scripted plan, no model call, spends nothing; a live run asks the orchestrator), `swarm-run TASK=<name>` (background, log at `/opt/data/swarm/<name>.log`; `SWARM_ORCHESTRATOR=chat` and `SWARM_HAIKU_PARALLEL=n` pass through; steps in flight per run default to 4, set by the task key `max_parallel_steps` or `SWARM_STEP_PARALLEL`, bounded by the local slots plus `SWARM_HAIKU_PARALLEL`, see spec 13), `swarm-status`, `swarm-stop`, `swarm-test` (offline).
-
-**New job from the template:** copy `deploy/hermes/jobs/swarm-template/` to `deploy/hermes/jobs/swarm-<name>/`, edit `task.yaml`, add its files to the `hermes-swarm` generator in `kustomization.yaml` and a volume and mount in `hermes.yaml` (same as `swarm-example`), add the repo to `SWARM_ALLOWED_REPOS`, test with `make swarm-plan TASK=swarm-<name>`, then `register-cron.sh <name>` (prints the paused `hermes cron create` command; `--apply` writes a wrapper into `/opt/data/scripts/`, which is the only place Hermes accepts a `--script` from, and runs it) and `hermes cron resume <id>` when ready.
-
 ## Repo maintainer (spec 16)
 
-### The loop at a glance
+Reviews open automated pull requests (branch prefix `swarm/`, label `swarm`) and merges the good ones where the repository's mode allows it. **It starts no work and queues none:** the swarm that wrote those pull requests was removed (spec 28 step 2). Job: `deploy/hermes/jobs/repo-maintainer/` (`maintain.py`, `rules.py` with the path and follow-up rules, `workers.py`, `memory.py`, `lib.py`, `repos.yaml`, `prompts/review.v1.txt`). **It never lets a model decide alone:** a merge needs every script gate **and** a `merge` verdict from Haiku.
 
-```mermaid
-flowchart LR
-    tl[".specter/tasklist.md<br/>[swarm] items"] --> pick["pick_task<br/>first eligible item"]
-    pick --> work["repo-work<br/>planner and workers edit files,<br/>make test, open a PR"]
-    work --> pr["swarm/ PR<br/>with an Evidence block"]
-    work -. follow-up tasks .-> tl
-    pr --> gates["maintainer gates<br/>diff, paths, fresh-clone tests"]
-    gates --> rev["Haiku review<br/>sees the maintainer's own test run"]
-    rev -->|merge| main["merged to main"]
-    rev -->|close| why["closed with a reason"]
-    why --> limit{"attempts at<br/>max_attempts?"}
-    limit -->|no| log["close comment becomes the<br/>decision log for the next attempt"]
-    log --> pick
-    limit -->|yes| demote["maintainer PR marks the task<br/>needs-owner, merged by the maintainer"]
-    demote --> tl
-    main --> tl
-```
+**Configure the repositories:** `deploy/hermes/jobs/repo-maintainer/repos.yaml` has one section per repository (`mode`, `tasklist_path`, `branch_prefix`, `reviewer`, `max_merges_per_run` (default 1), `max_merges_per_day` (default 100; `MAINT_MAX_MERGES_PER_DAY` and `MAINT_MAX_MERGES_PER_RUN` in ConfigMap `maintainer-env` set the default for every repository), `max_attempts`, `merge_deploy`); `MAINT_REPOS` (comma list) adds repositories with the defaults. A repository runs only if it is in **both** `MAINT_ALLOWED_REPOS` (ConfigMap `maintainer-env`) and `SWARM_ALLOWED_REPOS` (`swarm-env`); an unset list means nothing runs, and `MAINT_MODE=off` stops everything. To add a repository: a reviewed PR that adds it to `repos.yaml` and both allowlists.
 
-A Hermes job that does what the manual loop did: review the open swarm pull requests, merge the good ones, then start the next repo-work task. Job: `deploy/hermes/jobs/repo-maintainer/` (`maintain.py`, `repos.yaml`, `prompts/review.v1.txt`); it imports the swarm engine from `/opt/jobs/swarm`. **It never lets a model decide alone:** a merge needs every script gate **and** a `merge` verdict from Haiku.
+**Modes:** `observe` (the default: comments once per PR head, never merges or closes), `merge` (merges PRs that pass, closes failed ones). Any other value is refused. `dsm0014/dsm-shai` is in `observe`: the owner merges there. The other three are in `merge`. Raise a mode only in a reviewed PR; a manual `make maint-run` against a repository that is not in `observe` needs `CONFIRM=1`.
 
-**Configure the repositories:** `deploy/hermes/jobs/repo-maintainer/repos.yaml` has one section per repository (`mode`, `tasklist_path`, `branch_prefix`, `reviewer`, `max_merges_per_run` (default 1), `max_merges_per_day` (default 100; `MAINT_MAX_MERGES_PER_DAY` and `MAINT_MAX_MERGES_PER_RUN` in ConfigMap `maintainer-env` set the default for every repository), `max_attempts`, `merge_deploy`, `auto_queue`); `MAINT_REPOS` (comma list) adds repositories with the defaults. A repository runs only if it is in **both** `MAINT_ALLOWED_REPOS` (ConfigMap `maintainer-env`) and `SWARM_ALLOWED_REPOS` (`swarm-env`); an unset list means nothing runs, and `MAINT_MODE=off` stops everything. To add a repository: a reviewed PR that adds it to `repos.yaml` and both allowlists.
+**Candidates:** open PRs from branches starting with `branch_prefix` (default `swarm/`), opened by the token's own account, labelled `swarm`. **Gates (from the real diff and the API):** only the task's named files plus the task list; none of the forbidden paths (`rules.py`, the maintainer's own code among them); file and line caps; the task-list change removes exactly one unstarted `[swarm]` line and may add up to two follow-up `[swarm]` lines (each checked for format, 1 to 3 existing non-forbidden, non-deploy files; `followup_problem`); no verified `[x]` criterion becomes `[ ]`; no cut-down file (deletions far above additions); the head is not behind; the default branch's last check run is not red; the repository's test command passes in a fresh clone of the PR head; deploy-class paths need `[swarm-deploy]` and `merge_deploy: true`. Any failed review (a severe gate, a `close` verdict or a `fix` verdict) closes the PR with a comment and counts an attempt, because an automated pull request is not revised; after `max_attempts` the task is marked `[needs-owner]` through a PR. In `observe` mode it only comments. **Limits:** one merge per repository per run and 100 per day by default; the merge call refuses if the head moved since review. **Reviewer evidence:** the reviewer sees only the diff, so the maintainer gives it its own run: the test command's exit code and output tail from the fresh clone, plus any new `scripts/check-*` file run on its own, as untrusted data in the prompt. A PR is not closed for lack of a run when that run is shown.
 
-**Modes:** `observe` (the default: comments once per PR head, never merges or closes), `merge` (merges PRs that pass, closes failed ones), `merge-and-run` (also starts the next repo-work task when no swarm PR is open). Raise a mode only in a reviewed PR; a manual `make maint-run` against a repository that is not in `observe` needs `CONFIRM=1`.
-
-**Candidates:** open PRs from branches starting with `branch_prefix` (default `swarm/`), opened by the token's own account, labelled `swarm`. **Gates (from the real diff and the API):** only the task's named files plus the task list; none of the forbidden paths; file and line caps; the task-list change removes exactly one unstarted `[swarm]` line and may add up to two follow-up `[swarm]` lines (each checked for format, 1 to 3 existing non-forbidden, non-deploy files; `followup_problem`); no verified `[x]` criterion becomes `[ ]`; no cut-down file (deletions far above additions); the head is not behind; the default branch's last check run is not red; the repository's test command passes in a fresh clone of the PR head; deploy-class paths need `[swarm-deploy]` and `merge_deploy: true`. Any failed review (a severe gate, a `close` verdict or a `fix` verdict) closes the PR with a comment and counts an attempt, because the swarm cannot revise a pull request and an open one blocks the queue; the task is then retried, and after `max_attempts` it is marked `[needs-owner]` through a PR. In `observe` mode it only comments. **Limits:** one merge per repository per run and 8 per day by default; the merge call refuses if the head moved since review. **Reviewer evidence:** the reviewer sees only the diff, so the maintainer gives it its own run: the test command's exit code and output tail from the fresh clone, plus any new `scripts/check-*` file run on its own, as untrusted data in the prompt. A PR is not closed for lack of a run when that run is shown.
-
-**`auto_queue`** (off by default) opens a PR labelled `maintainer` that adds `[swarm]` to the first short task naming 1 to 3 existing files under the worker size cap. The maintainer opens two kinds of task-list PR and merges both itself when its gate passes: an escalation that marks a failing task `[needs-owner]` after `max_attempts` (`demotion_only`: one line, `[swarm]` to `[needs-owner]`, nothing else), and an `auto_queue` PR that adds `[swarm]` to one short task (`queue_only`: one line, the named 1 to 3 files must exist on the default branch and must not be forbidden or deploy-class paths). Any other task-list change waits for the owner.
+**Its own pull requests.** After `max_attempts` closed attempts it opens a pull request that marks the task `[needs-owner]`, and merges that one itself when it changes exactly that tag on one line (`demotion_only`). Any other task-list change waits for the owner.
 
 **`check_runs`** (on by default) makes the maintainer refuse a PR whose head, or a default branch, has a failed check run. Set it to `false` for a repo where the token cannot read check runs (a private repo whose fine-grained token has only Metadata read gets HTTP 403, which fails every pass) or that has no CI. The maintainer's own `make test` run on each PR head still gates the merge. `dsm0014/claude-specter` is set to `false`.
 
-**Who does the work on each attempt.** The first two attempts at a task use the local worker. If both are closed, the third attempt is written by Haiku (`SWARM_HAIKU_AFTER`, default 2; the engine marks the steps `hard`, which `route.py` sends to Haiku, and the digest says "Haiku is the worker"). `max_attempts` is 3 so that the Haiku attempt happens before the task is marked `[needs-owner]`. With `SWARM_ORCHESTRATOR=chat` nothing escalates. The reviewer can end this early: when its verdict has `"needs_owner": true` (no worker could finish the task from the repository alone: it needs a decision, a credential, a machine or facts that are not there) the maintainer opens the `[needs-owner]` demotion at the first close instead of retrying.
+**Early end.** When its verdict has `"needs_owner": true` (no worker could finish the task from the repository alone: it needs a decision, a credential, a machine or facts that are not there) the maintainer opens the `[needs-owner]` demotion at the first close instead of retrying.
 
 **Run:** `make maint-preflight`, `make maint-plan` (every gate and verdict, no write), `make maint-run [REPO=owner/name] [CONFIRM=1]`, `make maint-status`, `make maint-stop`, `make maint-suspend` / `make maint-resume`, `make maint-test`. **Scheduling:** a Kubernetes CronJob `repo-maintainer` in namespace `hermes` (`deploy/hermes/maintainer-cronjob.yaml`, every 15 minutes, one pass at a time), **not** a Hermes cron entry: Hermes strips `GITHUB_TOKEN` and the other tier-1 secrets from cron script environments and refuses to pass them through (found 2026-11-20 as a 401), so the token lives in the CronJob pod's own environment and the agent's terminal never sees it. The pod carries the hermes labels and ServiceAccount, so the same NetworkPolicy and mesh policy apply, and it shares the `hermes-home` volume for state and kill switches. Kill switches: `make maint-suspend` (stops new passes), `make hermes-pause` (the `ESTOP` file), `/opt/data/maintainer/disabled`, `/opt/data/claude-haiku/disabled`, `MAINT_MODE=off`. **Undo a merge:** `maintain.py revert owner/name <pr>` opens a revert PR (never merges it). State: `/opt/data/maintainer/` (`audit.jsonl`, `digest.log`, `metrics.prom`, `attempts.json`, `verdicts.json`). Metrics `maintainer_last_success_timestamp`, `maintainer_last_run_status`, `maintainer_merges_total`, `maintainer_closed_total`.
 
 **Branch protection:** for any repository where the job runs in `merge` mode, enable branch protection on the default branch (required status checks at least), so a merge by the token still has to pass CI.
-
-## Autonomous repo work (spec 14)
-
-The swarm can work through the target repo's task list and open pull requests. **It never merges.** Job: `deploy/hermes/jobs/swarm-repo-work/` (task `repo-work`); code: `pick_task.py` and `repo_work.py` next to the swarm engine.
-
-**Queue a task:** in `.specter/tasklist.md` put `[swarm]` after the checkbox and name the files in backticks: `- [ ] [swarm] Add a make hermes-task example to `deploy/hermes/README.md``. Unqueue it by deleting the marker. Never picked: unmarked items, `[~]` started items, `[needs-owner]`, and anything under "Needs you at the machine", "Proposed, not decided" or "Not planned". Items with no file list are skipped with a digest line. `[swarm-deploy]` is required for manifests (`deploy/**/*.yaml`), mesh and egress config; those PRs get the `needs-careful-review` label.
-
-**Skill tasks (spec 19).** Mark a task `[swarm-skill]` or `[swarm-skill:<name>]` instead of `[swarm]` and it goes straight to Haiku: the planner and every file step, from the first attempt, never the local model (the local-then-Haiku ladder is for plain `[swarm]` tasks). The name picks one of the owner's Claude Code skills from the skills repo (`SWARM_SKILLS_REPO` in `swarm-env`, `dsm0014/claude-specter`), for example `- [ ] [swarm-skill:new-spec] **Spec for X:** write `specs/12-x.md` ...`. Everything else about the task is the same as for `[swarm]`: backticked paths are the only files it may touch, the same caps, forbidden paths, tests and maintainer review, one PR at a time, never merged by the job.
-
-A skill is **not run**. Haiku has no tools (spec 12), and skills such as `/do-spec` use Bash, git worktrees and subagents. The engine reads `.claude/skills/<name>/SKILL.md` (and the skill's fan-out prompts under `.claude/agents/specter/<name>/`) from a read-only cache under `/opt/data/specter-skills`, hands the text to Haiku as delimited instructions for the content it writes, and does the cloning, branching, committing and PR itself. The cache is refreshed when older than `SWARM_SKILLS_MAX_AGE` (3600 s) using the pod's existing git credentials; a failed refresh uses the old cache, and with no cache the task is skipped with a digest line and the queue moves on. A skill over `SWARM_SKILL_MAX_CHARS` (12000) is refused. With `SWARM_ORCHESTRATOR=chat` (local only) skill tasks are skipped. `make swarm-skills-sync` refreshes the cache and `make swarm-skills-sync SKILL=new-spec` checks that one skill loads. The audit entry records `skill` and `skill_sha`, and the PR body names them. A skill task may use up to `SWARM_SKILL_MAX_HAIKU` (14) Haiku calls.
-
-**Retries.** A worker that is given a task again sees what went wrong last time, as untrusted text in its step instruction: the maintainer's close comment on the latest closed, unmerged PR for that task (`last_attempt_decision`), and the reason the latest run gave when it stopped before opening a PR, such as which check failed in the engine's own tests (`last_failed_run_reason`, from the audit log). Both are bounded. Demoting a task to `[needs-owner]` changes only the leading tag (`demote_line`), so a task that mentions the markers in its description keeps that text.
-
-**Guards (fail closed):** `SWARM_REPO_WORK=1` (ConfigMap `swarm-env`, default `0`), the repo in `SWARM_ALLOWED_REPOS`, no open PR from a `swarm/` branch (one at a time; there is no per-day limit), one PR per run, at most `SWARM_MAX_FILES` (6) files and `SWARM_MAX_LINES` (300) changed lines, a file larger than `SWARM_MAX_FILE_CHARS` (24000, what a worker can see whole) is refused, a rewrite that deletes more than `SWARM_MAX_DELETE_PCT` (50) percent of a file fails, and the new file must keep at least `SWARM_MIN_KEEP_PCT` (70) percent of the old file's size (a 70 line document came back as 3 lines in the second live run; PR closed) (the first live run turned a 340 line README into 38 lines; PR closed, never merged), and the kill switches of the swarm. Never editable: `.github/`, `ci/`, `deploy/secrets/`, `*.sops.yaml`, `CLAUDE.md`, `deploy/hermes/jobs/swarm*`, `deploy/hermes/jobs/claude-haiku`. Workers have no token and no shell: the script clones through the proxy, writes the files a worker returns, runs `make test` (and `scripts/check-sops.sh`), commits, pushes branch `swarm/<date>-<slug>` and opens the PR through the REST API. A failure deletes the work directory and pushes nothing. Before it opens the PR, the engine records what it ran in that clone (the test command's exit code and output tail, and any new `scripts/check-*` file run on its own from the repository root) and puts it in the PR body as an Evidence block, because the maintainer reviews the PR text and closed attempts that showed no run.
-
-**Run:** `make swarm-plan TASK=repo-work` (dry run: the picked task, derived `allowed_paths` and a scripted plan; no worker call, clone, push or PR), `make swarm-run TASK=repo-work`, `make swarm-status`. Register the cron entry paused with `register-cron.sh repo-work --apply`.
-
-### Why repo-work runs failed (audit, 2026-11-19 to 2026-11-26)
-
-The digest said only `step s1 failed its verifier` for 26 runs. The audit log keeps each step's reasons (never the model's text), and they were not one problem:
-
-| Cause | Count | Status |
-|---|---|---|
-| `haiku wrapper exit 124` (the wrapper's 120 s timeout) | 38 timeouts in 23 runs, all on 2026-11-20 and 11-21 | Not reproduced. Every task on those two days edited `docs/architecture.md`, so the file looks like the cause but is not: a whole-file rewrite of the 14 KB version through the wrapper takes 16 s now. It was transient (Haiku or API latency) and has not recurred. |
-| `keeps_size`: the worker returned under 70% of the file | 11 | The guard working as designed: the step is retried, then escalated. |
-| `cites_inputs`: the output does not mention its input path | 3 | A bug, fixed. That verifier suits a summary, and a file-writing step returns a whole file that need not name itself, so it is no longer applied when `file_block` is in the step's verifiers. |
-| `file_block`: no fenced file block | 4 steps in 2 runs (11-25, 11-26) | The worker answered without a fenced block. A guard now rejects a JSON object returned in place of a file (PR 187). Whether every case was that is not established. |
-
-Failures that ended in `tests failed (exit 2)` (11) had their own causes: a bash body written into a `.py` file, and checks that read the task's own text as a violation. The message now carries the last lines of the test output, and a failed step's message now carries its last verifier reason, so the digest says what failed.
 
 ## Claude Haiku through the Claude Code CLI (spec 12)
 
@@ -319,7 +235,7 @@ Haiku runs on your Claude subscription, not the API. No API key exists anywhere;
 
 ## Discord (spec 15, not built)
 
-The gateway the pod already runs has a Discord adapter. The design (owner-only allowlist, swarm `quick_commands`, a digest cron that posts results, `discord_admin` off) and the open questions are in `specs/15-hermes-discord.md`. The egress for it is in place (restricted listener allows the Discord hosts); the secret, config and `swarm-chat.sh` are not.
+The gateway the pod already runs has a Discord adapter. The design (owner-only allowlist, `quick_commands`, a digest cron that posts results, `discord_admin` off) and the open questions are in `specs/15-hermes-discord.md`. The egress for it is in place (restricted listener allows the Discord hosts); the secret, config and `swarm-chat.sh` are not.
 
 ## Shared memory plugin (spec 24, 2027-01-01)
 
@@ -335,7 +251,7 @@ Why: the Hermes state database and the OpenViking memory store showed that most 
 
 - **`SOUL.md`** (`deploy/hermes/SOUL.md`, ConfigMap `hermes-config`) is copied to `/opt/data/SOUL.md` by `seed-config` on every start. The repo is the source of truth; edits made inside the pod are overwritten on restart. It keeps the original text and adds three rules: use only the tools you were given, save a durable memory once with `remember`, and follow `repo-review` for repository status.
 - **Custom skills** (`deploy/hermes/skills/`, ConfigMap `hermes-skills`) are copied to `/opt/data/skills/custom/` on every start:
-  - `repo-review`: fixed checks (open pull requests, recent merges, tasklist counts, swarm digest) for "review the repo" requests. It uses the `GITHUB_TOKEN` environment variable, never prints it, and does not use web search.
+  - `repo-review`: fixed checks (open pull requests, recent merges, tasklist counts, maintainer digest) for "review the repo" requests. It uses the `GITHUB_TOKEN` environment variable, never prints it, and does not use web search.
   - `openviking-memory`: the OpenViking tools Hermes has, when to save, the `search` rule (`detail` needs `mode=context`), and what the common errors mean.
 - **`search` is exposed** in `tools.mcp_servers.openviking.tools.include`. Test it on the current model (`ministral-3:14b`) before relying on it. If it still fails, remove `search` from `include` (the skill stays as a reference).
 - **OpenViking link watch**: `deploy/hermes/jobs/openviking-watch/` (`watch.py`, `register-cron.sh`). It reads the gateway log since its last run, counts MCP parks of the `openviking` server, and checks `/health`. It prints one line per problem and nothing when all is well. Register it paused, then resume after a clean run:

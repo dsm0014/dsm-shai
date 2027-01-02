@@ -70,7 +70,7 @@ class TestGoodPassesAndForeign(GateCase):
 
 class TestForbiddenPaths(GateCase):
     def test_each_forbidden_path_fails(self):
-        for path in (".github/x.yml", "deploy/secrets/a.sops.yaml", "CLAUDE.md", "deploy/hermes/jobs/swarm/swarm.py",
+        for path in (".github/x.yml", "deploy/secrets/a.sops.yaml", "CLAUDE.md", "deploy/hermes/jobs/repo-maintainer/maintain.py",
                      "deploy/hermes/jobs/claude-haiku/claude-haiku.sh", "ci/pipeline.sh", "docs/.sops.yaml"):
             with self.subTest(path=path):
                 got, _, fails = cats(good_files() + [f(path, 1, 0)])

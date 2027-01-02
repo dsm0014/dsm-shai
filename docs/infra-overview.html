@@ -109,7 +109,7 @@
     <div class="nodes">
       <div class="node partial"><h3>Istio ingress gateway <span class="tag partial">PARTIAL</span></h3><p>Single entry point; Traefik disabled</p></div>
       <div class="node partial"><h3>Open WebUI <span class="tag partial">PARTIAL</span></h3><p>namespace <code>open-webui</code>; egress: LiteLLM + DNS</p></div>
-      <div class="node partial"><h3>Hermes Agent <span class="tag partial">PARTIAL</span></h3><p>namespace <code>hermes</code>; local 9B chat + Haiku wrapper; swarm engine built (13)</p></div>
+      <div class="node partial"><h3>Hermes Agent <span class="tag partial">PARTIAL</span></h3><p>namespace <code>hermes</code>; local 9B chat + Haiku wrapper</p></div>
       <div class="node done"><h3>OpenViking <span class="tag done">DONE</span></h3><p>namespace <code>openviking</code>; agent context and memory DB</p></div>
     </div>
   </div>
@@ -155,7 +155,7 @@
 <h2>Hermes egress: the only way out of the cluster</h2>
 <div class="panel">
   <div class="egress">
-    <div class="box"><b>hermes pod</b>Agent, Haiku wrapper, swarm jobs. Default-deny NetworkPolicy.</div>
+    <div class="box"><b>hermes pod</b>Agent, Haiku wrapper, maintainer. Default-deny NetworkPolicy.</div>
     <div class="arr">→<br><span style="font-size:11px">Squid</span></div>
     <div class="box"><b>egress-proxy (Squid)</b>
       <div style="margin-top:6px"><span class="tag done">:3128 restricted</span> allowlist of hosts</div>
@@ -180,7 +180,7 @@
   <div class="spec done"><div class="n">03</div><div class="t">OpenViking Context</div><span class="tag done">DONE</span></div>
   <div class="spec prog"><div class="n">01</div><div class="t">Platform Foundation</div><span class="tag prog">IN PROGRESS</span><div class="sub" style="font-size:12px;margin-top:6px">restart test, idempotent rerun, bootstrap doc</div></div>
   <div class="spec prog"><div class="n">12</div><div class="t">Claude Haiku via CLI</div><span class="tag prog">IN PROGRESS</span><div class="sub" style="font-size:12px;margin-top:6px">live and verified; console usage check and vision check open</div></div>
-  <div class="spec prog"><div class="n">13</div><div class="t">Swarm Orchestration</div><span class="tag prog">IN PROGRESS</span><div class="sub" style="font-size:12px;margin-top:6px">engine and offline tests done; live swarm-example run open</div></div>
+  <div class="spec prog"><div class="n">13</div><div class="t">Swarm Orchestration</div><span class="tag prog">REMOVED</span><div class="sub" style="font-size:12px;margin-top:6px">removed 2027-01-01 (spec 28)</div></div>
   <div class="spec prog"><div class="n">15</div><div class="t">Discord, Web Research</div><span class="tag prog">IN PROGRESS</span><div class="sub" style="font-size:12px;margin-top:6px">egress and research mode built; Discord side not started</div></div>
   <div class="spec partial"><div class="n">04</div><div class="t">Hermes Agent</div><span class="tag partial">PARTIAL</span><div class="sub" style="font-size:12px;margin-top:6px">criteria to amend (browser MCP out of scope)</div></div>
   <div class="spec partial"><div class="n">05</div><div class="t">Web UI Ingress</div><span class="tag partial">PARTIAL</span><div class="sub" style="font-size:12px;margin-top:6px">needs LAN and Windows browser checks</div></div>

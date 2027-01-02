@@ -1,9 +1,10 @@
 """OpenViking memory for the repo maintainer (spec 16). maintain.py runs as a subprocess against the MaintWorld (bare remote, stub
-GitHub API, fake gateway) with a fake OpenViking MCP endpoint from the swarm test helpers. Offline. Checked: each merge, close and
+GitHub API, fake gateway) with a fake OpenViking MCP endpoint (fakes.py). Offline. Checked: each merge, close and
 first "needs changes" or observe note is remembered once; OpenViking down never changes what the maintainer does."""
 import json, unittest
 
-from helpers import REPO, VERDICT_CLOSE, VERDICT_FIX, MaintWorld, merges, swarm_helpers
+import fakes
+from helpers import REPO, VERDICT_CLOSE, VERDICT_FIX, MaintWorld, merges
 
 KEY = "k-" + "y" * 12
 DOWN = "http://127.0.0.1:1/mcp"  # nothing listens on port 1
@@ -11,7 +12,7 @@ DOWN = "http://127.0.0.1:1/mcp"  # nothing listens on port 1
 
 class Memory(unittest.TestCase):
     def fake(self, **kw):
-        f = swarm_helpers.FakeOpenViking(**kw)
+        f = fakes.FakeOpenViking(**kw)
         self.addCleanup(f.close)
         return f
 

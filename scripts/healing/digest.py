@@ -63,7 +63,7 @@ def compose(now):
 
     starts = [r for r in read_jsonl(claude_run.LEDGER, now - DAY) if r.get("event") == "start"]
     haiku = audits.haiku_calls()
-    out.append("Automated Claude runs, last day: %d (cap %d a day)%s\nSwarm calls to Claude today: %s" % (
+    out.append("Automated Claude runs, last day: %d (cap %d a day)%s\nClaude calls by the live Hermes jobs today: %s" % (
         len(starts), claude_run.CAP, ": " + ", ".join(sorted({r["purpose"] for r in starts})) if starts else "", "unknown" if haiku is None else haiku))
 
     prs = pulls()

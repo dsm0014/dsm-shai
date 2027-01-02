@@ -1,6 +1,8 @@
 # Spec 14 — Autonomous Repo Work via the Swarm
 
-**Status:** IN PROGRESS (live-verified on this repository; open: rehearsal-repo run, `make swarm-plan TASK=repo-work` and `skipped: pr open` checked live, and the owner flipping `SWARM_REPO_WORK` to 1)
+> **Removed 2027-01-01 (spec 28 step 2).** The engine, its jobs and its make targets are gone; the text below is history. The path and follow-up rules live on in `deploy/hermes/jobs/repo-maintainer/rules.py`.
+
+**Status:** REMOVED (was IN PROGRESS)
 
 > **Amendments made while building (2026-11-19):** (1) workers return the complete new content of one file in a fenced block, not a diff: a 9B model writes unified diffs unreliably. The script writes the file, derives the diff with `git diff` and enforces `allowed_paths`, the forbidden list and the caps on that real diff (`diff_allowed` stays for diff-producing steps). (2) "Check off the task" means removing its line from the task list, per the repo convention that the list holds only work still to do. (3) The job lives in `deploy/hermes/jobs/swarm-repo-work/` (`make swarm-plan TASK=repo-work` resolves the `swarm-` prefix) and the code in `deploy/hermes/jobs/swarm/` (`pick_task.py`, `repo_work.py`, dispatched by `kind: repo_work`). (4) after the first live run (a worker saw only part of a long README and rewrote it, +30/-230, closed unmerged) two guards were added: a file larger than `SWARM_MAX_FILE_CHARS` (24000) is refused before any worker call, and a change deleting more than `SWARM_MAX_DELETE_PCT` (50) percent of a file fails; tasks must therefore target files a worker can see whole. (5) a second live run turned a 70 line document into 3 lines and passed the deletion guard, so the new file must also keep at least `SWARM_MIN_KEEP_PCT` (70) percent of the old file's size. (6) `SWARM_REPO_WORK` is `0` in the `swarm-env` ConfigMap until the owner flips it in a reviewed PR.
 
