@@ -75,8 +75,8 @@ def ask(url, body, timeout=300):
 
 def ask_json(url, system, text):
     """One object from the local model, or None."""
-    message, _ = ask(url, {"messages": [{"role": "system", "content": system}, {"role": "user", "content": text}], "max_tokens": MAX_TOKENS,
-                           "response_format": {"type": "json_object"}})
+    message, _ = ask(url, {"messages": [{"role": "system", "content": system}, {"role": "user", "content": text}], "max_tokens": 2 * MAX_TOKENS,
+                           "reasoning_effort": "low", "response_format": {"type": "json_object"}})
     try:
         found = json.loads(message.get("content") or "")
     except ValueError:
@@ -432,10 +432,13 @@ def failure_review():
         failed += found["failed"]
     if missing:
         return False, "Failure review: %s could not be read" % " and ".join(missing)
-    url, cases, added = model_url(), private_cases(), 0
+    url, cases, added, skipped = model_url(), private_cases(), 0, 0
     for turn in failed:
         case = ask_json(url, CASE + ", ".join(tools), json.dumps(turn))
-        if not case or "skip" in case or problem(case, tools) or redact(json.dumps(case)) != json.dumps(case):
+        if case and "skip" in case:
+            skipped += 1
+            continue
+        if not case or problem(case, tools) or redact(json.dumps(case)) != json.dumps(case):
             continue
         if any(c["prompt"].strip().lower() == case["prompt"].strip().lower() for c in cases):
             continue
@@ -444,7 +447,8 @@ def failure_review():
         added += 1
     keep("cases.json", cases[-MAX_PRIVATE:])             # the newest ones
     write_json("improve-review.json", {"at": began})
-    return True, "Failure review: %d turns, %d failed, %d new test cases (%d private ones now)" % (turns, len(failed), added, len(cases[-MAX_PRIVATE:]))
+    return True, "Failure review: %d turns, %d failed: %d new test cases, %d not testable, %d dropped (%d private ones now)" % (
+        turns, len(failed), added, skipped, len(failed) - added - skipped, len(cases[-MAX_PRIVATE:]))
 
 
 # ---- weekly skill clean-up ---------------------------------------------------------------------------------------------------------------
