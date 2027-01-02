@@ -1,6 +1,6 @@
 # Spec 22 — Model Slot Status and Release
 
-**Status:** DONE (verified live 2027-01-01)
+**Status:** REMOVED (was DONE)
 
 > **Removed 2027-01-01** ([spec 28](./28-remove-old-parts.md)). The ops service no longer runs; this spec is kept as history.
 

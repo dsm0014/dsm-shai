@@ -1,6 +1,10 @@
 # Restore runbook
 
-Spec 07 part B. Restores the state that is not in git: PVC data (Hermes, OpenViking, Open WebUI, Grafana), the LiteLLM Postgres (virtual keys, budgets, spend), the Istio CA, and the SOPS keys. Cluster desired state is in git, so a rebuild is: install k3s, restore the age key, bootstrap Flux, restore data, then verify.
+Spec 07 part B. Restores the state that is not in git: PVC data (Hermes, OpenViking, Grafana), the LiteLLM Postgres (virtual keys, budgets, spend), the Istio CA, and the SOPS keys. Cluster desired state is in git, so a rebuild is: install k3s, restore the age key, bootstrap Flux, restore data, then verify.
+
+**Not covered yet:** the volumes of the private chat and of delegated tasks (`hermes-next-home`, `hermes-tasks-home`) are not in the backup.
+
+**To undo a removal of spec 28** instead of recovering from a loss: revert its pull request. The volume is still in the cluster until 2027-01-31, so nothing needs to be restored. After that, use the snapshots tagged `v1.0.0`.
 
 ## What you need first (outside this machine)
 
@@ -101,7 +105,7 @@ Restore each snapshot to a staging folder first, then copy into the PVC of a sto
 |---|---|---|
 | `hermes` | `/opt/data` (config, sessions, skills) | `hermes` deployment, PVC `hermes-home`, mounted at `/opt/data` |
 | `openviking` | OpenViking data | `openviking` deployment, PVC `openviking-data`, mounted at `/app/.openviking` |
-| `open-webui` | `/app/backend/data` (`webui.db`, uploads) | removed in spec 28, no new snapshots; PVC `open-webui-data` is kept until 2027-01-31 |
+| `open-webui` | `/app/backend/data` (`webui.db`, uploads) | removed in spec 28; no new snapshots. The last ones also carry the tag `v1.0.0` |
 | `grafana` | `/var/lib/grafana` (Grafana DB) | `kube-prometheus-stack-grafana` in `monitoring`, PVC of the same name |
 | `litellm-postgres` | `pg_dump -Fc` of database `litellm` | restore with `pg_restore` into the `litellm` Postgres |
 | `istio` | `istio-ca-secret` and config maps (YAML) | `kubectl apply -f` after Istio is installed |
@@ -127,7 +131,7 @@ kubectl -n litellm exec postgres-0 -- pg_restore -U litellm -d litellm --clean -
 
 - Hermes: `kubectl -n hermes exec deploy/hermes -- sh -c 'hermes -z "Reply with exactly the word PONG and nothing else."'`.
 - OpenViking: search for a known memory with the `hermes` tenant key.
-- LiteLLM: `GET /key/info` or list keys with the master key; `hermes`, `openviking` and `open-webui` must exist.
+- LiteLLM: `GET /key/info` or list keys with the master key; `hermes`, `hermes-next`, `hermes-tasks` and `openviking` must exist.
 - Grafana: `grafana.localhost` through the ingress (see `deploy/monitoring/README.md`). Dashboards come from git (ConfigMaps), not from the backup.
 
 ## Restore drill record

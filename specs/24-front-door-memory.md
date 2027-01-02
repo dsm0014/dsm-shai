@@ -57,4 +57,4 @@ Counted 2027-01-01, not moved or deleted: 230 files. `hermes/hermes` owns 218, a
 - [x] A fact in `hermes-private` is not found or read through the relay, also with forged identity headers.
 - [x] No address for the relay outside the PC, by configuration: ClusterIP only, no Ingress or route, no listener on the host, no tailnet subnet route. Not tried from a second device.
 - [x] Existing memories are intact: the same 217 memory files, hidden files not counted, before and after the rollout.
-- [ ] An idle session is committed by the server. Not within 20 minutes on 2027-01-01, because the scan was slow (`deploy/openviking/README.md`). The scan rate is raised; check again.
+- [x] An idle session is committed by the server. 2027-01-01, after the scan rate was raised: one pass over 5,409 sessions took 2 minutes, and a made-up fact from an idle session was found.

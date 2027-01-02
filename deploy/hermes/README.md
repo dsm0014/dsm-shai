@@ -1,12 +1,18 @@
 # deploy/hermes
 
-Hermes Agent (spec 04), namespace `hermes`. Status: **running headless, non-root, with a working end-to-end task and OpenViking memory**. Open items at the end.
+The live Hermes Agent 0.23.1 (spec 04), namespace `hermes`. It shares its memory with Claude Code (spec 24), runs the repo maintainer (spec 16), and holds the Haiku wrapper (spec 12). The private chat and the instance for delegated tasks are newer and separate: `deploy/hermes-next/`.
+
+| Container | What it does |
+|---|---|
+| `hermes` | the agent and its gateway |
+| `metrics` | serves the numbers of the nightly job and the maintainer to Prometheus (port 9101) |
+| `realm-exec` | carries out the commands of the realm page (`realm-exec.patch.md`) |
+
+The repo maintainer runs in its own pod, from a CronJob.
 
 ## Image
 
-`docker.io/nousresearch/hermes-agent:v0.23.1@sha256:276d44685c65c0cb2a25f190b63c65c8906f9dc76486fb1c05ae71b5826bda08`
-
-Deviation from spec 04: the spec asks for a build from `deploy/hermes/`. This cluster has no container build daemon (no Docker daemon, no root for `k3s ctr`). The upstream project publishes this image on each release, so it is pinned by digest. Bump the tag and digest together.
+`dsm-shai/hermes:v0.23.1-3`: the upstream image, pinned by digest in `image/Dockerfile`, plus the Claude Code CLI (spec 12), the OpenViking plugin (spec 24) and one patch. `scripts/build-hermes-image.sh` builds it and loads it into k3s. There is no registry, so load a new tag **before** merging it. The maintainer and the LiteLLM key job still use `-2`, and the `metrics` container uses the upstream image.
 
 ## Pod
 
@@ -22,88 +28,19 @@ Deviation from spec 04: the spec asks for a build from `deploy/hermes/`. This cl
 Copied to `/opt/data/config.yaml` by the init container on every start. The ConfigMap is the source of truth.
 
 - `model`: `provider: custom`, `base_url: http://litellm.litellm.svc:4000/v1`, `default: chat`, `context_length: 98304` (must equal `OLLAMA_CONTEXT_LENGTH`; Hermes's floor is 64K), `key_env: LITELLM_HERMES_KEY`.
-- `agent.reasoning_effort: medium`: Qwen 3.8 picks tools with thinking on. `ministral-3:14b` and `llama3.1:8b` have no thinking mode and need `none`.
-- `agent.disabled_toolsets: [memory, web, browser]`: OpenViking is the only memory backend; `browser` is off because no browser backend is deployed. `terminal.cwd: /workspace` because the image cwd `/opt/hermes` is read-only. `web` is off because its search and scrape backends are cloud APIs (Parallel, Firecrawl) that need API keys and are refused by the egress proxy; Hermes reads GitHub with `terminal` (`curl`, `git`) through the proxy instead.
+- `agent.reasoning_effort: medium`: Qwen 3.8 picks tools with thinking on. `ministral-3:14b` has no thinking mode, so a rollback to it needs `none`. Why the other settings are what they are: [`docs/history/hermes-tool-use.md`](../../docs/history/hermes-tool-use.md).
+- `agent.disabled_toolsets: [memory, web, browser]`: OpenViking is the only memory backend (it is called over MCP, and by the plugin below); `browser` is off because no browser backend is deployed. `terminal.cwd: /workspace` because the image cwd `/opt/hermes` is read-only. `web` is off because its search and scrape backends are cloud APIs (Parallel, Firecrawl) that need API keys and are refused by the egress proxy; Hermes reads GitHub with `terminal` (`curl`, `git`) through the proxy instead.
 - `mcp_servers.openviking`: `http://openviking.openviking.svc:1933/mcp`, header `X-API-Key: ${OPENVIKING_KEY}` (tenant key for account `hermes`).
 
 Secrets (SOPS, `deploy/secrets/hermes.sops.yaml`): `litellm-key` (virtual key `hermes`, allowlist `chat`, budget 20, 60 rpm) and `openviking-key` (tenant user key). Both enter the pod as env vars.
 
-## Verification (done, 2026-11-16)
-
-| Check | Result |
-|---|---|
-| One-shot prompt through LiteLLM to `chat` (`llama3.1:8b`) | `PONG` |
-| End-to-end task with explicit terminal instruction: list the 3 largest files in `/workspace/data`, write `/workspace/largest.txt` | file written with `huge.bin`, `big.bin`, `mid.bin` (correct) |
-| Memory write: `mcp__openviking__remember` with a two-message submission | extracted into `viking://user/hermes/memories/profile.md` |
-| Same memory checked from outside the Hermes pod (OpenViking search with the tenant key) | found |
-| Fresh Hermes process recalls the stored code via `mcp__openviking__search` | recalled (the abstract of `profile.md` contains the fact) |
-| Pod replacement keeps `/opt/data` | file preserved |
-| No cluster credentials in the pod | no token directory |
-
-## Limits (llama3.1:8b, observed)
-
-- **Planning and tool use need explicit instructions.** Without an explicit tool instruction, the model stopped after one call and claimed the file was written; the file did not exist. With "you must use the terminal tool; run exactly this command", it worked.
-- **Tool-argument JSON is sometimes malformed** (`tool_call 'calls' is not valid JSON`). Hermes returns the error to the model, which usually retries. The `remember` call needed an exact-argument prompt. A multi-step `read` after `search` did not complete reliably. Recall worked when the search result itself held the fact.
-- **Memory extraction needs substance.** A one-line `remember` extracted 0 memories (the extraction model is the VLM alias). A two-message submission extracted 1.
-
-## Tool-use investigation (2026-11-16)
-
-Controlled tests with `llama3.1:8b` (and `mistral-nemo:12b` as a candidate, removed afterwards):
-
-- A single tool call, a multi-step answer after a tool result, 40 distractor tools, and a 10k-token system prompt: all 5/5 for llama. Streamed tool calls through LiteLLM: 5/5. So the model, gateway and streaming work in isolation.
-- Hermes sends about 10.7k input tokens per call, and its tools go through Tool Search by default. In Hermes, the bridge calls (`tool_call` wrappers) failed with malformed JSON.
-- With Tool Search off and the OpenViking tools limited to `find`, `remember`, `read` and `list` (`mcp_servers.openviking.tools.include`):
-  - `read` by URI recalled the stored code 3/3, with no tool errors.
-  - `search` failed because the model added a `detail` argument that OpenViking rejects (`detail` requires `mode='context'`).
-  - `find` runs, but returns directory abstracts, so it does not surface `profile.md`.
-  - An explicit shell task (`ls -S ... > file`) ran through the terminal tool and reported success, but produced no file in 1 of 2 runs. The model did not run the command it was given.
-
-Conclusion (superseded by the next section): the earlier read was that the model could not follow multi-step instructions. The follow-up investigation found specific causes, so read "Why Hermes failed" before relying on this one. Hermes is still **not** reliably autonomous on `llama3.1:8b`.
-
-## Why Hermes failed (investigation, 2026-11-16)
-
-Method: capture the real request Hermes sends (`scripts/hermes-capture-proxy.py`), then replay it against any model with `scripts/bench-hermes-tools.py` (8 cases x 5 runs: three plain questions that need no tool, four single tool calls, one two-step task). The request is about 14k tokens: the 7.8k-character system prompt plus 29 tool schemas (about 53k characters). Hermes sends no `temperature`.
-
-| Variant | Plain questions (15) | Tool calls (20) | Two-step (5) | Total (40) |
-|---|---|---|---|---|
-| `llama3.1:8b`, as Hermes runs it | 0 (called a tool every time) | 19 | 2 | 21 |
-| same, `temperature 0.2` | 0 | 20 | 0 | 20 |
-| same, only 10 tools | 0 | 19 | 0 | 19 |
-| `llama3.1:8b` weights, corrected template | 15 | 0 (answered in prose and invented the results) | 5 | 20 |
-| `qwen3:14b`, `reasoning_effort: none` | 15 | 20 | 5 | **40** |
-
-Findings:
-
-1. **The `llama3.1` Ollama template forces a tool call.** With tools present it rewrites the last user message to "respond with a JSON for a function call ... Question: ..." (`ollama show llama3.1:8b --template`). A plain question therefore gets a call to a tool that does not exist (`write`, `text`) or a wrong one (`text_to_speech` for "reply PONG"), and Ollama returns the invented call as message text. Temperature and tool count do not change this.
-2. **Removing the forcing does not fix the model.** With the system-turn template, the same weights stop calling tools and make up the output (a file listing, file contents). The model cannot judge when a tool is needed. This is a model-quality limit, not only a template one.
-3. **The model matters a lot.** `qwen3:14b` passed 40 of 40 on the same replay. It cannot be used because its native context is 40960 and Hermes requires 64,000 (see `deploy/ollama/README.md`). The next step is a model with a native context of at least 64K; candidates and results are recorded below.
-4. **The coding persona was a test artifact.** On a CLI surface in a directory that looks like a code project, Hermes injects "You are a coding agent ... make changes through the tools, not the chat". `kubectl exec ... hermes -z` starts in `/opt/hermes`, which has a `pyproject.toml`, so the earlier README tests ran with that persona. `agent.coding_context: "off"` (now set in `config.yaml`) removes it, verified by capturing the request. The persona explained one failure ("reply PONG" calling the terminal); it did not explain the rest.
-5. **Hermes tunes its prompt by model name, and ours is `chat`.** `TOOL_USE_ENFORCEMENT_MODELS` and the execution-guidance list (`agent/prompt_builder.py`) match substrings such as `qwen`, `gpt`, `gemma`, `mistral`. The LiteLLM alias `chat` matches none, so no model-specific guidance is applied. Not yet tested whether naming the alias after the model changes behaviour.
-6. **Not the cause:** sampling (tested), tool count (tested), the LiteLLM and mesh path (a direct Ollama replay shows the same results), Tool Search (already off).
-
-### Candidates (native context of at least 64K, fits 16 GiB)
-
-`qwen3.5:9b` (256K, vision, tools), `gemma4:12b` (256K), `ministral-3:8b` (256K), `gpt-oss:20b` (128K, about 14 GB, little VRAM left at 64K). `gemma4:12b` and `ministral-3:8b` are downloaded but not yet benchmarked.
-
-**`qwen3.5:9b`** (Ollama 0.40.16, same 8-case replay, 5 runs each):
-
-| `reasoning_effort` sent | Plain (15) | Tool calls (20) | Two-step (5) | Total (40) |
-|---|---|---|---|---|
-| `none` (what `config.yaml` sends today) | 15 | 15 (5 failures) | 5 | 37 |
-| not sent (thinking on, the model default) | 15 | 20 | 5 | **40** |
-| `medium` | 15 | 19 | 5 | 39 |
-
-- **Thinking must stay on.** With `reasoning_effort: none`, Ollama returned HTTP 500 (`XML syntax error ... element <function> closed by </parameter>`) on 4 to 6 of every 10 `read_file` calls: the model writes tool calls as XML, and Ollama's `qwen3.5` parser rejects a malformed one instead of returning it. Qwen's recommended sampling (`temperature 0.7, top_p 0.8, presence_penalty 1.5`) cut that to 2 of 10 but did not remove it. With thinking on, `read_file` succeeded 10 of 10. If this model is adopted, change `agent.reasoning_effort` away from `"none"`.
-- **It fits.** Loaded at `num_ctx 65536` it uses 6.43 GiB (hybrid attention keeps the cache small), 0.31 GiB more for the embedding model; the device was at 9.7 of 16 GiB, about 6.6 GiB free. Native context is 262144, so the 64K floor is not a constraint.
-- **Not yet tested:** real Hermes tasks through LiteLLM with this model (the replay sends Hermes's real request straight to Ollama, so it skips LiteLLM and Hermes's own loop), long multi-step tasks, and the memory-recall flow. Adopting it needs a change to `deploy/litellm/config.yaml` (`chat` alias), the model preload job, and the `reasoning_effort` above.
-
 ### After a restart
 
-If Hermes replies with nothing or "waiting for the provider to recover", check mesh enrolment first (`deploy/istio/README.md`, "Restart recovery"). A `rollout restart` of `hermes` is reverted by Flux, so delete the pod.
+If Hermes replies with nothing or "waiting for the provider to recover", check mesh enrolment first (`deploy/istio/README.md`, "Restart recovery"). To restart it: `kubectl -n hermes rollout restart deploy/hermes --field-manager=flux-client-side-apply`. Without that option Flux undoes the restart, which restarts the pod a second time.
 
 ## Nightly specter job (spec 11)
 
-A nightly job that evaluates the owner's `claude-specter` repository against open-source equivalents on GitHub, then either writes improvement specs (Mode A) or implements one (Mode B), opens a pull request and merges it when the guardrails pass. **It is built but inert:** `NIGHTLY_REPO` is empty, there is no token, and the cron entry is not registered. Until both exist, `run.sh` exits 0 with the audit line `not configured`.
+A nightly job that evaluates the owner's `claude-specter` repository against open-source equivalents on GitHub, then either writes improvement specs (Mode A) or implements one (Mode B), opens a pull request and merges it when the guardrails pass. **It is built but not scheduled.** The token is in place and `NIGHTLY_REPO` points at a private rehearsal copy. Hermes cron cannot carry the token, so the job has to move to a Kubernetes CronJob like the maintainer before it can run at night (`.specter/tasklist.md`, section 0).
 
 | Part | Where |
 |---|---|
@@ -122,14 +59,14 @@ A nightly job that evaluates the owner's `claude-specter` repository against ope
 
 ### Going live (the owner's steps)
 
-1. Create a fine-grained token (or a GitHub App installation token) for all repositories: Contents read/write, Pull requests read/write, Metadata read. No Administration, no Workflows. The current token expires 2027-02-14. Because the token reaches every repository, the isolation guard (`NIGHTLY_ALLOWED_REPOS` for the nightly job, `SWARM_ALLOWED_REPOS` for the swarm) is what limits where the jobs may write.
+1. Create a fine-grained token (or a GitHub App installation token) for all repositories: Contents read/write, Pull requests read/write, Metadata read. No Administration, no Workflows. The current token expires 2027-02-14. Because the token reaches every repository, the isolation guard (`NIGHTLY_ALLOWED_REPOS` for the nightly job, `MAINT_ALLOWED_REPOS` and `SWARM_ALLOWED_REPOS` for the maintainer) is what limits where the jobs may write.
 2. Encrypt it. Write a `Secret` named `hermes-github` in namespace `hermes` with `stringData.token`, then `sops --encrypt --filename-override deploy/secrets/hermes-github.sops.yaml <file> > deploy/secrets/hermes-github.sops.yaml`, delete the plaintext file, add the new file to `deploy/secrets/kustomization.yaml`, run `bash scripts/check-sops.sh`, commit. Never commit the plaintext.
 3. Set `NIGHTLY_REPO=owner/name` in `deploy/hermes/kustomization.yaml` (`nightly-specter-env`). Point it at a **throwaway fork** first.
-4. After the merge reconciles, delete the hermes pod (a `rollout restart` is reverted by Flux) and check the pod is Ready.
+4. After the merge reconciles, restart Hermes (see "After a restart") and check the pod is Ready.
 5. Verify in the pod: `kubectl -n hermes exec "$(scripts/hermes-pod.sh)" -c hermes -- bash /opt/jobs/nightly-specter/run.sh --preflight` (checks python3, git, flock, curl, timeout, hermes and the state directory; installs nothing). On 2026-11-16 the image had git, curl, flock, timeout and Python 3.14, and no `gh` or `jq` (the job uses the REST API).
 6. Verify the proxy (see `deploy/istio/egress/README.md`, "Verify before use"), then run `bash /opt/jobs/nightly-specter/run.sh --dry-run` and read `audit.jsonl`.
 7. Rehearse on the fork: a dry run, a Mode A run (up to 3 specs), then a Mode B run, the forced-failure case, `hermes pause`, and the one-PR-per-night case.
-8. Register the cron entry **paused**: `sh /opt/jobs/nightly-specter/register-cron.sh` prints the `hermes cron create` command (`--script ... --no-agent --paused`). Check that `--script` accepts a path outside `HERMES_HOME`; if not, copy `run.sh` into the directory Hermes expects. Resume with `hermes cron resume <id>` only after the rehearsal. Point `NIGHTLY_REPO` at the real repository last.
+8. **Does not work as written** (Hermes cron removes `GITHUB_TOKEN`; use a CronJob instead). The original step: register the cron entry **paused**: `sh /opt/jobs/nightly-specter/register-cron.sh` prints the `hermes cron create` command (`--script ... --no-agent --paused`). Check that `--script` accepts a path outside `HERMES_HOME`; if not, copy `run.sh` into the directory Hermes expects. Resume with `hermes cron resume <id>` only after the rehearsal. Point `NIGHTLY_REPO` at the real repository last.
 
 ### Human override
 
@@ -139,7 +76,7 @@ Merges are **unattended**: no one reads a diff before it reaches `main` of the t
 - **Force review:** turn on required reviews in branch protection on the target repo; the merge call then fails and the PR stays open (the next night reports HOLD).
 - **Revert a merge:** `git revert -m 1 <merge-sha>` on the target repo, then `python3 /opt/jobs/nightly-specter/lib.py record-revert "<reason>"` in the pod so the clean-night count resets.
 - **Revoke access:** delete the token in GitHub. The job then fails closed, writes `FAILED` to `digest.log` and the alerts fire.
-- **Rotate:** create the new token, edit the SOPS file, commit, let Flux reconcile, delete the hermes pod, run `--dry-run`, then revoke the old token.
+- **Rotate:** create the new token, edit the SOPS file, commit, let Flux reconcile, restart Hermes, run `--dry-run`, then revoke the old token.
 
 ### Alerts
 
@@ -147,27 +84,14 @@ Merges are **unattended**: no one reads a diff before it reaches `main` of the t
 
 ### Known limits
 
-The 9B model is the weak link: specs and code it writes are lower quality than Claude Code's, which is why every step is verified by a script and why implementation merges wait for one clean run (and after any failure, for review). `claude-specter`'s own skills do not run in Hermes; the job gives the model their markdown procedure as prompt text. Fetched repository text is untrusted and is wrapped in markers, but a prompt-injection that stays inside the allowed paths would still pass the guard, so read the pull requests.
+The local model is the weak link (this was written for a 9B model and not repeated with Qwen 3.8): specs and code it writes are lower quality than Claude Code's, which is why every step is verified by a script and why implementation merges wait for one clean run (and after any failure, for review). `claude-specter`'s own skills do not run in Hermes; the job gives the model their markdown procedure as prompt text. Fetched repository text is untrusted and is wrapped in markers, but a prompt-injection that stays inside the allowed paths would still pass the guard, so read the pull requests.
 
-## Tool Search and alias naming (replay benchmark, 2026-11-16)
+## Limits and open items
 
-Captured one real Hermes request per variant and replayed it against `qwen3.5:9b` (thinking on, 8 cases x 5 runs, `scripts/bench-hermes-tools.py`):
-
-| Variant | Tools sent | Result | Notes |
-|---|---|---|---|
-| Current: alias `chat`, Tool Search off | 29 | 38/40 | `remember` 3/5 (no call, prose) |
-| Model name `qwen3.5:9b` | 29 | 40/40 | Hermes adds about 4.8K characters of tool-use enforcement text for model names it recognises |
-| Tool Search on | 19 | 33/40 | `remember` 0/5, `ls` 3/5; fewer tokens (about 18K characters less) but worse |
-
-Tool Search stays off. Naming the model instead of the alias scored 2 cases higher in one run of 5 (not significant) and changes the system prompt, so it is a candidate to test with a real multi-step task before changing `config.yaml`; it also needs the LiteLLM key allowlist to permit the new name. `gemma4:12b` and `ministral-3:8b` are no longer on the PVC and were not benchmarked.
-
-## Open items (spec 04)
-
-- **Browser MCP tools** (spec 04 and spec 09 `deploy/browser/`): not deployed. Only `hermes` gets browser tools.
-- **LiteLLM MCP gateway**: Hermes connects to OpenViking's MCP endpoint directly, not through the gateway. Register it with LiteLLM when the gateway's MCP support is set up.
-- **Egress and network policy** (spec 04 and spec 08 part B): default-deny by NetworkPolicy; the only added route is the GitHub proxy for the nightly job (spec 11). The hostname allowlist for anything else is not planned.
+- **Cancelling a task does not stop the model** (2027-01-01): LiteLLM keeps its connection to Ollama, and the reply runs to its end. To be tested again when LiteLLM is gone.
+- **Out of scope** (decided): browser tools, and reaching OpenViking through the LiteLLM MCP gateway.
+- **Egress and network policy** (spec 04 and spec 08 part B): outbound only to DNS, LiteLLM, OpenViking and the Squid proxy, which allows named hosts (`deploy/istio/egress/`). Inbound only from Prometheus and LiteLLM (`deploy/network/`).
 - **`readOnlyRootFilesystem`**: on (tested 2026-11-16). The gateway starts, reconnects to OpenViking and answers a chat with only `/opt/data` (PVC), `/workspace` and an `emptyDir` on `/tmp` writable. Writing under `/opt/hermes` fails with "Read-only file system" as intended.
-- **Flux**: the `hermes` stage is in `clusters/dsm-shai/` and reconciles from `main`. The `hermes-egress` NetworkPolicy is now part of it (it was applied by hand before spec 11).
 
 ## Operation
 
@@ -184,7 +108,7 @@ kubectl -n hermes exec "$(scripts/hermes-pod.sh)" -c hermes -- sh -c 'hermes log
 make hermes-task TASK='Use only your terminal tool. Run this exact command in /workspace: curl -s "https://api.github.com/repos/dsm0014/dsm-shai/pulls?state=closed&per_page=1" | head -c 300 . Reply with the number of the pull request in the output and nothing else.'
 ```
 
-The 9B model needs three things spelled out: the tool (`Use only your terminal tool`), the exact command with its working directory (`/workspace`, the terminal's cwd), and what to reply with. Measured on 2026-11-26 with `qwen3.5:9b`:
+Spell out three things: the tool (`Use only your terminal tool`), the exact command with its working directory (`/workspace`, the terminal's cwd), and what to reply with. Measured on 2026-11-26 with `qwen3.5:9b`, not repeated with Qwen 3.8:
 
 | Phrasing | Result |
 |---|---|
@@ -210,7 +134,7 @@ Reviews open automated pull requests (branch prefix `swarm/`, label `swarm`) and
 
 **Early end.** When its verdict has `"needs_owner": true` (no worker could finish the task from the repository alone: it needs a decision, a credential, a machine or facts that are not there) the maintainer opens the `[needs-owner]` demotion at the first close instead of retrying.
 
-**Run:** `make maint-preflight`, `make maint-plan` (every gate and verdict, no write), `make maint-run [REPO=owner/name] [CONFIRM=1]`, `make maint-status`, `make maint-stop`, `make maint-suspend` / `make maint-resume`, `make maint-test`. **Scheduling:** a Kubernetes CronJob `repo-maintainer` in namespace `hermes` (`deploy/hermes/maintainer-cronjob.yaml`, every 15 minutes, one pass at a time), **not** a Hermes cron entry: Hermes strips `GITHUB_TOKEN` and the other tier-1 secrets from cron script environments and refuses to pass them through (found 2026-11-20 as a 401), so the token lives in the CronJob pod's own environment and the agent's terminal never sees it. The pod carries the hermes labels and ServiceAccount, so the same NetworkPolicy and mesh policy apply, and it shares the `hermes-home` volume for state and kill switches. Kill switches: `make maint-suspend` (stops new passes), `make hermes-pause` (the `ESTOP` file), `/opt/data/maintainer/disabled`, `/opt/data/claude-haiku/disabled`, `MAINT_MODE=off`. **Undo a merge:** `maintain.py revert owner/name <pr>` opens a revert PR (never merges it). State: `/opt/data/maintainer/` (`audit.jsonl`, `digest.log`, `metrics.prom`, `attempts.json`, `verdicts.json`). Metrics `maintainer_last_success_timestamp`, `maintainer_last_run_status`, `maintainer_merges_total`, `maintainer_closed_total`.
+**Run:** `make maint-preflight`, `make maint-plan` (every gate and verdict, no write), `make maint-run [REPO=owner/name] [CONFIRM=1]`, `make maint-status`, `make maint-stop`, `make maint-suspend` / `make maint-resume`, `make maint-test`. **Scheduling:** every pass asks GitHub for open pull requests, which uses no model and no GPU; only a pull request to review costs Haiku calls. It is a Kubernetes CronJob `repo-maintainer` in namespace `hermes` (`deploy/hermes/maintainer-cronjob.yaml`, every 15 minutes, one pass at a time), **not** a Hermes cron entry: Hermes strips `GITHUB_TOKEN` and the other tier-1 secrets from cron script environments and refuses to pass them through (found 2026-11-20 as a 401), so the token lives in the CronJob pod's own environment and the agent's terminal never sees it. The pod carries the hermes labels and ServiceAccount, so the same NetworkPolicy and mesh policy apply. A new pod is refused for its first seconds, so `run.sh` first waits until the proxy answers (#398). It shares the `hermes-home` volume for state and kill switches. Kill switches: `make maint-suspend` (stops new passes), `make hermes-pause` (the `ESTOP` file), `/opt/data/maintainer/disabled`, `/opt/data/claude-haiku/disabled`, `MAINT_MODE=off`. **Undo a merge:** `maintain.py revert owner/name <pr>` opens a revert PR (never merges it). State: `/opt/data/maintainer/` (`audit.jsonl`, `digest.log`, `metrics.prom`, `attempts.json`, `verdicts.json`). Metrics `maintainer_last_success_timestamp`, `maintainer_last_run_status`, `maintainer_merges_total`, `maintainer_closed_total`.
 
 **Branch protection:** for any repository where the job runs in `merge` mode, enable branch protection on the default branch (required status checks at least), so a merge by the token still has to pass CI.
 
@@ -219,11 +143,11 @@ Reviews open automated pull requests (branch prefix `swarm/`, label `swarm`) and
 Haiku runs on your Claude subscription, not the API. No API key exists anywhere; `claude-haiku.sh` unsets `ANTHROPIC_API_KEY` before each call and `make claude-haiku-preflight` fails if one is set.
 
 **Image:** the CLI is baked into a custom image built on the pinned upstream Hermes image (`deploy/hermes/image/Dockerfile`), so nothing is downloaded or copied at runtime. Add other custom tools to that Dockerfile.
-1. `scripts/build-hermes-image.sh [claude-code-version]` builds `dsm-shai/hermes:v0.23.1-1` and loads it into k3s (no registry; `imagePullPolicy: IfNotPresent`). Bump the tag in the script and `hermes.yaml` together when the image changes.
-2. `claude setup-token`, then `scripts/set-claude-token.sh` (paste the token; SOPS-encrypted). Run `scripts/check-sops.sh`, commit, let Flux apply, then `kubectl -n hermes rollout restart deploy/hermes`.
+1. `scripts/build-hermes-image.sh [claude-code-version]` builds the image and loads it into k3s (no registry; `imagePullPolicy: IfNotPresent`). Bump the tag in the script and `hermes.yaml` together when the image changes.
+2. `claude setup-token`, then `scripts/set-claude-token.sh` (paste the token; SOPS-encrypted). Run `scripts/check-sops.sh`, commit, let Flux apply, then restart Hermes.
 3. `make claude-haiku-preflight`, then `echo "reply OK" | kubectl -n hermes exec -i deploy/hermes -- bash /opt/jobs/claude-haiku/claude-haiku.sh`.
 
-**Use:** `claude-haiku.sh` reads the prompt on stdin and prints the answer. No tools are given to the model. Limits (env vars): `CLAUDE_HAIKU_PARALLEL` (2), `CLAUDE_HAIKU_DAILY_CALLS` (200), `CLAUDE_HAIKU_TIMEOUT` (120 s), `CLAUDE_HAIKU_MODEL` (`haiku`). Kill switch: `touch /opt/data/claude-haiku/disabled`. Audit: `/opt/data/claude-haiku/audit.jsonl` (no content).
+**Use:** `claude-haiku.sh` reads the prompt on stdin and prints the answer. No tools are given to the model. Limits (env vars): `CLAUDE_HAIKU_PARALLEL` (2), `CLAUDE_HAIKU_DAILY_CALLS` (200 in the script; 1000 here, set in `swarm-env`), `CLAUDE_HAIKU_TIMEOUT` (120 s), `CLAUDE_HAIKU_MODEL` (`haiku`). Kill switch: `touch /opt/data/claude-haiku/disabled`. Audit: `/opt/data/claude-haiku/audit.jsonl` (no content).
 
 **Data handling:** anything sent to Haiku is processed by Anthropic under your subscription's terms. Do not send memory dumps, secrets or personal data.
 
@@ -235,7 +159,7 @@ Haiku runs on your Claude subscription, not the API. No API key exists anywhere;
 
 ## Discord (spec 15, not built)
 
-The gateway the pod already runs has a Discord adapter. The design (owner-only allowlist, `quick_commands`, a digest cron that posts results, `discord_admin` off) and the open questions are in `specs/15-hermes-discord.md`. The egress for it is in place (restricted listener allows the Discord hosts); the secret, config and `swarm-chat.sh` are not.
+The gateway the pod already runs has a Discord adapter. The design (owner-only allowlist, `quick_commands`, a digest cron that posts results, `discord_admin` off) and the open questions are in `specs/15-hermes-discord.md`. The egress for it is in place (restricted listener allows the Discord hosts); the secret and config are not. The swarm commands it was meant to offer have nothing left to start.
 
 ## Shared memory plugin (spec 24, 2027-01-01)
 
@@ -253,7 +177,7 @@ Why: the Hermes state database and the OpenViking memory store showed that most 
 - **Custom skills** (`deploy/hermes/skills/`, ConfigMap `hermes-skills`) are copied to `/opt/data/skills/custom/` on every start:
   - `repo-review`: fixed checks (open pull requests, recent merges, tasklist counts, maintainer digest) for "review the repo" requests. It uses the `GITHUB_TOKEN` environment variable, never prints it, and does not use web search.
   - `openviking-memory`: the OpenViking tools Hermes has, when to save, the `search` rule (`detail` needs `mode=context`), and what the common errors mean.
-- **`search` is exposed** in `tools.mcp_servers.openviking.tools.include`. Test it on the current model (`ministral-3:14b`) before relying on it. If it still fails, remove `search` from `include` (the skill stays as a reference).
+- **`search` is exposed** in `tools.mcp_servers.openviking.tools.include`. It has not been tested on Qwen 3.8. If it fails, remove `search` from `include` (the skill stays as a reference).
 - **OpenViking link watch**: `deploy/hermes/jobs/openviking-watch/` (`watch.py`, `register-cron.sh`). It reads the gateway log since its last run, counts MCP parks of the `openviking` server, and checks `/health`. It prints one line per problem and nothing when all is well. Register it paused, then resume after a clean run:
 
   ```

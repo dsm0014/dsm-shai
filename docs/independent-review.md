@@ -27,7 +27,7 @@ Look for:
 2. Claims that the evidence does not support: a box ticked in a spec without a measurement, a gate called passed on fakes.
 3. The automation judging itself: pull requests written and merged by the same automated worker, checks that can no longer fail, alerts turned off.
 4. Repeat faults: the same component fixed again and again, reverts, "temporary" changes that stayed.
-5. What is unfinished: pull requests older than 7 days, TODO.md items that block safety.
+5. What is unfinished: pull requests older than 7 days, items in .specter/tasklist.md that block safety.
 
 Answer in under 400 words. First line: "ACTION NEEDED" or "NOTHING URGENT". Then at most 7 findings, worst first, each with the file or pull request,
 what is wrong, and what to do. Say what you could not check. If there is nothing, say so; do not fill the list.

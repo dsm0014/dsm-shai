@@ -8,18 +8,24 @@ Each stage is a Flux `Kustomization` in `clusters/dsm-shai/`. A stage applies on
 
 | Stage | Path | Depends on |
 |---|---|---|
-| `platform` | `deploy/platform` (namespaces, RuntimeClass, device plugin) | none |
-| `secrets` | `deploy/secrets` (SOPS, decrypted in-cluster with `sops-age`) | platform |
-| `monitoring` | `deploy/monitoring` (kube-prometheus-stack) | secrets |
-| `istio` | `deploy/istio` (ambient mesh) | monitoring |
+| `platform` | `deploy/platform` | none |
+| `secrets` | `deploy/secrets` (decrypted in-cluster with `sops-age`) | platform |
+| `network` | `deploy/network` | platform |
+| `monitoring` | `deploy/monitoring` | secrets |
+| `istio` | `deploy/istio` | monitoring |
 | `inference` | `deploy/ollama` | istio |
+| `egress` | `deploy/istio/egress` (Squid) | platform, istio |
+| `ops` | `deploy/ops` (the canary) | platform, istio |
 | `litellm` | `deploy/litellm` | inference, istio |
 | `openviking` | `deploy/openviking` | litellm, secrets |
 | `mesh-policies` | `deploy/istio/policies` | istio, litellm, openviking, inference |
+| `hermes` | `deploy/hermes` | litellm, openviking, secrets, egress |
+| `hermes-next` | `deploy/hermes-next` | hermes, litellm, openviking, secrets, egress, mesh-policies |
+| `realm` | `deploy/realm` | hermes, mesh-policies |
 | `monitoring-extras` | `deploy/monitoring/extras` | monitoring, istio |
 | `gpu-exporter` | `deploy/monitoring/gpu-exporter` | monitoring, platform |
 
-All stages are on `main` (PR #7 merged). Hermes and Open WebUI get stages in PR #8. The backup runs from a systemd timer on the WSL host, not from Flux.
+That is 16 stages, plus `flux-system`, which applies this list. What runs on the PC outside the cluster (backup, watchdog, audits) is not managed by Flux; see `scripts/systemd/README.md`.
 
 ## Secrets
 
@@ -41,15 +47,9 @@ SOPS with age (`.sops.yaml`, `encrypted_regex: ^(data|stringData)$`). The decryp
 | `git revert` rollback | **done** on the same throwaway branch: reverting the break commit, then reconcile, returned both stages to Ready and applied the downstream object. Test objects and the branch were removed afterwards |
 | Egress REGISTRY_ONLY for Flux | **n/a**: Flux's own egress is handled by the NetworkPolicies in `flux-system` (`allow-egress`, `allow-scraping`, `allow-webhooks`) |
 
-The two tests that need a push to `main` are left for when you decide to merge. Running them on a throwaway branch would not exercise the real reconciliation.
-
 ## Flux's own network policies
 
-`flux-system` already has three NetworkPolicies (`allow-egress`, `allow-scraping`, `allow-webhooks`). They are not changed here.
-
-## Platform stage
-
-While the mesh labels were missing from `main`, the `platform` stage was suspended. After PR #7 it is resumed and reconciled; the labels come from `deploy/platform/namespaces.yaml`. See `deploy/istio/README.md` for the incident.
+`flux-system` already has three NetworkPolicies (`allow-egress`, `allow-scraping`, `allow-webhooks`). They are not changed here. The other namespaces are covered by `deploy/network`.
 
 ## Operating
 

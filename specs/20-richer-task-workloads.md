@@ -1,6 +1,6 @@
 # Spec 20 — Richer Task-List Workloads
 
-**Status:** PLANNED (proposed 2026-12-07 from the owner's idea of more complex task-list workloads; nothing is built; five open decisions are listed at the end)
+**Status:** PLANNED (on hold: it builds on the swarm, which was removed on 2027-01-01; nothing is built)
 
 > Number 18 is still reserved for the proposed image-generation spec (`.specter/tasklist.md`, section 0c), which has no file yet.
 

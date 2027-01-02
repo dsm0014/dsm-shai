@@ -1,6 +1,6 @@
 # Spec 21 — Hermes from the Phone (Tailscale and Open WebUI)
 
-**Status:** IN PROGRESS (manifests written; nothing verified live yet)
+**Status:** REMOVED (was IN PROGRESS)
 
 > **Removed 2027-01-01** ([spec 28](./28-remove-old-parts.md)). Open WebUI no longer runs; this spec is kept as history.
 

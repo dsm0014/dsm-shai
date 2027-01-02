@@ -1,18 +1,20 @@
 # deploy/litellm
 
-LiteLLM gateway (spec 09). Namespace `litellm`. Image `docker.io/litellm/litellm:1.109.1`, pinned by tag and digest. Postgres 16 alongside it for virtual keys. ClusterIP only, admin UI disabled (`DISABLE_ADMIN_UI=true`).
+LiteLLM gateway (spec 09). Namespace `litellm`. Image `docker.io/litellm/litellm:1.109.1`, pinned by tag and digest. Postgres 16 alongside it for virtual keys. ClusterIP only, admin UI disabled (`DISABLE_ADMIN_UI=true`). Planned to be removed (spec 28 step 3).
 
 ## Model aliases
 
 | Alias | Backend | Notes |
 |---|---|---|
-| `chat` | `ollama_chat/hf.co/unsloth/Qwen3.8-27B-GGUF:UD-IQ3_XXS` | Qwen 3.8 27B, 64K served by Ollama. Thinks unless `reasoning_effort` is `none`; see "Decision: Qwen 3.8 27B" in the Ollama README. Was `ministral-3:14b` until 2026-12-31 |
+| `chat` | `ollama_chat/hf.co/unsloth/Qwen3.8-27B-GGUF:UD-IQ3_XXS` | Qwen 3.8 27B, 98304 tokens of context. Thinks unless `reasoning_effort` is `none`; see "Decision: Qwen 3.8 27B" in the Ollama README. Was `ministral-3:14b` until 2026-12-31 |
 | `embed` | `ollama/nomic-embed-text:v1.5` | 768-dim |
 | `vision` | `ollama_chat/qwen2.5vl:3b` | image input verified |
+| `hermes` | the live Hermes agent's own API (port 8642) | only the `open-webui` key may use it, so nothing calls it now |
+| `ops` | nothing: its service was removed (spec 28 step 1) | a call to it fails |
 
 Endpoint: `http://litellm.litellm.svc:4000/v1`. No cloud providers, no fallbacks (`num_retries: 0`).
 
-Aliases are roles, and they are changed in `config.yaml` through Git (the ConfigMap is hash-suffixed, so Flux rolls the gateway). Repoint an alias instead of adding a new name: each virtual key's model allowlist lives in the database, so a new name would need a manual `/key/update` on every consumer. Do not use the runtime `/model/new` API; it is not in Git.
+Aliases are roles, and they are changed in `config.yaml` through Git (the ConfigMap is hash-suffixed, so Flux rolls the gateway). Repoint an alias instead of adding a new name: a new name needs a change to the allowlist of every consumer's key. Do not use the runtime `/model/new` API; it is not in Git.
 
 ## Secrets
 
@@ -32,7 +34,7 @@ curl -s -H "Authorization: Bearer $MK" -H 'Content-Type: application/json' \
 
 Per-key `models` is the allowlist; a request for another model returns 403 (verified with a throwaway key). `max_budget`, `rpm_limit` and `tpm_limit` are DB-backed and need Postgres. Revoke with `/key/delete`.
 
-Consumer keys (`hermes`, `openviking`, `open-webui`) are issued when their consumer is deployed (steps 8 to 10). None are issued in step 7.
+Consumer keys: `hermes`, `hermes-next`, `hermes-tasks`, `openviking`, and `open-webui`, which still exists although its consumer is gone. Every 30 minutes the CronJob `litellm-key-reconcile` sets each key's model allowlist to what `key-reconcile/keys.json` says (all but `hermes`, which is not in that file). It creates no keys: after a rebuild of the database, make them again with `/key/generate`.
 
 ## Concurrency
 
@@ -41,24 +43,17 @@ Consumer keys (`hermes`, `openviking`, `open-webui`) are issued when their consu
 
 ## Timeouts and Ollama outage
 
-- `chat` uses `timeout: 1800`, and Hermes waits as long for one call (`providers.custom.stale_timeout_seconds`). The `hermes` model (a whole agent turn) uses 3600 s, `vision` 180 s, `embed` 60 s. A stuck `chat` call can hold one of the two slots for up to 30 minutes. The cold-swap time for `llama3.1:8b` is about 4 s after a VLM eviction and about 40 s from a cold start.
+- `chat` uses `timeout: 1800`, and Hermes waits as long for one call (`providers.custom.stale_timeout_seconds`). The `hermes` model (a whole agent turn) uses 3600 s, `vision` 180 s, `embed` 60 s. A stuck `chat` call can hold one of the two slots for up to 30 minutes. The first `chat` request after 10 idle minutes waits 60 to 85 s for the model to load.
+- **A caller that gives up does not stop the model.** LiteLLM keeps its connection to Ollama, so the reply is generated to its end (one ran 11 minutes, 2027-01-01).
 - **Deviation:** an Ollama outage is not an instant failure. The `ollama` Service has no endpoints, and kube-proxy drops the SYN rather than rejecting it, so a raw TCP connect hangs for about 133 s. LiteLLM therefore fails after the total `timeout` (verified: a 60 s setting returned HTTP 408 after 60.6 s). For `chat`, the worst case is therefore 30 minutes. No fallback is attempted (verified in the log: `No fallback was attempted`). A proper fail-fast needs a REJECT rule or a readiness-gated connect, which is outside this spec.
 
 ## Metrics (spec 06)
 
-`/metrics/` on port 4000. `require_auth_for_metrics_endpoint: false` so the in-cluster Prometheus can scrape without a credential. The metrics carry hashed key and alias labels, never prompts or keys. Spec 08 will restrict this endpoint to the `monitoring` namespace. Labels verified: `hashed_api_key`, `api_key_alias`, `requested_model`, `model_id`, `status_code`. ServiceMonitor `litellm` is `up` in Prometheus.
+`/metrics/` on port 4000. `require_auth_for_metrics_endpoint: false` so the in-cluster Prometheus can scrape without a credential. The metrics carry hashed key and alias labels, never prompts or keys. Only the callers in `deploy/network` can reach the port at all. Labels verified: `hashed_api_key`, `api_key_alias`, `requested_model`, `model_id`, `status_code`. ServiceMonitor `litellm` is `up` in Prometheus.
 
 ## Logging
 
 `turn_off_message_logging: true`. Prompt and response content is not logged. Enabling it is an explicit opt-in change to `config.yaml`.
-
-## Not yet done (later steps)
-
-- **MCP gateway registrations** (OpenViking MCP and the browser MCP server, `deploy/browser/`): not in this step. The browser pod, its allowlists and the MCP tool-allowlist test belong with the Hermes step (4 of spec 04) and spec 08.
-- Hermes, OpenViking and Open WebUI repointing and their virtual keys: steps 8 to 10.
-- Istio AuthorizationPolicy denying direct Ollama access: step 11 (spec 08 part B).
-- Postgres backup and restore: step 13 (spec 07 part B).
-- Secret scan of Git: pending the pre-commit and CI scanning in step 2.
 
 ## MCP gateway (spec 09)
 
@@ -70,7 +65,7 @@ Registered on 2026-11-16: the OpenViking MCP server, via `POST /v1/mcp/server` (
 - **Mesh:** `openviking-from-hermes` also allows the LiteLLM identity on port 1933.
 - **Per-server route:** `POST /openviking/mcp` on port 4000. The aggregate `/mcp/` route returned no tools for the master key.
 
-Hermes does **not** use this route yet. Routed through the gateway, the OpenViking tools were deferred behind a bridge, and llama3.1:8b did not call them reliably (recall failed). Hermes uses the direct OpenViking route, which passed recall. Revisit when the model can call deferred tools reliably.
+Hermes does **not** use this route yet. Routed through the gateway, the OpenViking tools were deferred behind a bridge, and llama3.1:8b did not call them reliably (recall failed). Hermes uses the direct OpenViking route, which passed recall. It will not be revisited: LiteLLM is planned to go.
 
 ## Egress policy (spec 12 follow-up)
 

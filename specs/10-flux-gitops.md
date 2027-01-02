@@ -1,6 +1,6 @@
 # Spec 10 — GitOps with Flux
 
-**Status:** IN PROGRESS (bootstrap and stage Kustomizations reconciled from main; secret scanning, suspend/resume and rollback tests and the deploy README pending)
+**Status:** PARTIAL (all stages reconcile from main; suspend, resume and rollback tested; the CI secret scan stays off, the pre-commit scan is on)
 
 > **Amendment (2026-11-17, spec 11):** "no write token in the cluster" and "nothing else gains the Git host egress" apply to Flux and `dsm-shai`. They are amended for one secret: `deploy/secrets/hermes-github.sops.yaml` (ciphertext in Git, decrypted by the `secrets` stage) puts a fine-grained token for all repositories in the hermes namespace, with Contents read/write, Pull requests read/write and Metadata read permissions. The token has no Administration permission and no Workflows permission. The hermes pod reaches GitHub through the proxy. Flux still reads `dsm-shai` without credentials.
 

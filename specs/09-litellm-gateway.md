@@ -1,6 +1,6 @@
 # Spec 09 — LiteLLM Gateway
 
-**Status:** PARTIAL (gateway, keys, metrics verified; MCP/browser registration, consumer integrations, Istio deny and backup pending; see deploy/litellm/README.md)
+**Status:** PARTIAL (running with all consumers; open: whether virtual keys survive a Postgres restore; planned to be removed, spec 28 step 3)
 
 > **Amendment (2026-11-16):** the `chat` alias routes to `ollama_chat/qwen3.5:9b` (thinking on), not `qwen3:14b` or `llama3.1:8b` (see the spec 02 and spec 04 amendments).
 

@@ -1,252 +1,93 @@
-# dsm-shai — High-Level Architecture Overview
+# Architecture
 
-**Linked from README:** See [`specs/00-index.md`](../specs/00-index.md) for the build plan and spec catalog.
+How the parts of `dsm-shai` fit together, as of 2027-01-01. Details are in the README of each directory and in the [specs](../specs/00-index.md).
 
----
-
-## Purpose
-
-`dsm-shai` is a self-hosted, autonomous AI stack running locally on Windows 11 + WSL2 with a single NVIDIA RTX 4080 (16 GB). It orchestrates Ollama (inference), OpenViking (memory/knowledge database), and Hermes Agent (autonomous task execution) on a single-node k3s cluster behind an Istio service mesh. All model inference in the cluster runs locally via the free-tier LiteLLM gateway, except the Claude Haiku wrapper (spec 12). The front door is Claude Code on the PC over Remote Control, on the owner's Claude plan (spec 24); Hermes 0.23.1 shares its memory. The private chat, `hermes-next` (spec 26), has its own, which neither can read. No Anthropic API key is used.
-
----
-
-## Target Hardware
-
-| Component                | Specification                              |
-|--------------------------|--------------------------------------------|
-| CPU                      | Intel i7-13700KF (16C/24T)                |
-| GPU                      | NVIDIA RTX 4080, 16 GB VRAM               |
-| Host RAM                 | 32 GB (WSL exposed: ~15 GB default)        |
-| Disk                     | WSL ext4 volume (~950 GB free)             |
-| Host OS                  | Windows 11                                 |
-| Cluster                  | k3s single-node, containerd, GPU plugin    |
-
-**Constraints:**
-- The 16 GB GPU is shared by chat model (~14B Q4), embedding, and VLM. Models swap via Ollama keep-alive.
-- 30B+ models do not fit and are out of scope.
-- KV cache counts against the VRAM budget; agent context requires 32k–64k tokens.
-
----
-
-## Architecture Diagram (Conceptual)
+## The whole system
 
 ```mermaid
 flowchart TB
-    subgraph host["Windows 11 host: i7-13700KF, RTX 4080 16 GB"]
-        subgraph wsl["WSL2 on ext4: k3s cluster, Istio ambient mesh (mTLS STRICT)"]
-            ingress["Istio ingress gateway<br/>host-local only"]
-            subgraph ns["Namespaces"]
-                mon["monitoring<br/>(grafana)"]
-                hermes["hermes<br/>agent, maintainer;<br/>hermes-next, hermes-tasks<br/>(1.x, spec 26)"]
-                ov["openviking<br/>agent memory"]
-                litellm["litellm<br/>gateway for models"]
-                ollama["ollama<br/>inference (GPU)"]
-                flux["flux-system<br/>GitOps from this repo"]
-            end
-            squid["egress-proxy<br/>(Squid)"]
+    phone["Claude app on the phone"] --> rc
+    subgraph pc["The PC: Windows 11, WSL2, RTX 4080"]
+        rc["Claude Code<br/>(Remote Control service)"]
+        timers["Host timers<br/>watchdog, audits, backup,<br/>digest, heartbeat"]
+        browser["Browser<br/>grafana.localhost, realm.localhost"]
+        subgraph k3s["k3s cluster"]
+            gw["Istio ingress gateway"]
+            gate["claude-gate<br/>(relay)"]
+            live["hermes 0.23.1<br/>+ repo maintainer"]
+            next["hermes-next<br/>(private chat)"]
+            tasks["hermes-tasks<br/>(delegated work)"]
+            ov["OpenViking<br/>(memory)"]
+            llm["LiteLLM<br/>+ Postgres"]
+            ollama["Ollama<br/>(GPU)"]
+            squid["Squid<br/>(the way out)"]
+            web["Grafana, realm"]
         end
     end
-    ext["External, outbound only<br/>github.com, api.github.com,<br/>api.anthropic.com, discord.com,<br/>api.telegram.org"]
+    net["GitHub, Anthropic, Discord, Telegram"]
 
-    ingress --> mon
-    hermes --> litellm
-    hermes --> ov
-    ov --> litellm
-    litellm --> ollama
-    hermes --> squid
-    squid --> ext
-    flux -. applies manifests to .-> ns
+    rc --> gate --> ov
+    rc -- "ask-hermes skill" --> tasks
+    browser --> gw --> web
+    live --> ov
+    next -- "own account" --> ov
+    live & next & tasks --> llm
+    ov --> llm --> ollama
+    live & next & tasks --> squid --> net
+    timers -. check, back up .-> k3s
 ```
 
----
+Flux reads `main` every 10 minutes and applies it. `flux reconcile source git flux-system` does it now. Nothing else should change the cluster.
 
-## Core Components
+## Who remembers what
 
-### Platform Foundation (Spec 01)
+| Who | Memory | Can its content reach Anthropic? |
+|---|---|---|
+| Claude Code in this repository | OpenViking account `hermes`, through the relay | yes, always |
+| `hermes` (0.23.1) | the same account | yes, because Claude Code recalls from it |
+| `hermes-next` | its own account, `hermes-private` | no |
+| `hermes-tasks` | none | yes, its results go back to Claude Code |
 
-Prepares the Windows 11 + WSL2 host and single-node k3s cluster with:
+## Models
 
-- GPU passthrough via NVIDIA driver (610.x, CUDA 13.x)
-- k3s with containerd, NVIDIA runtime (`nvidia-ctk`), device plugin advertising 1 GPU
-- `local-path` StorageClass on WSL ext4 volume (not `/mnt/c`)
-- Namespaces: `ollama`, `openviking`, `hermes`, plus later `monitoring`, `istio-system`, `litellm`, `open-webui`
-- Helm/Kustomize manifests under `deploy/` for declarative, ordered rollout
+All local models share one GPU with 16 GB. Hermes calls them by alias, through LiteLLM.
 
-### Ollama Inference (Spec 02)
+| Alias | Model | Notes |
+|---|---|---|
+| `chat` | Qwen 3.8 27B, 3-bit | context 98304 tokens; about 46 tokens per second when measured at 65536; unloaded after 10 idle minutes |
+| `embed` | `nomic-embed-text` | always loaded, about 0.3 GB |
+| `vision` | `qwen2.5vl:3b` | loaded on demand, in place of the chat model |
 
-Runs a single Ollama instance in namespace `ollama` as the only local inference endpoint:
+One generation runs at a time, and LiteLLM refuses a third request to `chat`. A model of 30B or more does not fit as a dense model. Whether a mixture-of-experts model with part of its weights in RAM does better is being measured now (spec 25, not written up yet). Two cloud exceptions, both on the owner's Claude plan: Claude Code itself, and the Haiku wrapper in the live Hermes pod (spec 12).
 
-- RuntimeClass: `nvidia`, GPU request: `nvidia.com/gpu: 1`
-- Models (pinned tags, never `latest`):
-  - Chat: Qwen 3.8 27B, 3-bit, context 65536
-  - Embedding: `nomic-embed-text` (resident)
-  - VLM: `qwen2.5vl:3b`
-- VRAM management: models swap to free the chat/VLM slot; cold-load delay tolerated
-- ConfigMap exposes `/v1` API endpoints for LiteLLM
-- ClusterIP Service only; no Ingress or NodePort
+**Known fault:** cancelling a Hermes task does not stop the model. LiteLLM keeps its connection to Ollama, so the reply is generated to the end and holds the GPU (11 minutes in one case, 2027-01-01). To free it, restart the model server: `kubectl -n ollama rollout restart deploy/ollama --field-manager=flux-client-side-apply` (without that option Flux restarts it a second time).
 
-### OpenViking Context Service (Spec 03)
+## Network
 
-Runs in namespace `openviking` as a standalone HTTP service:
+- **In:** one gateway, reachable from this PC only. It serves `grafana.localhost` and `realm.localhost` and answers 404 to everything else. `gateway-forward.service` makes it reachable from a Windows browser.
+- **Between services:** two layers that say the same thing. Istio checks the identity of the caller and encrypts the traffic. The network policies in [`deploy/network`](../deploy/network/README.md) check the caller's pod, so that Istio can be removed.
+- **Out:** the agents reach the internet only through Squid, which allows named hosts ([`deploy/istio/egress`](../deploy/istio/egress/README.md)). Alertmanager may reach Telegram, and Flux has its own route to GitHub.
 
-- Image built from repo Dockerfile (Python 3.1x-slim base), pinned version/commit
-- Storage: PVC mounted at data directory on WSL ext4
-- Embedding and VLM aliased to LiteLLM endpoint (`litellm.litellm.svc`)
-- Non-root user, read-only root filesystem
-- ClusterIP Service exposes MCP endpoint if supported
-- Istio AuthorizationPolicy allows ingress from Hermes only
+## Watching and repairing
 
-### Hermes Agent (Spec 04)
+Scripts check, Claude only diagnoses, and something outside the PC notices if all of it stops ([spec 27](../specs/27-healing-audits.md)).
 
-Runs in namespace `hermes`, using the NousResearch/hermes-agent image:
+1. The **watchdog** runs every 5 minutes, without a model. It can restart a few services, unload the model and re-sync Flux, at most twice per fault. As installed it only reports; `HEAL_MODE=auto` turns repairs on.
+2. **Audits and tests** run on their own timers: security, plan use, memory, a full test four times a day, and a monthly fire drill. They, and the watchdog, are listed in [`scripts/systemd/README.md`](../scripts/systemd/README.md).
+3. **Messages** go to Telegram: alerts, and a digest every morning. Until the owner sets up the bot, they go to a log file only.
+4. The **heartbeat** calls an outside monitor every minute. It is not set up yet.
 
-- Image built with pinned version; non-root UID/GID, read-only root filesystem
-- ConfigMap delivers config.yaml with LiteLLM endpoint, model alias, context length
-- Storage: PVC for `~/.hermes` (sessions, skills) and bounded workspace volume
-- Safety boundaries: no cluster credentials, dropped capabilities, resource limits
-- Egress restricted to LiteLLM, OpenViking, DNS, and the Squid egress proxy (GitHub, Anthropic and Discord hosts)
-- Interactive (`kubectl exec -it`) and headless modes
+## Data and backups
 
-### LiteLLM Gateway (Spec 09)
+| Data | Where | In the nightly backup |
+|---|---|---|
+| Live Hermes: sessions, skills, state of the maintainer | volume `hermes-home` | yes |
+| Agent memory | volume `openviking-data` | yes |
+| Grafana | volume `kube-prometheus-stack-grafana` | yes |
+| LiteLLM keys and spend | volume `data-postgres-0` | yes, as a database dump |
+| Age key, Istio CA | Secrets | yes |
+| **Private chat and delegated tasks** | volumes `hermes-next-home`, `hermes-tasks-home` | **no, not yet** |
+| Metrics, model files | volumes of Prometheus and Ollama | no, on purpose |
+| Open WebUI (removed) | volume `open-webui-data`, kept until 2027-01-31 | last one is tagged `v1.0.0` |
 
-Runs in namespace `litellm` as the routing layer for all model calls:
-
-- Official LiteLLM image, pinned tag/digest, ClusterIP Service
-- OpenAI-compatible endpoint at `/v1` with stable aliases:
-  - `chat`: Qwen 3.8 27B (thinking on)
-  - `embed`: nomic-embed-text
-  - `vision`: qwen2.5vl:3b
-- Virtual keys (`hermes`, `openviking`) from SOPS Secrets
-- Built-in MCP gateway for tool registration
-- Prometheus metrics endpoint; logs without prompt/response by default
-- No cloud fallbacks; fails fast on Ollama outage (180 s timeout)
-
-### Istio Service Mesh (Spec 08)
-
-Ambient mode, single ingress gateway:
-
-- mTLS (STRICT), AuthorizationPolicies, default-deny NetworkPolicy, `REGISTRY_ONLY` egress
-- Ingress gateway exposes the platform to external clients
-- Egress allowlist enforced by the Squid proxy, because `REGISTRY_ONLY` does not block unregistered hosts in ambient mode
-
-### Observability (Spec 06)
-
-- Prometheus Operator with kube-prometheus-stack
-- Grafana dashboard
-- Metrics exporters: node-exporter, GPU exporter (DCGM not used on WSL2), Postgres
-- ServiceMonitors for cluster scraping
-
-### GitOps with Flux (Spec 10)
-
-Flux controllers in `flux-system`:
-
-- source-controller, kustomize-controller, helm-controller only
-- Ordered rollout via `dependsOn` chain: platform → data → monitoring → istio → inference → gateway → apps → observability → mesh-policy
-- SOPS + age for secret decryption in-cluster; ciphertext committed to public repo
-- Pre-commit hook and CI guard block plaintext secrets
-- Drift detection, rollback via `git revert`, suspend/resume override
-
-### Nightly Specter Improvement (Spec 11)
-
-Headless cron job that:
-
-- Runs a Specter agent through Hermes to probe/improve the stack nightly
-- Commits spec improvements and updates `specs/00-index.md`
-- Verified in cluster via proxy; GitHub token for write access
-
-### Haiku via the Claude Code CLI (Spec 12)
-
-- Haiku runs through a wrapper script around the Claude Code CLI in the Hermes pod, on the owner's subscription, with no API key and no API credits.
-- The CLI gets no tools. The wrapper caps calls per day, parallel calls, and time.
-- It reaches api.anthropic.com only through the Squid egress proxy.
-- Its audit log holds no prompt or response text.
-- LiteLLM stays local-only and has no Anthropic provider.
-
-### Repo Maintainer (Spec 16)
-
-- It runs as a Kubernetes CronJob in the hermes namespace because Hermes cron cannot carry the GitHub token.
-- It reviews open automated pull requests with script gates and a Haiku veto.
-- Its modes are observe and merge. In this repository it only observes.
-- The repositories are configurable and need two allowlists.
-- Merges are limited per pass and per day.
-- It starts no work. The swarm that did (specs 13, 14 and 19) was removed (spec 28 step 2).
-
----
-
-## Deploy Layout
-
-```
-deploy/
-├── platform/     GPU plugin, runtime class, storage
-├── ollama/       Inference Deployment, Service, PVCs
-├── openviking/   Context service Deployment, ConfigMap, MCP
-├── hermes/       Agent Deployment, config.yaml, workspace PV
-├── litellm/      Gateway Deployment, Virtual keys, DB Secret
-├── monitoring/   Prometheus, Grafana exporters
-├── istio/        Ambient mesh, Ingress gateway, AuthorizationPolicies
-└── README.md     Bootstrap order and teardown steps
-
-clusters/dsm-shai/flux-system/
-└── kustomization.yaml  Flux Kustomizations for GitOps rollout
-```
-
----
-
-## VRAM Budget (16 GB card, estimates in GiB)
-
-| Component                          | Chat + embed (steady state) | VLM + embed (after swap) |
-|------------------------------------|-----------------------------|--------------------------|
-| Windows/WDDM reserve               | 1.0                         | 1.0                      |
-| qwen3.5:9b Q4_K_M weights          | 9.3                         | n/a (evicted)            |
-| KV cache @ 64k, q8_0 (~2.7 GiB)    | 2.7                         | n/a                      |
-| qwen2.5vl:3b + vision encoder      | n/a                         | 3.2                      |
-| VLM KV cache (worst case)          | n/a                         | 0.6                      |
-| Compute graph / scratch            | 0.7                         | 0.5                      |
-| nomic-embed-text                   | 0.3                         | 0.3                      |
-| **Total**                          | **14.0**                    | **5.6**                  |
-
-Chat and VLM swap to stay within the 15 GB hard limit.
-
----
-
-## Secrets Management (Spec 07)
-
-- SOPS + age for in-cluster decryption; ciphertext committed, plaintext never
-- `.agekey` never stored in repo; backed up separately
-- Kubernetes Secrets hold virtual keys, DB password; backup/restore tested
-- Backup scope includes `flux-system/sops-age` key and PVC data
-
----
-
-## Acceptance Summary (2026-11-17)
-
-| Spec                             | Status    | Notes                                      |
-|----------------------------------|-----------|--------------------------------------------|
-| 01 Platform Foundation           | IN PROGRESS | wsl restart test; deploy/README order     |
-| 02 Ollama Inference              | DONE      | Amended: qwen3.5:9b, 64K context          |
-| 03 OpenViking Context            | PARTIAL   | MCP client check pending                   |
-| 04 Hermes Agent                  | PARTIAL   | Browser and LLM MCP out of scope (decided); acceptance boxes to tick |
-| 05 Web UI Ingress                | PARTIAL   | Windows/LAN reachability checks            |
-| 06 Observability                 | PARTIAL   | LAN checks                                 |
-| 07 Secrets Management            | PARTIAL   | Live/fresh-cluster restore; prune          |
-| 08 Istio Service Mesh            | PARTIAL   | Acceptance boxes to tick (egress is the Squid proxy) |
-| 09 LiteLLM Gateway               | PARTIAL   | MCP registration, consumer integrations    |
-| 10 GitOps with Flux              | IN PROGRESS | Secret scan; suspend/resume tests         |
-| 11 Nightly Specter Improvement   | PARTIAL   | Built/merged; cron entry; go-live          |
-
----
-
-## Quick Start
-
-1. Bootstrap host and cluster: `scripts/bootstrap-flux.sh`
-2. Apply Flux GitOps from `clusters/dsm-shai/flux-system/` via `kubectl apply -k .`
-3. Verify reconciliation order with `flux get kustomizations`
-4. Drive Hermes interactively or headless; OpenViking is available for MCP tools
-
----
-
-## Links
-
-- **Specs catalog:** [`specs/00-index.md`](../specs/00-index.md)
-- **Platform constraints:** [`CLAUDE.md`](../CLAUDE.md)
-- **Secrets backup/restore:** [`docs/secrets.md`](secrets.md), [`docs/restore.md`](restore.md)
+Backups go to an encrypted restic repository on the C: drive and then to a private bucket. See [`restore.md`](restore.md).

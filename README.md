@@ -1,39 +1,57 @@
 # dsm-shai
 
-Self-hosted autonomous AI on Kubernetes: Ollama + OpenViking + Hermes Agent.
+A private AI server on one PC: k3s in WSL2, one NVIDIA RTX 4080, and everything deployed from this repository by Flux. Merging to `main` changes the running system.
 
-dsm-shai is a local autonomous AI stack that runs on k3s inside WSL2. It combines:
+## What runs
 
-- **Ollama** for local model inference
-- **OpenViking** for agent memory
-- **Hermes Agent** as the autonomous agent
-- **LiteLLM gateway** for model routing
-- **Istio ambient mesh** for service networking
-- **Flux** for GitOps-driven deployment
-- **Prometheus and Grafana** for monitoring
+| Part | What it does |
+|---|---|
+| **Claude Code over Remote Control** | The front door. Open a session from the Claude app on the phone; it runs on the PC, on the owner's Claude plan ([spec 24](./specs/24-front-door-memory.md)). |
+| **Hermes 0.23.1** (`hermes`) | The live agent. It shares its memory with Claude Code, so what is said to it can reach Anthropic. |
+| **Hermes 1.1.3, private** (`hermes-next`) | The owner's private chat, with its own memory that nothing else reads ([spec 26](./specs/26-hermes-1x.md)). Waits for the Telegram bot. |
+| **Hermes 1.1.3, delegated** (`hermes-tasks`) | Does tasks that Claude Code hands over. No memory. |
+| **OpenViking** | The memory of the agents. |
+| **LiteLLM and Ollama** | The local models: Qwen 3.8 27B for chat, one small model for search and one for images. |
+| **Repo maintainer** | Every 15 minutes, checks automated pull requests. It merges good ones in three other repositories and only comments in this one. |
+| **Watchdog, audits, digest** | Look for faults, repair a short list of them (off until `HEAL_MODE=auto`), and report ([spec 27](./specs/27-healing-audits.md)). |
+| **Backups** | Nightly, encrypted, to the C: drive and to a private bucket ([spec 23](./specs/23-safety-net.md)). |
+| **Istio, Squid, network policies** | Who may call whom, and which internet hosts the agents can reach. |
+| **Prometheus, Grafana, Alertmanager** | Metrics, dashboards and alerts. |
 
-## Hardware
+Hermes and everything in the cluster use local models, with one exception: the Haiku wrapper (spec 12). No Anthropic API key is used anywhere.
 
-The stack targets one NVIDIA RTX 4080 with 16 GB VRAM. Hermes and the cluster run on local models. Two things use the owner's Claude plan (no API key): Claude Code over Remote Control, which is the front door ([spec 24](./specs/24-front-door-memory.md)), and the Haiku wrapper (spec 12). Hermes 0.23.1 and Claude Code share one memory, so what is said to that Hermes can reach Anthropic. The private chat (`hermes-next`, [spec 26](./specs/26-hermes-1x.md)) has its own memory, which neither can read.
+Open WebUI, the swarm and two small helper services were removed on 2027-01-01. LiteLLM, Ollama and Istio are planned to go next ([spec 28](./specs/28-remove-old-parts.md)).
 
-## How work gets done
+## Use it
 
-- Specs live in the `specs/` folder. They are driven by the `/new-spec` and `/do-spec` commands.
-- The task list is kept in `.specter/tasklist.md`.
-- The repository maintainer checks automated pull requests and merges the good ones in three other repositories.
+- **From the phone:** open the Claude app and start a session in `dsm-shai`.
+- **On the PC, in a browser:** `http://grafana.localhost` and `http://realm.localhost`.
+- **Is everything fine?** `bash scripts/heal.sh --check` looks at the whole system and changes nothing.
+- **Stop all autonomous work:** `bash scripts/pause-all.sh`. Put it back with `--resume`.
+- **Give the GPU to a game:** there is no command for it yet; `/gpu off` comes with spec 25. The chat model unloads by itself after 10 idle minutes.
+- `make help` lists the other commands. `make test` runs every offline test.
 
-## Commands
+## Undo a change
 
-- `make test` runs the test suite.
-- `bash scripts/heal.sh --check` checks the whole system and changes nothing ([spec 27](./specs/27-healing-audits.md)).
-- `bash scripts/pause-all.sh` stops all autonomous work, and `--resume` puts it back.
-- `make help` lists the available make targets.
+- **One change:** revert its pull request. Flux applies the revert.
+- **Everything since the removals began:** tag [`v1.0.0`](https://github.com/dsm0014/dsm-shai/releases/tag/v1.0.0) is the full stack before them. `git restore --source=v1.0.0 --staged --worktree .`, then commit it through a pull request.
+- Git restores configuration, not data. For data, see [`docs/restore.md`](./docs/restore.md).
 
 ## Documentation
 
-- [`docs/architecture.md`](./docs/architecture.md): one-page architecture overview
-- [`docs/ci-checks.md`](./docs/ci-checks.md): CI checks
-- [`docs/independent-review.md`](./docs/independent-review.md): weekly cloud review, prompt and setup
-- [`docs/restore.md`](./docs/restore.md): restore procedure
-- [`CLAUDE.md`](./CLAUDE.md): hardware and design constraints
-- [`specs/00-index.md`](./specs/00-index.md): build plan
+| Read | For |
+|---|---|
+| [`docs/architecture.md`](./docs/architecture.md) | How the parts fit together |
+| [`deploy/README.md`](./deploy/README.md) | What each directory deploys, and building the cluster from nothing |
+| [`scripts/systemd/README.md`](./scripts/systemd/README.md) | Everything that runs on the PC outside the cluster, with its timers |
+| [`deploy/network/README.md`](./deploy/network/README.md) | Who may call whom, and how to test it |
+| [`docs/restore.md`](./docs/restore.md) | Getting data back, also when the PC is gone |
+| [`docs/secrets.md`](./docs/secrets.md) | Adding, changing and rotating secrets |
+| [`docs/tracking-a-repo.md`](./docs/tracking-a-repo.md) | Putting another repository under the maintainer |
+| [`docs/independent-review.md`](./docs/independent-review.md) | The weekly cloud review (not set up yet) |
+| [`docs/ci-checks.md`](./docs/ci-checks.md) | What `make check` enforces |
+| [`docs/glossary.md`](./docs/glossary.md) | Terms |
+| [`docs/history/`](./docs/history/README.md) | Old measurements and decisions |
+| [`specs/00-index.md`](./specs/00-index.md) | Every spec and its status |
+| [`.specter/tasklist.md`](./.specter/tasklist.md) | What is still to do |
+| [`CLAUDE.md`](./CLAUDE.md) | Rules and limits for working in this repository |

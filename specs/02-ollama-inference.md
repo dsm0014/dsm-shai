@@ -1,6 +1,6 @@
 # Spec 02 — Ollama Inference
 
-**Status:** DONE (spec 08 part B NetworkPolicy check and the `litellm` caller check still pending; see deploy/ollama/README.md)
+**Status:** DONE (see deploy/ollama/README.md; planned to be replaced, spec 28 step 4)
 
 > **Amendment (2026-11-16):** the chat model is `llama3.1:8b` (Q4_K_M, 128K native), not `qwen3:14b`, and `OLLAMA_CONTEXT_LENGTH` is 65536. Reason: Hermes Agent refuses any model below 64K context, and `qwen3:14b` cannot serve 64K on this card (the scheduler shrinks it to 40960 with q8 and q4_0 KV). The VRAM measurements are in deploy/ollama/README.md. The VLM and embedding models are unchanged.
 
@@ -50,7 +50,7 @@ Chat and VLM together would need about 18.3GiB, which exceeds the card. This is 
 ## Acceptance Criteria
 - [x] Namespace `ollama` has one Running pod using `RuntimeClass nvidia`, and `nvidia-smi` inside the pod shows the RTX 4080.
 - [x] The models PVC is bound on the WSL ext4 volume, and the models are still present after `kubectl delete pod`.
-- [ ] (waits for spec 09 `litellm` namespace) `curl http://ollama.ollama.svc:11434/v1/models` from a pod in the `litellm` namespace lists `qwen3:14b`, `nomic-embed-text` and `qwen2.5vl:3b`.
+- [x] `http://ollama.ollama.svc:11434/v1/models`, asked from the LiteLLM pod, lists the chat model, `nomic-embed-text` and `qwen2.5vl:3b`. Verified 2027-01-01 (the chat model is now Qwen 3.8, not `qwen3:14b`).
 - [x] A `/v1/chat/completions` request with a tool definition to `qwen3:14b` returns a well-formed `tool_calls` response.
 - [x] A `/v1/embeddings` request to `nomic-embed-text` returns a vector.
 - [x] A `/v1/chat/completions` request with an image to `qwen2.5vl:3b` returns a description.
@@ -58,4 +58,4 @@ Chat and VLM together would need about 18.3GiB, which exceeds the card. This is 
 - [x] Peak VRAM during steady state (chat + embed) is at most 15.0GiB. Measured values are recorded in the budget table.
 - [x] Requesting the VLM while chat is loaded evicts chat and keeps the embedding model resident. The reverse swap also works, and no request fails with an out-of-memory error.
 - [x] Re-running the preload Job with all models present completes without re-downloading and without errors.
-- [ ] (ClusterIP verified; deny check waits for spec 08 part B) The Service is not reachable from outside the cluster. Once spec 08 is applied, requests from namespaces other than `litellm` are denied.
+- [x] (ClusterIP verified; refusals verified 2027-01-01 with `scripts/network-matrix.py`: besides LiteLLM only the metrics exporter gets through) The Service is not reachable from outside the cluster. Once spec 08 is applied, requests from namespaces other than `litellm` are denied.

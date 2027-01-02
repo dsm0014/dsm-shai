@@ -5,10 +5,27 @@
 Markers: `[needs-owner]` = needs the cluster, a second device, a decision or the owner. The swarm is gone (spec 28 step 2), so nothing picks up tasks by itself.
 
 
-## 0a. Left over from the realm rollout (2026-12-10)
+## 0a. The redesign (specs 23 to 28)
 
-- [ ] [needs-owner] **Re-enrol the gpu-exporter (XS, needs you):** it sits at up=0 after a restart (not re-enrolled in the mesh), so the realm's river reads "GPU memory: unknown". Run `kubectl -n monitoring delete pod -l app.kubernetes.io/name=gpu-exporter`, then check that `up` for the exporter is 1 and the realm's river shows a level. The auto-mode classifier refused the delete for Claude.
-- [ ] [needs-owner] **Remove the leftover worktrees (XS):** `dsm-shai-realm-rollout`, `dsm-shai-realm-scrape` and `dsm-shai-realm-image-load` next to this checkout are merged; remove them with `git worktree remove`.
+**Needs you**
+
+- [ ] [needs-owner] **Replace the GitHub token (S, urgent):** make a new `GITHUB_PAT`, then revoke the old one.
+- [ ] [needs-owner] **Telegram (S):** create a bot with @BotFather, run `bash scripts/setup-telegram.sh` on the PC, merge the pull request it opens. Until then alerts, the digest and the private chat reach nobody.
+- [ ] [needs-owner] **Outside monitor (XS):** create a check at healthchecks.io (period 1 minute, grace 10 minutes), then `bash scripts/setup-heartbeat.sh`. Until then nobody notices when the PC is off.
+- [ ] [needs-owner] **Claude login (XS):** run `claude auth login` before 2027-01-19, or Remote Control stops. Turn on "Require trusted devices" in the Claude account.
+- [ ] [needs-owner] **First session from the phone (XS):** open `dsm-shai` in the Claude app, and check that it gets its own worktree.
+- [ ] [needs-owner] **Key file (XS):** `chmod 600 ~/.ssh/personal-gitea-digital-ocean`; other users of this PC can read it.
+
+**Can be done without you**
+
+- [~] **Model trial (L, spec 25):** Qwen4 35B on llama.cpp against today's model. Decides whether LiteLLM and Ollama go together.
+- [ ] **Back up the 1.x Hermes volumes (S):** `hermes-next-home` and `hermes-tasks-home` are in no backup. Add them to `scripts/backup.sh` and the restore drill.
+- [ ] **Remove LiteLLM, then Ollama (L, spec 28 steps 3 and 4):** after the trial. Then test again whether cancelling a Hermes task stops the model.
+- [ ] **Remove Istio (L, spec 28 step 5):** the mesh off first, tested with `scripts/network-matrix.py`, then the uninstall. Last and alone.
+- [ ] **Memory part of the full test (S, spec 27):** `memory_round_trip()` in `scripts/healing/fulltest.py` asks an instance without memory. Tell the fact to the live Hermes, then set `FULLTEST_MEMORY=on`.
+- [ ] **Automatic repairs (XS, spec 27):** set `HEAL_MODE=auto` after a clean week in report-only mode.
+- [ ] **Improvement loop (L, spec 29):** not written yet.
+- [ ] [needs-owner] **Kept data (XS, from 2027-01-31):** decide whether `open-webui-data`, and the volumes of LiteLLM and Ollama if they are gone by then, can be deleted.
 
 ## 0. Hermes jobs (specs 11, 12, 16)
 
@@ -16,15 +33,17 @@ Markers: `[needs-owner]` = needs the cluster, a second device, a decision or the
 - [~] **Spec 16 (repo maintainer):** only observes in this repository and merges in the other three. Open: the `[needs-owner]` path live, and branch protection on `main` of `etsy-fishing-shop`.
 - [ ] [needs-owner] **Nightly cron (S):** Hermes cron scripts cannot get `GITHUB_TOKEN` (stripped by design), so the nightly specter entry would fail with a 401 when resumed. Move it to a CronJob like the maintainer (see `deploy/hermes/maintainer-cronjob.yaml`).
 - [ ] [needs-owner] **Two dead cron entries (XS):** the live Hermes still lists `swarm-example` and `swarm-repo-work`, both paused. Their scripts are gone. Remove them with `hermes cron remove <id>` in the pod, or leave them paused.
-- [ ] [needs-owner] **Close spec 12 (S, needs you):** the console check is confirmed (owner, 2026-11-19). Remaining: one `vision` request through LiteLLM with the Open WebUI key (I will not use the master key). Then set spec 12 DONE.
+- [ ] [needs-owner] **Close spec 12 (S, needs you):** the console check is confirmed (owner, 2026-11-19). Remaining: one `vision` request through LiteLLM with the `openviking` key, which may use that model. Then set spec 12 DONE.
 
-## 0b. Spec 15: Discord, swarm commands, Haiku web research
+## 0b. Spec 15: Discord
+
+Decide first whether it is still wanted: Remote Control and Telegram now cover the phone, and the swarm commands have nothing to start.
 
 Egress (two Squid listeners) and the wrapper's research mode are written and tested offline. Do these in order.
 
 - [ ] [needs-owner] **Needs you (S):** create the Discord application and bot (Message Content Intent on, Server Members Intent off), invite it to a private server, give me the token, your user ID and the channel ID through `sops`; I never see them in plaintext in the repo.
 - [ ] [needs-owner] **`quick_commands` test (S):** on a throwaway command, find out whether the LLM is bypassed, how arguments and stdout and the exit code behave, the timeout and working directory, and whether a non-admin is blocked.
-- [ ] [needs-owner] **Build with `/do-spec` (L):** the `hermes-discord` secret, gateway config (`discord_admin` off, allowlists), `swarm-chat.sh` with offline tests, the digest cron script copied into `HERMES_HOME/scripts`, README, then the live criteria.
+- [ ] [needs-owner] **Build with `/do-spec` (L):** the `hermes-discord` secret, gateway config (`discord_admin` off, allowlists), README, then the live criteria. Leave out `swarm-chat.sh`.
 
 ## 0c. Spec 18 (proposed, later): image generation for other projects on the ChatGPT subscription, no API key
 
@@ -44,14 +63,13 @@ Why: shai should be able to generate art for projects in an automated way. **Not
 
 ## 3. Real work I can do without you
 
-- [ ] [needs-owner] **Alert fire tests (S to M; spec 06):** VRAM above a lowered threshold, a crash-looping test pod, PVC fill. Tick the criterion only if all three fire.
 - [ ] [needs-owner] **Virtual keys survive a Postgres restore (S; spec 09):** run it as part of the spec 07 restore drill (section 4), then tick the spec 09 criterion.
 
 ## 4. Needs you at the machine
 
 - [ ] **Save the restic password off this PC (XS, do this first):** copy the contents of `~/.config/restic/password` into a password manager. Without it the off-PC backup cannot be opened if this PC dies. Then open the saved entry on another device to check it is there.
-- [ ] **Spec 01:** second run of the install scripts as a no-op (sudo); `deploy/README.md` bootstrap order.
-- [ ] **Specs 05 and 06:** from a second LAN device, Open WebUI and Grafana are unreachable; from a Windows browser, `open-webui.localhost` and Grafana load.
+- [ ] **Spec 01:** second run of the install scripts as a no-op (sudo).
+- [ ] **Spec 06:** from a second LAN device, Grafana and the realm are unreachable; from a Windows browser, `grafana.localhost` and `realm.localhost` load.
 - [ ] **Spec 07 (destructive or needs root):** live restore over running PVCs; fresh-cluster restore (second install); k3s datastore snapshot (root); `wsl --export`; observe a restic prune (needs about eight days of snapshots after 2026-11-16).
 
 ## 5. Spec 11: nightly specter improvement (built, merged, inert)
@@ -62,8 +80,7 @@ Why: shai should be able to generate art for projects in an automated way. **Not
 
 ## 6. Housekeeping
 
-- [ ] [needs-owner] Trim `docs/architecture.md` to a real one-pager (the diagram is fixed and the host RAM row already says WSL exposes about 15 GB by default): it is 278 lines, so deciding what to cut is yours.
-- [ ] [needs-owner] Decide whether to name the model instead of the alias `chat` (scored 40/40 vs 38/40 in one run of 5, and changes Hermes's system prompt; see `deploy/hermes/README.md`). Test on a real multi-step task first. Needs the LiteLLM key allowlist to permit the new name.
+- [ ] [needs-owner] Decide whether to name the model instead of the alias `chat` (scored 40/40 vs 38/40 in one run of 5, and changes Hermes's system prompt; see `docs/history/hermes-tool-use.md`). Test on a real multi-step task first. Needs the LiteLLM key allowlist to permit the new name.
 
 ## 7. Proposed, not decided
 

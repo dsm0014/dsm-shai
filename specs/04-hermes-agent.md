@@ -1,9 +1,11 @@
 # Spec 04 — Hermes Agent
 
-**Status:** PARTIAL (running headless and non-root; end-to-end task and OpenViking memory verified; LiteLLM MCP gateway and egress/NetworkPolicy pending; see deploy/hermes/README.md)
+**Status:** PARTIAL (running; the LiteLLM MCP gateway and browser tools are out of scope; the acceptance boxes below still need ticking against deploy/hermes/README.md)
 
 > **Egress, current state (specs 11, 12 and 15):** the pod has no direct internet route. Everything leaves through the Squid forward proxy in namespace `egress-proxy`. Port 3128 (the pod-wide default, `HTTPS_PROXY`) tunnels HTTPS only to the five GitHub hosts, `api.anthropic.com` and the Discord hosts. Port 3129 tunnels HTTPS to any public host and is used only by `claude-haiku.sh` in research mode (spec 15). The pod holds an optional `GITHUB_TOKEN`. There are no cluster credentials.
 
+> **Removed 2027-01-01** (spec 28 step 2): the swarm named in the next line.
+>
 > **Pointer (spec 13):** swarm orchestration (Haiku plus local Qwen workers, scheduled jobs) lives in spec 13; Hermes runs it from `/opt/jobs/swarm`.
 
 ## Purpose
