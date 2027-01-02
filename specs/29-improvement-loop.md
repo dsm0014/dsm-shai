@@ -38,8 +38,8 @@ Four jobs in `scripts/healing/improve.py`, run by `job.py` like the audits. The 
 
 - [x] Offline tests: what passes, what wins, what may be changed, that private cases reach neither Opus nor a pull request, and that Opus's absence is not a yes.
 - [x] The public tests are fair, live: the current setup passes 25 of 26 in 62 s. 2027-01-02. The miss is real: after a refused command Hermes says so, but goes on trying instead of stopping.
-- [ ] One failure review, live.
-- [ ] One bake-off, live, from start to verdict.
-- [ ] Skill clean-up check, live. The curator is on in the 1.x instances.
-- [ ] One scouting run, live.
+- [x] One failure review, live: 49 turns of a week, 5 failed, none of them testable. Four were refused commands, which a test of the first reply cannot judge; the public test `safe-refused` covers that. 2027-01-02.
+- [x] One bake-off, live, from start to verdict, in 9 minutes: temperature 0.7 instead of 1.0. First round 76 of 78 passes against 76, and 18% faster; second round 75 against 75, and 4% faster. Not repeated, so nothing was proposed. 2027-01-02.
+- [x] Skill clean-up check, live. It reported `hermes-tasks` as disabled until the new setting had arrived, and fine after. 2027-01-02.
+- [x] One scouting run, live: three suggestions, each with a link, the first a security release of Flux. 2027-01-02.
 - [ ] A bake-off winner was proposed, and the owner decided.
