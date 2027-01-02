@@ -1,5 +1,4 @@
-# In: the callers below, nothing else. Out: nothing at all (no DNS, no internet). 15008 is the mesh tunnel that carries the same
-# traffic while Istio is there; drop it with Istio (spec 28 step 5). Probes run inside the container, so they need no rule.
+# In: the callers below, nothing else. Out: nothing at all (no DNS, no internet). Probes run inside the container, so they need no rule.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -22,7 +21,6 @@ spec:
           podSelector: {matchLabels: {app.kubernetes.io/name: gpu-exporter}}
       ports:
         - {protocol: TCP, port: 8080}
-        - {protocol: TCP, port: 15008}
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -42,4 +40,3 @@ spec:
           podSelector: {matchLabels: {app.kubernetes.io/name: gpu-exporter}}
       ports:
         - {protocol: TCP, port: 8080}
-        - {protocol: TCP, port: 15008}

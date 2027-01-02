@@ -1,5 +1,5 @@
 [Unit]
-Description=Loopback forwarder 127.0.0.1:80 -> Istio ingress gateway, so Windows reaches *.localhost (see scripts/systemd/README.md)
+Description=Loopback forwarder 127.0.0.1:80 -> the router (deploy/web), so Windows reaches *.localhost (see scripts/systemd/README.md)
 After=network-online.target k3s.service
 Wants=network-online.target
 

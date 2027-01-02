@@ -4,7 +4,6 @@ namespace: monitoring
 resources:
   - alerts.yaml
   - job-alerts.yaml
-  - grafana-route.yaml
   - nightly-alerts.yaml
   - maintainer-alerts.yaml
 configMapGenerator:
@@ -16,10 +15,5 @@ configMapGenerator:
   - name: dsm-dashboard-workloads-node
     files:
       - dashboards/workloads-node.json
-    options:
-      labels: {grafana_dashboard: "1"}
-  - name: dsm-dashboard-mesh
-    files:
-      - dashboards/mesh.json
     options:
       labels: {grafana_dashboard: "1"}

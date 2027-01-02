@@ -13,7 +13,6 @@ spec:
   retryInterval: 2m0s
   dependsOn:
     - name: platform
-    - name: istio
   sourceRef:
     kind: GitRepository
     name: flux-system

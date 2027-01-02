@@ -1,4 +1,4 @@
-# The way in for the browser pages, in place of the Istio ingress gateway (spec 28 step 5): realm.localhost (also under the
+# The way in for the browser pages (spec 28 step 5): realm.localhost (also under the
 # tailnet name) and grafana.localhost, no more.
 # It is reached from the PC only: scripts/gateway-forward.py listens on 127.0.0.1:80. No pod may call it, and it may call two services.
 apiVersion: apps/v1
@@ -45,10 +45,12 @@ spec:
           configMap: {name: router-config}
         - {name: tmp, emptyDir: {sizeLimit: 64Mi}}
 ---
+# The fixed address that scripts/gateway-forward.py calls: the PC does not use the cluster's DNS. It was the Istio gateway's.
 apiVersion: v1
 kind: Service
-metadata: {name: router}
+metadata: {name: front-door}
 spec:
+  clusterIP: 10.43.178.34
   selector: {app.kubernetes.io/name: router}
   ports:
     - {name: http, port: 80, targetPort: http}

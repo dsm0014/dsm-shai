@@ -8,7 +8,7 @@ owner command. Status is one of:
   off             turned off on purpose (paused, graphics card freed)
   starting        a rollout is under way
   unknown         the check itself could not run
-The rules for pods, Flux and CronJobs, and the calls through the mesh, come from the env-health job, which this replaced (spec 28 step 2).
+The rules for pods, Flux and CronJobs, and the calls from Hermes, come from the env-health job, which this replaced (spec 28 step 2).
 """
 import calendar
 import json
@@ -22,7 +22,7 @@ from common import DAY, HOUR, STATE, CONF, age_text, run
 
 OK, BROKEN, NOT_CONFIGURED, OFF, STARTING, UNKNOWN = "ok", "broken", "not_configured", "off", "starting", "unknown"
 
-# Deployments that the watchdog may restart. Nothing that holds a database (Postgres, Prometheus), nothing of Flux, Istio or k3s.
+# Deployments that the watchdog may restart. Nothing that holds a database (Postgres, Prometheus), nothing of Flux or k3s.
 RESTARTABLE = {"hermes/hermes", "hermes/hermes-next", "hermes/hermes-tasks", "hermes/realm", "openviking/openviking",
                "llamacpp/chat", "llamacpp/embed", "egress-proxy/squid", "monitoring/gpu-exporter", "ops/canary"}
 MODEL_SERVERS = {"llamacpp/chat"}                        # not ready on purpose after scripts/gpu.sh off (spec 25)
@@ -51,7 +51,7 @@ except Exception as e:
 """
 
 # (Deployment, its health address): called from the live Hermes pod, as env-health did. A pod can be ready and still refuse its callers, because
-# the kubelet's own probe does not go through the mesh policy or the Service.
+# the kubelet's own probe does not go through the network policies or the Service.
 CALLED_FROM_HERMES = (("openviking/openviking", "http://openviking.openviking.svc:1933/health"),
                       ("llamacpp/chat", "http://chat.llamacpp.svc:8080/health"))
 STOP_FILES = ("ESTOP", "claude-haiku/disabled", "maintainer/disabled")
@@ -240,24 +240,6 @@ def check_flux(items):
     return out or [result("flux", OK, "%d objects applied" % len(items))]
 
 
-def check_mesh():
-    import mesh
-    try:
-        found = mesh.live_gaps()
-    except Exception as e:                               # any failure here means "cannot tell", never "not enrolled"
-        return [result("mesh", UNKNOWN, "mesh enrolment: %s" % e)]
-    if found is None:
-        return [result("mesh", NOT_CONFIGURED, "no ztunnel in this cluster")]
-    missing, total = found
-    out = []
-    for p in missing:
-        kind, name = owner_of(p)
-        full = p["metadata"]["namespace"] + "/" + name
-        fix = "restart " + full if kind == "Deployment" and full in RESTARTABLE else None
-        out.append(result("mesh:" + full, BROKEN, "%s is not in the mesh, so other pods refuse it" % full, fix, None if fix else "make mesh-enrolment-fix"))
-    return out or [result("mesh", OK, "%d pods enrolled" % total)]
-
-
 # ---- egress proxy --------------------------------------------------------------------------------------------------------------------
 def judge_proxy(line, host_online):
     m = re.match(r"HTTP/\S+ (\d{3})", line or "")
@@ -265,7 +247,7 @@ def judge_proxy(line, host_online):
     if code == 200:
         return result("squid", OK, "the egress proxy reaches GitHub")
     if code == 403:
-        return result("squid", BROKEN, "the egress proxy refuses api.github.com (403): its allowlist or the mesh policy changed", None, "compare deploy/istio/egress/ with the last change")
+        return result("squid", BROKEN, "the egress proxy refuses api.github.com (403): its allowlist changed", None, "compare deploy/egress/ with the last change")
     if not host_online:
         return result("squid", UNKNOWN, "no internet: this PC cannot reach GitHub either")
     return result("squid", BROKEN, "the egress proxy does not pass traffic (%s)" % (line or "no answer")[:80], "restart egress-proxy/squid")
@@ -290,7 +272,7 @@ def judge_from_hermes(answer, called):
         code = answer["http"].get(name)
         if code != 200:
             out.append(result("call:" + name, BROKEN, "%s is ready but does not answer Hermes (%s)" % (name, code), None,
-                              "compare deploy/istio/policies/ with the last change; kubectl -n %s logs deploy/%s --tail=50" % tuple(name.split("/"))))
+                              "compare deploy/network/ with the last change; kubectl -n %s logs deploy/%s --tail=50" % tuple(name.split("/"))))
     if called and not out:
         out.append(result("calls", OK, "Hermes reaches " + ", ".join(n.split("/")[1] for n in called)))
     if answer["stops"]:
@@ -299,7 +281,7 @@ def judge_from_hermes(answer, called):
 
 
 def check_from_hermes(items):
-    """What only a pod in the mesh can see. A Deployment that is not ready is left to check_workloads, and the live Hermes may be gone one day."""
+    """What only a pod can see. A Deployment that is not ready is left to check_workloads, and the live Hermes may be gone one day."""
     up = {d["metadata"]["namespace"] + "/" + d["metadata"]["name"] for d in items if d["kind"] == "Deployment" and (d.get("status") or {}).get("readyReplicas")}
     pod = live_pod(items, "hermes", "hermes")
     if not pod:
@@ -564,7 +546,7 @@ def run_all(now=None):
         out += guarded("pods", check_workloads, items) if items else [result("pods", UNKNOWN, "cannot list the pods")]
         out += guarded("jobs", check_jobs, items, now) if items else []
         out += guarded("flux", check_flux, flux) if flux else [result("flux", UNKNOWN, "cannot list the Flux objects")]
-        out += guarded("mesh", check_mesh) + guarded("squid", check_proxy, items) + guarded("calls", check_from_hermes, items or [])
+        out += guarded("squid", check_proxy, items) + guarded("calls", check_from_hermes, items or [])
         out += guarded("model", check_model, items or [], now)
     for name, check, args in (("disk", check_disk, ()), ("gpu", check_gpu, ()), ("remote-control", check_remote_control, (now,)), ("units", check_units, ()),
                               ("telegram", check_telegram, ()), ("heartbeat", check_heartbeat, (now,)), ("backups", check_backups, (now,)),

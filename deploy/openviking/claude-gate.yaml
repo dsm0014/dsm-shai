@@ -1,6 +1,6 @@
 # Spec 24: the only route from Claude Code on the PC to OpenViking. See claude-gate/gate.py for what it lets through.
-# Who can connect: the node itself (host traffic skips the mesh, which is how kubelet probes work too). Pods are refused twice: the
-# namespace's deny-all policy has no ALLOW for this workload, and the NetworkPolicy below admits nobody. There is no Ingress,
+# Who can connect: the node itself (a NetworkPolicy does not limit the host, which is how kubelet probes work too). No pod:
+# the NetworkPolicy below admits nobody. There is no Ingress,
 # NodePort, LoadBalancer or loopback listener, so neither the LAN nor the tailnet has an address to dial.
 apiVersion: v1
 kind: ServiceAccount

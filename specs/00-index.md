@@ -1,6 +1,6 @@
 # Specs Index
 
-Status as of 2027-01-01. "DONE" means every acceptance criterion is verified. "PARTIAL" means the stated open items remain. "REMOVED" means the part no longer runs and the spec is history. The open items are listed in `.specter/tasklist.md`. The closed build list and decisions log are in `.specter/archive/`.
+Status as of 2027-01-02. "DONE" means every acceptance criterion is verified. "PARTIAL" means the stated open items remain. "REMOVED" means the part no longer runs and the spec is history. The open items are listed in `.specter/tasklist.md`. The closed build list and decisions log are in `.specter/archive/`.
 
 | # | Spec | Status | Open items |
 |---|------|--------|-----------|
@@ -11,7 +11,7 @@ Status as of 2027-01-01. "DONE" means every acceptance criterion is verified. "P
 | 05 | [Web UI Ingress](./05-web-ui-ingress.md) | REMOVED | Removed 2027-01-01 with Open WebUI (spec 28 step 1); the gateway now serves only Grafana and the realm |
 | 06 | [Observability](./06-observability.md) | PARTIAL | Reachability from Windows and from a second LAN device. Dashboards were empty until 2027-01-01 (the mesh refused Grafana); fixed |
 | 07 | [Secrets Management and Backup/Restore](./07-secrets-backup.md) | PARTIAL | Live and fresh-cluster restore; k3s datastore snapshot (needs root); `wsl --export` not run; prune not yet observed |
-| 08 | [Istio Service Mesh](./08-istio-service-mesh.md) | PARTIAL | Running; the acceptance boxes still need ticking. Planned to be removed (spec 28 step 5) |
+| 08 | [Istio Service Mesh](./08-istio-service-mesh.md) | REMOVED | Removed 2027-01-02 (spec 28 step 5); network policies, a small router and Squid do its work |
 | 09 | [LiteLLM Gateway](./09-litellm-gateway.md) | REMOVED | Removed 2027-01-01 (spec 28 step 3); callers use the model server directly |
 | 10 | [GitOps with Flux](./10-flux-gitops.md) | PARTIAL | CI secret scan stays inactive (the `workflow` token scope is not added; the pre-commit scan is active) |
 | 11 | [Nightly Specter Improvement](./11-nightly-specter-improvement.md) | PARTIAL | Built; the GitHub token is in place (expires 2027-02-14) and the target is a rehearsal copy. Open: the rehearsal, a Kubernetes CronJob to run it (Hermes cron cannot carry the token), go-live |
@@ -30,7 +30,7 @@ Status as of 2027-01-01. "DONE" means every acceptance criterion is verified. "P
 | 25 | [Model Trial: Qwen4 and llama.cpp](./25-model-trial.md) | DONE | Keep Qwen 3.8 27B, on llama.cpp. Live since 2027-01-01 |
 | 26 | [Hermes 1.x Beside the Live One](./26-hermes-1x.md) | IN PROGRESS | Live, private and delegated work apart; open: the owner's Telegram bot, the one-week gate |
 | 27 | [Healing and Audits](./27-healing-audits.md) | IN PROGRESS | Watchdog, audits, full test and fire drill run live. Repairs are report-only until `HEAL_MODE=auto`. Open: messages (Telegram bot), the memory part of the full test |
-| 28 | [Remove the Old Parts](./28-remove-old-parts.md) | IN PROGRESS | Gone: Open WebUI, the ops service, the swarm, env-health. Next: LiteLLM and Ollama (llama.cpp can replace them, spec 25), then Istio. Tag `v1.0.0` is the state before |
+| 28 | [Remove the Old Parts](./28-remove-old-parts.md) | IN PROGRESS | All five steps are live. Open: the first nightly backup without Open WebUI. Tag `v1.0.0` is the state before |
 
 Numbers 18 (image generation) and 29 (improvement loop) are reserved. 25 is the model trial, which is running and not written up yet.
 

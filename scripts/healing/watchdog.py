@@ -22,9 +22,9 @@ from common import DAY, HOUR, append_jsonl, log, notify, read_json, write_json
 CONFIRM, CONFIRM_UNKNOWN = 2, 6                          # passes
 REPEAT = DAY                                             # a fault that stays is mentioned again after this long
 # Repair the thing that others depend on first. Only one cluster repair and one host repair per pass.
-ORDER = ("flux:gitrepository", "mesh:", "squid", "service:egress-proxy", "model", "service:llamacpp", "service:openviking",
+ORDER = ("flux:gitrepository", "squid", "service:egress-proxy", "model", "service:llamacpp", "service:openviking",
          "service:hermes", "service:", "flux:", "remote-control", "unit:")
-BACKUP_TOUCHES = ("service:", "pods", "pod:", "mesh:", "squid", "model", "cron:", "job:", "flux:")
+BACKUP_TOUCHES = ("service:", "pods", "pod:", "squid", "model", "cron:", "job:", "flux:")
 BLIND_COVERS = {"pods": ("service:", "pod:", "cron:", "job:"), "jobs": ("cron:", "job:"), "units": ("unit:",), "backups": ("backup-", "restore-drill"), "scheduled-jobs": ("scheduled:",)}
 
 

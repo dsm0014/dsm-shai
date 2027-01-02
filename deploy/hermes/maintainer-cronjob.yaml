@@ -1,7 +1,7 @@
 # Spec 16: the repo maintainer runs as a Kubernetes CronJob, not as a Hermes cron entry. Hermes strips GITHUB_TOKEN (and the other
 # tier-1 secrets) from the environment of cron scripts and refuses to pass them through (found 2026-11-20: the scheduled run got a
 # 401), so it could never reach GitHub from there. Here the token is in this pod's own environment and the agent's terminal never
-# sees it. The pod carries the hermes labels and ServiceAccount, so the same NetworkPolicy and mesh policy apply (egress to DNS,
+# sees it. The pod carries the hermes labels and ServiceAccount, so the same network policies apply (egress to DNS,
 # the model, OpenViking and the proxy only). It shares the hermes-home PVC (single node, ReadWriteOnce is fine) for state and the
 # kill switches (/opt/data/ESTOP, /opt/data/maintainer/disabled).
 apiVersion: batch/v1
@@ -26,7 +26,7 @@ spec:
       template:
         metadata:
           labels:
-            app.kubernetes.io/name: hermes          # matches the hermes NetworkPolicy and mesh policy
+            app.kubernetes.io/name: hermes          # matches the hermes network policies
             app.kubernetes.io/component: repo-maintainer
         spec:
           restartPolicy: Never

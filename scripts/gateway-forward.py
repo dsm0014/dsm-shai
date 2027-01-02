@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
-"""Loopback TCP forwarder for the Istio ingress gateway (stdlib only).
+"""Loopback TCP forwarder for the router in front of the browser pages (deploy/web, stdlib only).
 
-Listens on 127.0.0.1 and ::1 (port 80 by default) and copies bytes to the gateway's ClusterIP. The gateway is a k3s
-ServiceLB LoadBalancer, but ServiceLB only adds iptables rules, and WSL2 forwards Windows localhost only to sockets
-that are listening in WSL. This listener is that socket, so http://<name>.localhost works from a Windows browser.
+Listens on 127.0.0.1 and ::1 (port 80 by default) and copies bytes to the router's ClusterIP. WSL2 forwards Windows
+localhost only to sockets that are listening in WSL. This listener is that socket, so http://<name>.localhost works from a Windows browser.
 
 It binds the loopback only, so nothing is exposed to the LAN. Run it from the gateway-forward systemd unit
 (scripts/systemd/gateway-forward.service), which grants CAP_NET_BIND_SERVICE and nothing else.
 
 Environment: GATEWAY_FORWARD_LISTEN_PORT (default 80), GATEWAY_FORWARD_TARGET (default
-istio-ingressgateway ClusterIP 10.43.178.34:80; it is stable unless the Service is recreated).
+10.43.178.34:80, the fixed ClusterIP of Service web/front-door).
 """
 import asyncio
 import os

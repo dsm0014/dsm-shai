@@ -12,7 +12,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from healing_fakes import NOW, FakeRun, cronjob, deployment, flux, job, pod
 import checks
 import common
-import mesh
 
 
 def found(results):
@@ -35,7 +34,7 @@ class Workloads(unittest.TestCase):
         self.assertEqual(a[0]["key"], b[0]["key"])
 
     def test_no_restart_when_it_cannot_help_or_is_not_allowed(self):
-        for item, ns, reason in ((deployment("hermes", ready=0), "hermes", "ImagePullBackOff"), (deployment("istiod", "istio-system", ready=0), "istio-system", "CrashLoopBackOff"),
+        for item, ns, reason in ((deployment("hermes", ready=0), "hermes", "ImagePullBackOff"), (deployment("coredns", "kube-system", ready=0), "kube-system", "CrashLoopBackOff"),
                                  (deployment("postgres", "openviking", ready=0, kind="StatefulSet"), "openviking", "CrashLoopBackOff")):
             name = item["metadata"]["name"]
             p = pod(name + "-abc-1", ns, waiting=reason, owner=("ReplicaSet", None) if item["kind"] == "Deployment" else ("StatefulSet", name))
@@ -98,29 +97,6 @@ class GpuOff(unittest.TestCase):
         r = self.judge(False)
         self.assertEqual(r["service:llamacpp/chat"], ("broken", True))
         self.assertEqual(r["flux:kustomization/llamacpp"], ("broken", True))
-
-
-class Mesh(unittest.TestCase):
-    def setUp(self):
-        self.pods = [pod("a-1-1", "openviking", uid="A"), pod("b-1-1", "openviking", uid="B"), pod("host-1-1", "openviking", uid="H", hostNetwork=True),
-                     pod("other-1-1", "kube-system", uid="O")]
-
-    def names(self, dump):
-        return [p["metadata"]["name"] for p in mesh.gaps(self.pods, {"openviking"}, {"n1": dump}, NOW)]
-
-    def test_enrolment_comes_from_ztunnel_itself(self):
-        self.assertEqual(self.names({"workloadState": {"A": {"state": "Up"}, "B": {"state": "Up"}}}), [])
-        self.assertEqual(self.names({"workloadState": {"A": {"state": "Up"}, "B": {"state": "Draining"}}}), ["b-1-1"])
-        self.assertEqual(self.names({"workloadState": {"A": {"state": "Up"}}}), ["b-1-1"])
-
-    def test_changed_dump_format_is_cannot_check(self):
-        with self.assertRaises(mesh.CannotCheck):
-            self.names({"workloads": []})
-
-    def test_opted_out_and_new_pods(self):
-        self.pods[0]["metadata"]["labels"]["istio.io/dataplane-mode"] = "none"
-        self.pods[1]["status"]["startTime"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(NOW - 20))
-        self.assertEqual(self.names({"workloadState": {}}), [])
 
 
 class Proxy(unittest.TestCase):

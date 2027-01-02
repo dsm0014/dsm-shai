@@ -26,6 +26,7 @@ Each part goes in its own pull request, so each can be put back by reverting one
 - The canary stays in `ops`: the watchdog and the fire drill (spec 27) use it.
 - Checks, alerts, backups and repairs that name a part change in the same pull request as the part.
 - The live Hermes 0.23.1 is not removed here.
+- Flux never deletes a namespace or a resource type of Istio: `istio-system`, with the old certificates, stays until the owner deletes it.
 - Step 2: the maintainer keeps only the rules it uses, beside its own code. It starts nothing, and in this repository it only observes. `/opt/data/swarm` stays on the volume. The watchdog took over what env-health alone checked: calls from Hermes through the mesh, and the stop files.
 - Step 5 goes in three pull requests: the network policies beside Istio; the mesh switched off while Istio is still installed, tested with `scripts/network-matrix.py`, which tries the forbidden connections too; then Istio itself. If the test finds a difference, the second one is reverted.
 
@@ -38,5 +39,5 @@ Each part goes in its own pull request, so each can be put back by reverting one
 - [x] Step 3 is live: Hermes, OpenViking and the delegated worker answer without LiteLLM. 2027-01-01.
 - [x] Step 4 is live: llama.cpp serves the same model, and `data-postgres-0` and `ollama-models` are still bound. 2027-01-01.
 - [x] The network policies of `deploy/network` are live beside Istio, and `scripts/network-matrix.py` finds no difference: 117 connections from 8 pods. 2027-01-01. They also refuse a new pod for its first seconds, which broke a maintainer pass until #398.
-- [ ] The mesh is off, and the same test finds no difference.
+- [x] The mesh is off, and the same test finds no difference: 89 connections from 7 pods. 2027-01-02. It first cut the Claude Code relay off from OpenViking for half an hour; the test showed it, and #410 fixed it.
 - [ ] Step 5 is live: every connection that Istio refused is still refused.

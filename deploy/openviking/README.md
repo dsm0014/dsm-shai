@@ -36,7 +36,7 @@ PVC `openviking-data` (10Gi, `local-path`, on the WSL ext4 volume) mounted at `/
 
 Runs as UID 1000 with `runAsNonRoot`, `RuntimeDefault` seccomp, no privilege escalation, all capabilities dropped, no ServiceAccount token. The upstream image has no `USER` directive, and the service starts without root.
 
-Callers are limited to `hermes`, `hermes-next` and the Claude Code relay, by the mesh policies and by `deploy/network`. `hermes-tasks` is refused on purpose. Not applied: a read-only root filesystem, because the app writes to its own tree.
+Callers are limited to `hermes`, `hermes-next` and the Claude Code relay, by `deploy/network`. `hermes-tasks` is refused on purpose. Not applied: a read-only root filesystem, because the app writes to its own tree.
 
 ## Verification (done)
 

@@ -43,7 +43,7 @@ This folder is a checkout of the server's repository. Flux applies deploy/ to th
 
 1. Read the evidence and the manifests and scripts it points to. Find the most likely cause.
 2. If, and only if, a small change to existing deploy/**/*.yaml files would fix that cause, make it: at most 4 files, as few lines as possible.
-   Do not touch secrets, permissions, network or mesh policies, namespaces, kustomizations or Flux files. Create no files. If you are not
+   Do not touch secrets, permissions, network policies, namespaces, kustomizations or Flux files. Create no files. If you are not
    fairly sure, change nothing.
 3. Answer in plain text, under 2000 characters, for an owner who reads it on a phone: what is broken, the likely cause and how sure you are, what
    evidence supports it, what you changed or "no change proposed", and the exact commands the owner could run next. Say what you could not check.

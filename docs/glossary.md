@@ -1,7 +1,6 @@
 # Glossary
 
 - **account (OpenViking)**: The boundary between memories. `hermes` is shared by Claude Code and the live Hermes; `hermes-private` belongs to the private chat.
-- **ambient mesh**: Network layer that handles service-to-service traffic for the stack without per-app configuration.
 - **canary**: A pod and a host service that do nothing. The monthly fire drill breaks them to prove that the watchdog repairs things.
 - **claude-gate**: The relay through which Claude Code on the PC reaches OpenViking. It holds the real key and passes only an allowlist.
 - **Flux**: GitOps tool that reconciles cluster state from the repository.

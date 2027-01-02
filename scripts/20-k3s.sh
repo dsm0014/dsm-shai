@@ -15,7 +15,7 @@ CONFIG=/etc/rancher/k3s/config.yaml
 CONTAINERD_CONFIG=/var/lib/rancher/k3s/agent/etc/containerd/config.toml
 restart=0
 
-# Traefik is disabled because the Istio ingress gateway (spec 08) is the single entry point; servicelb stays default.
+# Traefik is disabled because the router in deploy/web is the single way in; servicelb stays default.
 # Set K3S_RESOLV_CONF=/path if pods cannot resolve DNS on this WSL2 host.
 if write_if_changed "$CONFIG" 0644 < <(
   echo "disable:"

@@ -86,11 +86,6 @@ spec:
       enabled: false
     kubeProxy:
       enabled: false
-    prometheusOperator:
-      podLabels:
-        # Spec 08 exception: the kube-apiserver calls this pod's admission webhook from outside the mesh.
-        # Under STRICT mTLS those calls would be refused, so the operator pod stays out of ambient.
-        istio.io/dataplane-mode: none
     prometheus:
       prometheusSpec:
         retention: 15d
@@ -123,7 +118,7 @@ spec:
       sidecar:
         datasources:
           alertmanager:
-            enabled: false    # the mesh lets only Prometheus call Alertmanager
+            enabled: false    # the network policies let only Prometheus call Alertmanager
       # Admin credentials come from the SOPS-encrypted Secret applied by the `secrets` stage.
       admin:
         existingSecret: grafana-admin

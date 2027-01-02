@@ -60,7 +60,7 @@ Create the check first at a monitoring service (for example healthchecks.io): pe
 
 # Watchdog (systemd user timer, every 5 minutes, spec 27)
 
-`dsm-shai-watchdog.timer` runs `scripts/healing/watchdog.py`. It checks the cluster API, pods, CronJobs, Flux, mesh enrolment, the egress proxy, the model, disks, the graphics card, Remote Control, Telegram, the heartbeat, the age of both backups and of the restore drill. It tells "not configured" apart from "broken", and sends a message only for faults.
+`dsm-shai-watchdog.timer` runs `scripts/healing/watchdog.py`. It checks the cluster API, pods, CronJobs, Flux, the egress proxy, the model, disks, the graphics card, Remote Control, Telegram, the heartbeat, the age of both backups and of the restore drill. It tells "not configured" apart from "broken", and sends a message only for faults.
 
 ```sh
 cp scripts/systemd/dsm-shai-watchdog.* ~/.config/systemd/user/
@@ -109,7 +109,7 @@ python3 -I scripts/healing/job.py security           # the first run writes down
 
 # Gateway loopback forwarder (system service)
 
-The Istio ingress gateway is a k3s ServiceLB LoadBalancer, which works from WSL but not from a Windows browser: ServiceLB only adds iptables rules, and WSL2 forwards Windows `localhost` only to sockets listening in WSL. `gateway-forward.service` runs `scripts/gateway-forward.py`, which listens on 127.0.0.1:80 and [::1]:80 and forwards to the gateway's ClusterIP (10.43.178.34:80), so `http://realm.localhost` and `http://grafana.localhost` work from Windows.
+The browser pages come in through the router in `deploy/web`, which has a fixed address inside the cluster (Service `front-door`, 10.43.178.34). WSL2 forwards Windows `localhost` only to sockets listening in WSL. `gateway-forward.service` runs `scripts/gateway-forward.py`, which listens on 127.0.0.1:80 and [::1]:80 and forwards to that address, so `http://realm.localhost` and `http://grafana.localhost` work from Windows.
 
 - Runs as `dsm0014` with only `CAP_NET_BIND_SERVICE` (no global `ip_unprivileged_port_start` change), and systemd sandboxing.
 - Loopback only: nothing is bound on the LAN.
@@ -173,3 +173,7 @@ systemctl --user daemon-reload && systemctl --user enable --now hermes-control
 ```
 
 Check with `systemctl --user status hermes-control`. Every request is logged in `~/.local/state/dsm-shai/control.jsonl`. While the service is stopped, the chat answers that the runner is not connected and nothing is done.
+
+# WSL keep-alive (a Windows task)
+
+WSL powers the Debian distro off when its last login session closes, and that stops k3s and every pod. `windows/install-keepalive.ps1` registers the Windows scheduled task `WSL-Debian-KeepAlive`, which keeps a session open from logon. Check it with `wsl.exe -l -v`: Debian should be Running after a closed terminal. A Windows restart or `wsl --shutdown` still stops everything.

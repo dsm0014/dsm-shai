@@ -1,5 +1,5 @@
 # Entry point for the flux-system Kustomization (path ./clusters/dsm-shai). Stage order follows spec 10:
-# platform -> secrets (data) -> monitoring -> istio -> llamacpp. Each later stage dependsOn the one before it.
+# platform -> secrets (data) -> monitoring -> llamacpp. Each later stage dependsOn the one before it.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
@@ -9,10 +9,8 @@ resources:
   - web.yaml
   - data.yaml
   - monitoring.yaml
-  - istio.yaml
   - llamacpp.yaml
   - openviking.yaml
-  - mesh-policies.yaml
   - monitoring-extras.yaml
   - gpu-exporter.yaml
   - egress.yaml

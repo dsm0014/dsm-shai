@@ -78,12 +78,8 @@ backup_pvc hermes-tasks hermes hermes-tasks "app.kubernetes.io/name=hermes-tasks
 backup_pvc openviking  openviking  openviking  "app.kubernetes.io/name=openviking"  openviking-data /app/.openviking
 backup_pvc grafana     monitoring  kube-prometheus-stack-grafana "app.kubernetes.io/name=grafana" kube-prometheus-stack-grafana /var/lib/grafana
 
-# ---- cluster state that is not in git: Istio CA and config, the SOPS age key secret, the age key itself
-log "[istio + keys]"
-kubectl -n istio-system get secret istio-ca-secret -o yaml \
-  | "$RESTIC" backup --stdin --stdin-filename istio-ca-secret.yaml --tag istio --quiet
-kubectl -n istio-system get configmap -o yaml \
-  | "$RESTIC" backup --stdin --stdin-filename istio-configmaps.yaml --tag istio --quiet
+# ---- cluster state that is not in git: the SOPS age key secret, the age key itself
+log "[keys]"
 kubectl -n flux-system get secret sops-age -o yaml \
   | "$RESTIC" backup --stdin --stdin-filename sops-age.yaml --tag keys --quiet
 "$RESTIC" backup --stdin --stdin-filename age-keys.txt --tag keys --quiet < "$AGE_KEY"

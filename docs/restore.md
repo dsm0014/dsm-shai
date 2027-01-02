@@ -1,6 +1,6 @@
 # Restore runbook
 
-Spec 07 part B. Restores the state that is not in git: PVC data (Hermes, OpenViking, Grafana), the Istio CA, and the SOPS keys. Cluster desired state is in git, so a rebuild is: install k3s, restore the age key, bootstrap Flux, restore data, then verify.
+Spec 07 part B. Restores the state that is not in git: PVC data (Hermes, OpenViking, Grafana), and the SOPS keys. Cluster desired state is in git, so a rebuild is: install k3s, restore the age key, bootstrap Flux, restore data, then verify.
 
 **To undo a removal of spec 28** instead of recovering from a loss: revert its pull request. The volume is still in the cluster until 2027-01-31, so nothing needs to be restored. After that, use the snapshots tagged `v1.0.0`.
 
@@ -67,7 +67,7 @@ The age key and the other keys are inside the backup, so you do not need them se
    (umask 077; restic dump --tag keys --path /age-keys.txt latest /age-keys.txt > ~/.config/sops/age/keys.txt)
    ```
 
-7. Continue with step 3, "Rebuild the cluster". For `istio` and `keys`, which hold two files each, add `--path /<file>` to pick the file.
+7. Continue with step 3, "Rebuild the cluster". For `keys`, which holds two files, add `--path /<file>` to pick the file.
 8. Afterwards: delete the old access key, and replace every credential the old PC held (GitHub, Claude, Discord and Telegram tokens), since they were readable on its disk.
 
 ## 1. Install tooling
@@ -108,7 +108,6 @@ Restore each snapshot to a staging folder first, then copy into the PVC of a sto
 | `open-webui` | `/app/backend/data` (`webui.db`, uploads) | removed in spec 28; no new snapshots. The last ones also carry the tag `v1.0.0` |
 | `grafana` | `/var/lib/grafana` (Grafana DB) | `kube-prometheus-stack-grafana` in `monitoring`, PVC of the same name |
 | `litellm-postgres` | `pg_dump -Fc` of database `litellm` | removed in spec 28; no new snapshots. Needed only after reverting that removal: `pg_restore` into the `litellm` Postgres |
-| `istio` | `istio-ca-secret` and config maps (YAML) | `kubectl apply -f` after Istio is installed |
 | `keys` | `sops-age` Secret (YAML) and the age key file | `kubectl apply` for the Secret; the file is the key you already restored in step 2 |
 
 Example for one PVC (scale the app to 0 first, use a helper pod that mounts the PVC):

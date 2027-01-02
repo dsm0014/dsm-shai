@@ -1,6 +1,6 @@
-# deploy/istio
+# Istio, 2026-11-16 to 2027-01-02
 
-Istio service mesh (spec 08), ambient mode on k3s. **Planned to be removed** (spec 28 step 5): the network policies in `deploy/network` already repeat its rules, and both are in force until then. Pinned to Istio **1.30.8** (all charts together). Flux installs the charts in order (`helmreleases.yaml`: base, cni, istiod, ztunnel, ingress gateway). Part B (policy, STRICT mTLS, egress) lives in `policies/` and the `mesh-policies` Flux stage.
+This was the README of `deploy/istio`, kept as it stood. Istio 1.30.8 ran in ambient mode until spec 28 step 5 removed it. Nothing below is live; paths point to tag `v1.0.0`. Network policies (`deploy/network`), the router (`deploy/web`) and Squid (`deploy/egress`) do its work now.
 
 ## Mode decision
 

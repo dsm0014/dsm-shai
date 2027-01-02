@@ -5,7 +5,6 @@ resources:
   - chat.yaml
   - embed.yaml
   - networkpolicy.yaml
-  - mesh-policy.yaml
 configMapGenerator:
   - name: chat-server
     namespace: llamacpp

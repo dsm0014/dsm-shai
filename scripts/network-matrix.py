@@ -5,7 +5,7 @@ difference from CALLERS is a failure. It sends one harmless request per connecti
   network-matrix.py           exit 0 when everything matches, 1 on a difference, 2 when a source pod could not be asked
   network-matrix.py --table   also print every result
 
-"Open" means that bytes came back: a connection that the mesh accepts and then resets counts as refused. Takes about 20 seconds.
+"Open" means that bytes came back: a connection that is accepted and then reset counts as refused. Takes about 20 seconds.
 """
 import concurrent.futures as cf
 import json

@@ -2,7 +2,7 @@
 # Hermes, and not through the Squid proxy, so a fault in either can still be reported. NetworkPolicy cannot match hostnames, so the
 # rule is the one address block that holds api.telegram.org, from https://core.telegram.org/resources/cidr.txt (2027-01-01).
 # If Telegram moves it, delivery stops and AlertmanagerFailedToSendAlerts fires in Prometheus.
-# Inbound: only Prometheus, by the mesh policy monitoring-from-prometheus (deploy/istio/policies/policies.yaml).
+# Inbound: only Prometheus, by `alertmanager-callers` in deploy/network.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

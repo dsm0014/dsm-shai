@@ -1,5 +1,5 @@
-# Default-deny egress for Hermes (spec 04 / spec 08). Allowed: cluster DNS, the chat model, OpenViking, and the
-# ambient HBONE tunnel (15008) that carries mesh traffic. Everything else, including the public internet, is refused.
+# Default-deny egress for Hermes (spec 04 / spec 08). Allowed: cluster DNS, the chat model, OpenViking and the
+# egress proxy. Everything else, including the public internet, is refused.
 # Hostname allowlisting is not possible at this layer; the nightly job (spec 11) reaches GitHub through the proxy in
 # namespace egress-proxy (port 3128), which allows five GitHub hosts only. See deploy/hermes/README.md.
 apiVersion: networking.k8s.io/v1
@@ -39,7 +39,3 @@ spec:
       ports:
         - {protocol: TCP, port: 3128}   # spec 11: the restricted proxy listener (GitHub, Anthropic, Discord); pod-wide default
         - {protocol: TCP, port: 3129}   # spec 15: the open-web research listener, used by claude-haiku.sh with CLAUDE_HAIKU_WEB=1
-    - to:
-        - ipBlock: {cidr: 0.0.0.0/0}
-      ports:
-        - {protocol: TCP, port: 15008}
