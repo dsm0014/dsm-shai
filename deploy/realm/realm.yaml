@@ -41,9 +41,9 @@ spec:
           type: RuntimeDefault
       containers:
         - name: realm
-          # Built from dsm0014/dsm-realm tag v0.2.2 and loaded into k3s (deploy/realm/README.md); pinned by the digest that
+          # Built from dsm0014/dsm-realm tag v0.3.0 and loaded into k3s (deploy/realm/README.md); pinned by the digest that
           # `k3s ctr images ls` reports for it.
-          image: dsm-shai/realm:0.2.2@sha256:ac6fef3ddd0cb480e0f48aec7c32629b5ed67b3f501c11a46e10a623e6caf134
+          image: dsm-shai/realm:0.3.0@sha256:82d14fc9eca1add1c0f8a1fcbf2dc27c407152c8abc25d40194ec0b469b76792
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
