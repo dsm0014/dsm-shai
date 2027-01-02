@@ -1,0 +1,10 @@
+[Unit]
+Description=dsm-shai job bake-off: weekly, Sunday
+
+[Timer]
+OnCalendar=Sun *-*-* 04:40:00
+Persistent=true
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target

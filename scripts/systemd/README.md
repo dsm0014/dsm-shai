@@ -72,7 +72,7 @@ python3 -I scripts/healing/watchdog.py --show        # the last result; --dry-ru
 **The switch for automatic repairs.** As installed, the watchdog only reports what it would do. This line turns repairs on; remove it to turn them off. No restart is needed.
 
 ```sh
-echo HEAL_MODE=auto >> ~/.config/dsm-shai/healing.env      # bash scripts/heal.sh --mode shows the state
+echo HEAL_MODE=auto >> ~/.config/dsm-shai/healing.env      # on since 2027-01-02; bash scripts/heal.sh --mode shows the state
 ```
 
 - Repairs: restart one of the services listed in `RESTARTABLE` (`scripts/healing/checks.py`), restart the Remote Control or emergency-command service, re-sync Flux. At most two per fault in six hours. Everything else is a message with the command to run.
@@ -80,7 +80,7 @@ echo HEAL_MODE=auto >> ~/.config/dsm-shai/healing.env      # bash scripts/heal.s
 - Every repair is logged in `~/.local/state/dsm-shai/heal.jsonl`.
 - If the watchdog stops, the heartbeat stops too, so the outside monitor notices. To retire the watchdog, disable the timer and remove `~/.local/state/dsm-shai/watchdog.json`.
 
-# Scheduled jobs (systemd user timers, spec 27)
+# Scheduled jobs (systemd user timers, specs 27 and 29)
 
 One service template, `dsm-shai-job@.service`, runs `scripts/healing/job.py NAME`. One timer per job:
 
@@ -92,6 +92,10 @@ One service template, `dsm-shai-job@.service`, runs `scripts/healing/job.py NAME
 | `full-test` | 01:10, 07:10, 13:10, 19:10 | A task for `hermes-tasks` that needs the model and its tools. With `FULLTEST_MEMORY=on`, once a day, also whether a fact told to the live Hermes is found from Claude Code | no |
 | `digest` | daily 07:32 | The morning message: what is broken, repairs, backups, jobs, Claude runs, pull requests, what is not set up. Also sent while paused | no |
 | `fire-drill` | the 3rd, 12:10 | Breaks two canaries and waits for the watchdog to repair them | no |
+| `failure-review` | 02:10 | Turns failed turns of Hermes into private test cases, with the local model | no |
+| `bake-off` | Sunday 04:40 | Tries one change against the saved tests; a winner becomes a pull request | Opus, for a winner |
+| `skills` | Monday 05:50 | Looks whether Hermes's own skill clean-up runs | no |
+| `scouting` | the 1st, 06:40 | New releases, models and setups: at most three suggestions | Sonnet |
 
 Install the watchdog first; it reports failed and missed jobs.
 
@@ -99,10 +103,11 @@ Install the watchdog first; it reports failed and missed jobs.
 install -m 644 scripts/systemd/dsm-shai-job@* scripts/systemd/dsm-shai-canary.service ~/.config/systemd/user/
 systemctl --user daemon-reload
 systemctl --user enable --now dsm-shai-canary.service
-for j in security plan-use memory full-test fire-drill digest; do systemctl --user enable --now dsm-shai-job@$j.timer; done
+for j in security plan-use memory full-test fire-drill digest failure-review bake-off skills scouting; do systemctl --user enable --now dsm-shai-job@$j.timer; done
 python3 -I scripts/healing/job.py security           # the first run writes down what is open now: read it
 ```
 
+- The improvement jobs (spec 29) need one captured Hermes request: `python3 scripts/healing/improve.py --request FILE`. How to capture one is at the top of `scripts/bench-hermes-tools.py`. `improve.py --status` shows what was tried and what comes next.
 - The two switches go into `~/.config/dsm-shai/healing.env`, one per line.
 - Jobs, except the digest, are skipped while autonomous work is paused; the full test and the drill also while a backup or a model trial runs. `python3 -I scripts/healing/job.py --list` shows the last run of each.
 - After a change that you made on purpose, `bash scripts/healing/accept-exposure.sh` accepts the new ports, services or proxy rules.

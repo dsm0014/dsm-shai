@@ -1,6 +1,6 @@
 # Spec 27 — Healing and Audits
 
-**Status:** IN PROGRESS (watchdog, repairs, pause, audits, full test, fire drill and digest run; repairs are in report-only mode; open: the Telegram bot, and the memory part of the full test)
+**Status:** IN PROGRESS (everything runs, and automatic repairs are on since 2027-01-02; open: the Telegram bot, and the four real faults live)
 
 ## Purpose
 
@@ -90,6 +90,6 @@ Part A, tested 2027-01-01:
 - [ ] The memory audit. Written against the relay of spec 24, never run against it.
 - [x] The memory part of the full test, live: a fact told to the live Hermes was found from the Claude side. 2027-01-02. It asked `hermes-tasks` before, which has no memory on purpose.
 - [ ] The phase 5 gate: a dead Hermes, a stuck model, a blocked proxy and a stopped Remote Control, live. Passed on fakes only.
-- [ ] The timer has run for a clean period in report-only mode, and then `HEAL_MODE=auto` is set.
+- [x] `HEAL_MODE=auto` is set. 2027-01-02, by the owner's decision, before the planned clean week. Until then the log held no false alarm; it had acted only on the canaries of the drill.
 - [ ] `/fix` answers from the chat.
 - [ ] An alert arrives on the owner's Telegram. (Needs the bot.)

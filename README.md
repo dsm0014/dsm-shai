@@ -13,7 +13,8 @@ A private AI server on one PC: k3s in WSL2, one NVIDIA RTX 4080, and everything 
 | **OpenViking** | The memory of the agents. |
 | **llama.cpp** | The local models: Qwen 3.8 27B for chat on the graphics card, and a small one for search on the processor. |
 | **Repo maintainer** | Every 15 minutes, checks automated pull requests. It merges good ones in three other repositories and only comments in this one. |
-| **Watchdog, audits, digest** | Look for faults, repair a short list of them (off until `HEAL_MODE=auto`), and report ([spec 27](./specs/27-healing-audits.md)). |
+| **Watchdog, audits, digest** | Look for faults, repair a short list of them, and report ([spec 27](./specs/27-healing-audits.md)). |
+| **Improvement loop** | Learns from failed turns, and tries one change a week. A winner becomes a pull request ([spec 29](./specs/29-improvement-loop.md)). |
 | **Backups** | Nightly, encrypted, to the C: drive and to a private bucket ([spec 23](./specs/23-safety-net.md)). |
 | **Squid, network policies** | Who may call whom, and which internet hosts the agents can reach. |
 | **Prometheus, Grafana, Alertmanager** | Metrics, dashboards and alerts. |

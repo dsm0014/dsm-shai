@@ -29,10 +29,11 @@ Status as of 2027-01-02. "DONE" means every acceptance criterion is verified. "P
 | 24 | [Front Door and Shared Memory](./24-front-door-memory.md) | IN PROGRESS | Remote Control and shared memory are live. Open: a session from the phone; a WSL restart |
 | 25 | [Model Trial: Qwen4 and llama.cpp](./25-model-trial.md) | DONE | Keep Qwen 3.8 27B, on llama.cpp. Live since 2027-01-01 |
 | 26 | [Hermes 1.x Beside the Live One](./26-hermes-1x.md) | IN PROGRESS | Live, private and delegated work apart; open: the owner's Telegram bot, the one-week gate |
-| 27 | [Healing and Audits](./27-healing-audits.md) | IN PROGRESS | Watchdog, audits, full test and fire drill run live. Repairs are report-only until `HEAL_MODE=auto`. Open: messages (Telegram bot), the memory part of the full test |
+| 27 | [Healing and Audits](./27-healing-audits.md) | IN PROGRESS | Watchdog, audits, full test and fire drill run live. Automatic repairs are on since 2027-01-02. Open: messages (Telegram bot), four real faults tested live |
 | 28 | [Remove the Old Parts](./28-remove-old-parts.md) | IN PROGRESS | All five steps are live. Open: the first nightly backup without Open WebUI. Tag `v1.0.0` is the state before |
+| 29 | [Improvement Loop](./29-improvement-loop.md) | IN PROGRESS | Failure review, bake-off, skill clean-up and scouting are built. Open: the first winner |
 
-Numbers 18 (image generation) and 29 (improvement loop) are reserved. 25 is the model trial, which is running and not written up yet.
+Number 18 (image generation) is reserved.
 
 ## Measured footprint (2027-01-01, `kubectl top`)
 

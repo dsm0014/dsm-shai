@@ -20,4 +20,5 @@
 - **Squid egress proxy**: Outbound proxy through which cluster or worker traffic to external hosts is routed and filtered.
 - **[swarm]**: Task-list marker for a small task that an automated worker may do. The maintainer's gates read it; nothing picks it up by itself since the swarm was removed (spec 28 step 2).
 - **swarm**: The removed engine (specs 13, 14 and 19) that did `[swarm]` tasks. The name lives on in the `swarm/` branch prefix, the `swarm` label and `SWARM_ALLOWED_REPOS`.
+- **bake-off**: The weekly test of one changed setting against the current one. Only a clear winner becomes a pull request.
 - **watchdog**: The host script that checks the whole system every 5 minutes, and repairs a short list of faults when `HEAL_MODE=auto` is set.

@@ -1,0 +1,10 @@
+[Unit]
+Description=dsm-shai job skills: weekly, Monday
+
+[Timer]
+OnCalendar=Mon *-*-* 05:50:00
+Persistent=true
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target

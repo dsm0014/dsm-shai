@@ -25,8 +25,9 @@ Markers: `[needs-owner]` = needs the cluster, a second device, a decision or the
 - [ ] **Smaller image for the GPU exporter and the backup helper (S):** both still use the LiteLLM image, only for its Python, `sh` and `tar`.
 - [x] **Remove Istio (L, spec 28 step 5):** mesh off 2027-01-01, uninstalled 2027-01-02. Left in the cluster, harmless: the empty namespace `istio-system` and the resource types.
 - [x] **Memory part of the full test (S, spec 27):** it tells the fact to the live Hermes now. On since 2027-01-02.
-- [ ] **Automatic repairs (XS, spec 27):** set `HEAL_MODE=auto` after a clean week in report-only mode.
-- [ ] **Improvement loop (L, spec 29):** not written yet.
+- [x] **Automatic repairs (XS, spec 27):** on since 2027-01-02, by the owner's decision.
+- [x] **Improvement loop (L, spec 29):** built 2027-01-02.
+- [ ] **First winner of the bake-off (XS, spec 29):** one proposal, decided by the owner.
 - [ ] [needs-owner] **Kept data (XS, from 2027-01-31):** decide whether `open-webui-data`, and the volumes of LiteLLM and Ollama, can be deleted.
 
 ## 0. Hermes jobs (specs 11, 12, 16)

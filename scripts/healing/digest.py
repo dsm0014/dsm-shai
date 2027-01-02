@@ -61,6 +61,13 @@ def compose(now):
     bad, skipped = sorted({r["job"] for r in jobs if not r["ok"]}), [r for r in jobs if r.get("skipped")]
     out.append("Jobs, last day: %d fine, %d skipped%s" % (sum(r["ok"] for r in jobs) - len(skipped), len(skipped), ", FAILED: " + ", ".join(bad) if bad else ""))
 
+    for r in jobs:                                       # the improvement loop (spec 29) speaks only when there is something to decide or to know
+        if r["job"] == "bake-off" and r["ok"] and not r.get("skipped"):
+            out.append(r["text"][:500])
+    ideas = read_json("scouting.json", {})
+    if ideas.get("suggestions") and now - ideas.get("at", 0) < DAY:
+        out.append("IDEAS, this month's scouting\n" + "\n".join(ideas["suggestions"]))
+
     starts = [r for r in read_jsonl(claude_run.LEDGER, now - DAY) if r.get("event") == "start"]
     haiku = audits.haiku_calls()
     out.append("Automated Claude runs, last day: %d (cap %d a day)%s\nClaude calls by the live Hermes jobs today: %s" % (
