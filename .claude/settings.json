@@ -1,0 +1,8 @@
+{
+  "env": {
+    "OPENVIKING_CLI_CONFIG_FILE": "~/.config/dsm-shai/claude-memory.json"
+  },
+  "enabledPlugins": {
+    "openviking-memory@dsm-shai": true
+  }
+}

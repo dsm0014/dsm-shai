@@ -1,0 +1,18 @@
+{
+  "name": "dsm-shai",
+  "description": "Claude Code plugins for dsm-shai, pinned to reviewed commits (spec 24). Upgrade by pull request.",
+  "owner": {"name": "dsm-shai"},
+  "plugins": [
+    {
+      "name": "openviking-memory",
+      "description": "Shared memory with Hermes through OpenViking. Version 1.0.4, same upstream commit as the Hermes plugin 3.0.2.",
+      "version": "1.0.4",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/volcengine/OpenViking.git",
+        "path": "examples/agent-hook-plugin",
+        "sha": "69cfdc1d3f2d37791df9051e500a64a8beae72ee"
+      }
+    }
+  ]
+}

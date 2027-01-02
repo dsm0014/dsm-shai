@@ -52,6 +52,14 @@ Repeat with: write through the verify key, then `search/find` (root keys are rej
 - Request from outside the cluster is refused: pending the NetworkPolicy and Istio policy (step 11).
 - MCP client listing tools from another pod: pending the LiteLLM MCP registration (step 7 remainder).
 
+## Claude Code relay and idle commits (spec 24)
+
+- `claude-gate.yaml` and `claude-gate/gate.py`: the route for Claude Code on the PC, at the fixed ClusterIP `10.43.0.193:8080`. Claude Code holds only the relay's own key. The relay adds the real key and passes an allowlist of REST paths and MCP tools: nothing that deletes, rewrites, or reads keys. It logs method, path and status.
+- To set up the PC: `scripts/install-claude-memory.sh`. To cut Claude Code off: change `gate-key` in `deploy/secrets/claude-gate.sops.yaml`.
+- Use the ClusterIP on the PC, never a port-forward to `127.0.0.1`: tailscaled passes tailnet connections to loopback ports.
+- `ov.conf` `memory.session_auto_commit`: a session left idle is committed without waiting for it to end. The server looks every 300 s. It is off by default upstream.
+- Accounts are the boundary, not users: the first user of an account is its admin and can issue keys for every user in it. Private memory therefore has its own account, `hermes-private`.
+
 ## Creating a tenant
 
 ```sh

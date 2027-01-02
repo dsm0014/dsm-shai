@@ -66,7 +66,7 @@ spec:
       to:
         - operation: {ports: ["5432"]}
 ---
-# ---- openviking: only Hermes calls it
+# ---- openviking: only Hermes, LiteLLM and the Claude Code relay call it
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
 metadata: {name: deny-all, namespace: openviking}
@@ -87,6 +87,21 @@ spec:
               - "cluster.local/ns/hermes/sa/hermes-next"  # Hermes 1.x, the private chat (spec 26)
               - "cluster.local/ns/hermes/sa/env-health"  # env-health checks /health (spec env-health)
               - "cluster.local/ns/litellm/sa/default"   # the LiteLLM MCP gateway (spec 09)
+      to:
+        - operation: {ports: ["1933"]}
+---
+# Claude Code on the PC, through the relay (spec 24, deploy/openviking/claude-gate.yaml). The relay itself has no ALLOW rule: no pod
+# may call it.
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata: {name: openviking-from-claude-gate, namespace: openviking}
+spec:
+  selector:
+    matchLabels: {app.kubernetes.io/name: openviking}
+  action: ALLOW
+  rules:
+    - from:
+        - source: {principals: ["cluster.local/ns/openviking/sa/claude-gate"]}
       to:
         - operation: {ports: ["1933"]}
 ---

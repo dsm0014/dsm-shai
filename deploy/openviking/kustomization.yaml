@@ -5,7 +5,11 @@ resources:
   - openviking.yaml
   - egress-networkpolicy.yaml
   - extraction-watch-cronjob.yaml
+  - claude-gate.yaml
 configMapGenerator:
   - name: openviking-config
     files:
       - ov.conf
+  - name: claude-gate-code
+    files:
+      - claude-gate/gate.py

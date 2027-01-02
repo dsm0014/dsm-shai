@@ -1,6 +1,6 @@
 # Spec 24 — Front Door and Shared Memory
 
-**Status:** IN PROGRESS (part 1 runs on the host; the phone check is open. Part 2 is in a separate pull request)
+**Status:** IN PROGRESS (part 1 runs on the host; the phone check is open. Part 2 is tested before merge; its live checks follow the merge. Private mode is off)
 
 ## Purpose
 Phase 2 of the redesign approved on 2027-01-01. The owner drives Claude Code from the Claude app, and Hermes keeps doing background and private work on the local model. Both use one OpenViking memory, except private work.
@@ -15,7 +15,30 @@ Phase 2 of the redesign approved on 2027-01-01. The owner drives Claude Code fro
 - `scripts/remote-control-status.sh [repo]` prints one JSON line (`healthy`, `running`, `logged_in`, `login_expires_at`, `last_restart`, `error` and others) and exits 0 only when the service is serving on the plan login. The phase 5 watchdog reads it.
 
 ### Part 2: shared memory
-In a separate pull request.
+Hermes and Claude Code use the official OpenViking plugins (Hermes 3.0.2, Claude Code 1.0.4, both from commit `69cfdc1d`) with the same OpenViking account and user, `hermes`/`hermes`. Both recall before a turn and save after it. Neither plugin updates itself.
+
+```mermaid
+flowchart LR
+    cc["Claude Code on the PC<br/>(dsm-shai only)"] -- "own key" --> gate["claude-gate<br/>10.43.0.193:8080"]
+    gate -- "mTLS, shared key<br/>allowlist" --> ov["OpenViking"]
+    hermes["Hermes"] -- "mTLS, shared key" --> ov
+```
+
+- **Route.** Claude Code talks to a small relay in the `openviking` namespace at a fixed ClusterIP. There is no Ingress, NodePort, LoadBalancer or loopback listener. The mesh's deny-all and a NetworkPolicy both refuse pods.
+- **Credential.** OpenViking allows one key per user, so the relay holds the shared key and Claude Code holds a key that works only at the relay. The relay passes an allowlist of paths and MCP tools. The MCP tool `list_users`, which would show the shared key, is refused.
+- **Limits of this.** Any process of the owner's login on the PC can reach ClusterIPs and use `kubectl`. The relay narrows what the plugin's credential can do. It does not contain a session that the owner lets run `kubectl`.
+- **Scope.** `.claude/settings.json` turns the plugin on for this repository. `scripts/install-claude-memory.sh` installs it. Owner's choice: `claude plugin install openviking-memory@dsm-shai --scope user`, plus the same `OPENVIKING_CLI_CONFIG_FILE` in `~/.claude/settings.json`, would save and recall in every project on the PC.
+- **Automated runs** set `OPENVIKING_BYPASS_SESSION=1` (`claude-haiku.sh` does). Future repair and audit runs must too.
+- **Idle sessions** are committed by the server (`session_auto_commit`, off by default upstream), so a phone session that is never closed still becomes memory.
+- **When the GPU is busy,** recall returns nothing and the turn goes ahead.
+
+### Private mode: off
+- OpenViking can keep private memory apart, and a separate user is not enough: the first user of an account is its admin and can issue keys for the others. The separate account `hermes-private` exists, with its key in `deploy/secrets/openviking-private.sops.yaml`.
+- There is no private Hermes yet. A second profile in the running Hermes pod would share its user id, volume and terminal tool with the shared profile, so either could read the other's key. It needs its own pod, volume and mesh identity, and phase 4 gives it a front end.
+- **Until then nothing said to Hermes is private.** It goes into the shared memory, and Claude Code can recall it.
+
+### Memory from before the split
+Counted 2027-01-01, not moved or deleted: 230 files. `hermes/hermes` owns 218, and `dsm-shai/agent`, `verify/verify`, `litellm-mcp/gateway` and `default/default` own 3 each. Claude Code can recall the 218 once this is merged.
 
 ## Acceptance Criteria
 - [x] The service runs for dsm-shai on the plan login (`pro`), with no API key variable in the process (checked by variable name).
@@ -24,3 +47,11 @@ In a separate pull request.
 - [x] The status script tells "process up" apart from "serving" (offline tests in `scripts/tests/`).
 - [ ] It comes back after a WSL restart (not run: the host is shared).
 - [ ] The owner opens a session from the phone, and it lands in its own worktree.
+- [x] Claude Code to Hermes, before merge: a made-up fact told to Claude Code through the relay was recalled by Hermes (new image and config, run on the PC against the `verify` account, `chat` model). 2027-01-01.
+- [x] Hermes to Claude Code, before merge: a second made-up fact told to Hermes was recalled by Claude Code. Same setup.
+- [x] A project install covers sessions in the repository's git worktrees.
+- [x] `hermes/hermes` and `hermes-private` cannot read each other: search, file read, tree, grep and forged identity headers found nothing, and the admin calls returned 403, in both directions. Each side found its own fact. 2027-01-01.
+- [ ] Both recalls again on the live system, with the shared identity.
+- [ ] The relay is refused to pods, and has no address on the LAN or the tailnet.
+- [ ] An idle session is committed by the server.
+- [ ] A private Hermes runs in its own pod (phase 4), and a private fact told to it never reaches Claude Code.

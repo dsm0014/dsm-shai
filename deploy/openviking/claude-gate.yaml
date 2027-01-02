@@ -1,0 +1,80 @@
+# Spec 24: the only route from Claude Code on the PC to OpenViking. See claude-gate/gate.py for what it lets through.
+# Who can connect: the node itself (host traffic skips the mesh, which is how kubelet probes work too). Pods are refused twice: the
+# namespace's deny-all policy has no ALLOW for this workload, and the NetworkPolicy below admits nobody. There is no Ingress,
+# NodePort, LoadBalancer or loopback listener, so neither the LAN nor the tailnet has an address to dial.
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: claude-gate, namespace: openviking}
+automountServiceAccountToken: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: claude-gate
+  namespace: openviking
+  labels: {app.kubernetes.io/name: claude-gate}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: claude-gate}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: claude-gate}
+    spec:
+      serviceAccountName: claude-gate
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10000
+        runAsGroup: 10000
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: gate
+          # The image OpenViking already runs: it has python3 and is pinned by digest.
+          image: ghcr.io/volcengine/openviking:v0.5.5@sha256:d0d6d5c2dad366b81d970caf420ce186723e539ffc781b80620298675ea5accc
+          command: ["python3", "-I", "/opt/gate/gate.py"]
+          ports:
+            - {name: http, containerPort: 8080}
+          env:
+            - {name: PYTHONDONTWRITEBYTECODE, value: "1"}
+            - name: GATE_KEY
+              valueFrom: {secretKeyRef: {name: claude-gate, key: gate-key}}
+            - name: OPENVIKING_SHARED_KEY
+              valueFrom: {secretKeyRef: {name: claude-gate, key: openviking-key}}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {cpu: 500m, memory: 192Mi}
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 30
+          volumeMounts:
+            - {name: code, mountPath: /opt/gate, readOnly: true}
+      volumes:
+        - name: code
+          configMap: {name: claude-gate-code}
+---
+# A fixed ClusterIP, because the PC does not use the cluster's DNS. It is in the range Kubernetes keeps for hand-picked addresses.
+apiVersion: v1
+kind: Service
+metadata: {name: claude-gate, namespace: openviking}
+spec:
+  type: ClusterIP
+  clusterIP: 10.43.0.193
+  selector: {app.kubernetes.io/name: claude-gate}
+  ports:
+    - {name: http, port: 8080, targetPort: http}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: claude-gate-no-pods, namespace: openviking}
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: claude-gate}
+  policyTypes: ["Ingress"]
+  ingress: []

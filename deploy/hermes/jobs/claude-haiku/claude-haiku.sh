@@ -54,7 +54,8 @@ echo $((n+1)) > "$CNT"; flock -u 7
 # Default: no tools, text in and text out. Research mode (CLAUDE_HAIKU_WEB=1, spec 15): only WebSearch and WebFetch exist
 # (--tools limits the built-in set; --allowedTools only pre-approves), nothing else can prompt (dontAsk), and the CLI uses the
 # open-web proxy listener. Fetched pages are untrusted input; the model has no shell, file or MCP tool to act on them.
-ENVX=(CLAUDE_CONFIG_DIR="${CLAUDE_CONFIG_DIR:-/opt/data/claude}" DISABLE_AUTOUPDATER=1 CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 DISABLE_TELEMETRY=1)
+ENVX=(CLAUDE_CONFIG_DIR="${CLAUDE_CONFIG_DIR:-/opt/data/claude}" DISABLE_AUTOUPDATER=1 CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 DISABLE_TELEMETRY=1
+      OPENVIKING_BYPASS_SESSION=1)   # spec 24: an automated run never reads or writes the owner's memory, even if the plugin is installed
 if [ "${CLAUDE_HAIKU_WEB:-0}" = "1" ]; then
   WEBPROXY="${CLAUDE_HAIKU_WEB_PROXY:-http://squid.egress-proxy.svc:3129}"
   ENVX+=(HTTPS_PROXY="$WEBPROXY" https_proxy="$WEBPROXY")

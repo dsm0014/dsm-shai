@@ -12,6 +12,8 @@ metadata:
 
 OpenViking is the only memory for this agent. Built-in memory is off. The tools are the ones in your tool list: `find`, `read`, `list`, `remember`, and `search` when it is listed. Do not call any other name. If a tool you want is not in your list, say so and do the job another way.
 
+Relevant memories are added to each message for you, inside a `memory-context` block, and every chat turn is saved for later extraction. So most questions need no search, and ordinary chat needs no `remember`. This memory is shared with Claude Code, which runs at Anthropic: never save a secret or anything the owner calls private.
+
 ## When to save
 
 Save with `remember` once, at the end of a task, and only for a durable fact or a decision the owner will need later. Examples: a repository decision, a changed setting, an owner preference. Do not save chatter, guesses, or anything you did not verify. A task with nothing durable saves nothing.
