@@ -24,7 +24,7 @@ OK, BROKEN, NOT_CONFIGURED, OFF, STARTING, UNKNOWN = "ok", "broken", "not_config
 
 # Deployments that the watchdog may restart. Nothing that holds a database (Postgres, Prometheus), nothing of Flux, Istio or k3s.
 RESTARTABLE = {"hermes/hermes", "hermes/hermes-next", "hermes/hermes-tasks", "hermes/realm", "openviking/openviking", "litellm/litellm",
-               "open-webui/open-webui", "ollama/ollama", "egress-proxy/squid", "ops/ops", "monitoring/gpu-exporter", "ops/canary"}
+               "ollama/ollama", "egress-proxy/squid", "monitoring/gpu-exporter", "ops/canary"}
 # A restart cannot help these: the pod cannot even be created from its manifest.
 NO_RESTART_REASONS = ("ImagePullBackOff", "ErrImagePull", "InvalidImageName", "ErrImageNeverPull", "CreateContainerConfigError",
                       "CreateContainerError", "Pending", "Unschedulable")

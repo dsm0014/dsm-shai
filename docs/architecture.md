@@ -36,7 +36,6 @@ flowchart TB
         subgraph wsl["WSL2 on ext4: k3s cluster, Istio ambient mesh (mTLS STRICT)"]
             ingress["Istio ingress gateway<br/>host-local only"]
             subgraph ns["Namespaces"]
-                webui["open-webui"]
                 mon["monitoring<br/>(grafana)"]
                 hermes["hermes<br/>agent, swarm, maintainer;<br/>hermes-next, hermes-tasks<br/>(1.x, spec 26)"]
                 ov["openviking<br/>agent memory"]
@@ -49,9 +48,7 @@ flowchart TB
     end
     ext["External, outbound only<br/>github.com, api.github.com,<br/>api.anthropic.com, discord.com,<br/>api.telegram.org"]
 
-    ingress --> webui
     ingress --> mon
-    webui --> litellm
     hermes --> litellm
     hermes --> ov
     ov --> litellm
@@ -119,7 +116,7 @@ Runs in namespace `litellm` as the routing layer for all model calls:
   - `chat`: Qwen 3.8 27B (thinking on, except for swarm steps)
   - `embed`: nomic-embed-text
   - `vision`: qwen2.5vl:3b
-- Virtual keys (`hermes`, `openviking`, `open-webui`) from SOPS Secrets
+- Virtual keys (`hermes`, `openviking`) from SOPS Secrets
 - Built-in MCP gateway for tool registration
 - Prometheus metrics endpoint; logs without prompt/response by default
 - No cloud fallbacks; fails fast on Ollama outage (180 s timeout)
@@ -202,7 +199,6 @@ deploy/
 ├── openviking/   Context service Deployment, ConfigMap, MCP
 ├── hermes/       Agent Deployment, config.yaml, workspace PV
 ├── litellm/      Gateway Deployment, Virtual keys, DB Secret
-├── open-webui/   Frontend UI
 ├── monitoring/   Prometheus, Grafana exporters
 ├── istio/        Ambient mesh, Ingress gateway, AuthorizationPolicies
 └── README.md     Bootstrap order and teardown steps

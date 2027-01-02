@@ -10,7 +10,6 @@ dsm-shai is a local autonomous AI stack that runs on k3s inside WSL2. It combine
 - **LiteLLM gateway** for model routing
 - **Istio ambient mesh** for service networking
 - **Flux** for GitOps-driven deployment
-- **Open WebUI** as the chat interface
 - **Prometheus and Grafana** for monitoring
 
 ## Hardware

@@ -16,7 +16,7 @@ After the local backup, `scripts/offsite.sh` copies the new snapshots to the buc
 
 The service path in `dsm-shai-backup.service` is absolute (`/mnt/c/Users/danth/Code/dsm-shai/...`). Edit it if the repository moves.
 
-During each run, Hermes, OpenViking, Open WebUI and Grafana are scaled to zero for about 1 to 4 minutes each, then restored. Ollama and LiteLLM keep running.
+During each run, Hermes, OpenViking and Grafana are scaled to zero for about 1 to 4 minutes each, then restored. Ollama and LiteLLM keep running.
 
 # Restore drill (systemd user timer, monthly)
 
@@ -120,7 +120,7 @@ Check with `systemctl status gateway-forward` and `journalctl -u gateway-forward
 
 # Tailscale (user service, spec 21)
 
-`tailscaled.service` runs Tailscale without root, in userspace networking mode, and publishes Open WebUI to the tailnet over HTTPS. The binaries are the official static build from https://pkgs.tailscale.com/stable/ (check the published sha256) in `~/.local/bin`. They do not update themselves.
+`tailscaled.service` runs Tailscale without root, in userspace networking mode, and publishes the ingress gateway to the tailnet over HTTPS. Since Open WebUI was removed (spec 28) no route answers on the tailnet name, so it returns 404. The binaries are the official static build from https://pkgs.tailscale.com/stable/ (check the published sha256) in `~/.local/bin`. They do not update themselves.
 
 ```sh
 mkdir -p -m 700 ~/.local/share/tailscale

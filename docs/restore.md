@@ -101,7 +101,7 @@ Restore each snapshot to a staging folder first, then copy into the PVC of a sto
 |---|---|---|
 | `hermes` | `/opt/data` (config, sessions, skills) | `hermes` deployment, PVC `hermes-home`, mounted at `/opt/data` |
 | `openviking` | OpenViking data | `openviking` deployment, PVC `openviking-data`, mounted at `/app/.openviking` |
-| `open-webui` | `/app/backend/data` (`webui.db`, uploads) | `open-webui` deployment, PVC `open-webui-data`, mounted at `/app/backend/data` |
+| `open-webui` | `/app/backend/data` (`webui.db`, uploads) | removed in spec 28, no new snapshots; PVC `open-webui-data` is kept until 2027-01-31 |
 | `grafana` | `/var/lib/grafana` (Grafana DB) | `kube-prometheus-stack-grafana` in `monitoring`, PVC of the same name |
 | `litellm-postgres` | `pg_dump -Fc` of database `litellm` | restore with `pg_restore` into the `litellm` Postgres |
 | `istio` | `istio-ca-secret` and config maps (YAML) | `kubectl apply -f` after Istio is installed |
@@ -126,7 +126,6 @@ kubectl -n litellm exec postgres-0 -- pg_restore -U litellm -d litellm --clean -
 ## 5. Verify
 
 - Hermes: `kubectl -n hermes exec deploy/hermes -- sh -c 'hermes -z "Reply with exactly the word PONG and nothing else."'`.
-- Open WebUI: log in with an existing account; check the chat history is there.
 - OpenViking: search for a known memory with the `hermes` tenant key.
 - LiteLLM: `GET /key/info` or list keys with the master key; `hermes`, `openviking` and `open-webui` must exist.
 - Grafana: `grafana.localhost` through the ingress (see `deploy/monitoring/README.md`). Dashboards come from git (ConfigMaps), not from the backup.

@@ -1,0 +1,37 @@
+# Spec 28 — Remove the Old Parts
+
+**Status:** IN PROGRESS
+
+## Purpose
+
+Take out what the Claude app, Telegram, Hermes 1.x and one local model replace, so that there is less to run, secure and repair. The owner approved this on 2027-01-01. Tag `v1.0.0` is the full stack before the first removal.
+
+## Order
+
+Each part goes in its own pull request, so each can be put back by reverting one commit.
+
+| Step | Part | Needs first |
+|---|---|---|
+| 1 | Open WebUI and the ops service | its volume protected from pruning, a fresh backup |
+| 2 | Swarm, and the in-cluster env-health job | the maintainer keeps the gate code that it shares with the swarm |
+| 3 | LiteLLM and its Postgres | every caller points at the model server directly |
+| 4 | Ollama | another server that passes the model trial (spec 25) and gives the same embeddings |
+| 5 | Istio | network policies proven to block what Istio blocked, and another way in for Grafana and the realm |
+
+## Behavior
+
+- **Data is kept for 30 days**, until 2027-01-31: volumes `open-webui-data`, `data-postgres-0` and `ollama-models` stay in the cluster. Their claims are not pruned. Removing them after that date is a separate decision of the owner.
+- Git restores configuration, not data. Backups of Open WebUI and the LiteLLM database carry the restic tag `v1.0.0`, locally and off the PC.
+- The namespaces stay, because the kept volumes live in them.
+- The canary stays in `ops`: the watchdog and the fire drill (spec 27) use it.
+- Checks, alerts, backups and repairs that name a part change in the same pull request as the part.
+- The live Hermes 0.23.1 is not removed here.
+
+## Acceptance Criteria
+
+- [x] Tag `v1.0.0` and its release exist; the volumes are protected; the backups were read back and copied off the PC.
+- [ ] Step 1 is live: no Open WebUI or ops pods, both volumes still bound, the nightly backup passes without them.
+- [ ] Step 2 is live: nothing starts swarm work, and the maintainer's tests pass.
+- [ ] Step 3 is live: Hermes, OpenViking and the delegated worker answer without LiteLLM.
+- [ ] Step 4 is live, or the model trial says that Ollama stays.
+- [ ] Step 5 is live: every connection that Istio refused is still refused.
