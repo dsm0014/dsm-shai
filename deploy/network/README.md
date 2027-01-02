@@ -3,18 +3,14 @@
 Who may call whom, as Kubernetes network policies (spec 28 step 5, live since 2027-01-01). They repeat what Istio's policies allow, so that Istio can be removed. Until then, a call must pass both.
 
 - Eight namespaces start closed (`default-deny-ingress`). Each service then names its callers in a policy called `<service>-callers`.
-- What a pod may call is set beside the pod: `egress-networkpolicy.yaml` in the directories of Hermes, LiteLLM and OpenViking, `networkpolicy.yaml` in `hermes-next` and `realm`, and the one for Alertmanager in `monitoring`.
+- What a pod may call is set beside the pod: `egress-networkpolicy.yaml` in the directories of Hermes and OpenViking, `networkpolicy.yaml` in `hermes-next` and `realm`, and the one for Alertmanager in `monitoring`.
 
 | Service | Port | Callers |
 |---|---|---|
 | Chat model (llama.cpp) | 8080 | OpenViking, the three Hermes instances, the metrics exporter. Set in `deploy/llamacpp/networkpolicy.yaml` |
 | Embedding model (llama.cpp) | 8080 | OpenViking, the metrics exporter. Same file |
-| Ollama | 11434 | LiteLLM, the metrics exporter, the jobs in its own namespace. Scaled to zero |
-| LiteLLM | 4000 | its own key job, Prometheus. Its old callers are still listed, but their own rules no longer let them out to it |
-| LiteLLM's Postgres | 5432 | LiteLLM |
-| OpenViking | 1933 | `hermes`, `hermes-next`, the Claude Code relay, LiteLLM. Not `hermes-tasks`. |
+| OpenViking | 1933 | `hermes`, `hermes-next`, the Claude Code relay. Not `hermes-tasks`. |
 | Claude Code relay (`claude-gate`) | 8080 | no pod; only the PC itself |
-| Hermes API | 8642 | LiteLLM |
 | Hermes metrics | 9101 | Prometheus |
 | realm | 8080 | the ingress gateway, Prometheus |
 | Squid | 3128, 3129 | `hermes` |

@@ -10,7 +10,6 @@
 - **hermes-next**: The owner's private chat on Hermes 1.1.3. Never read its pod, volume or logs from a Claude session.
 - **hermes-tasks**: Hermes 1.1.3 for tasks that Claude Code hands over. It has no memory.
 - **llama.cpp**: The program that runs the local models (`deploy/llamacpp`).
-- **LiteLLM**: Proxy that gives a single OpenAI-compatible interface across multiple LLM providers.
 - **merge**: Maintainer mode that merges automated pull requests the reviewer approves and make test passes.
 - **[needs-owner]**: Label marking a task that is blocked until the repository owner makes a decision or provides access.
 - **observe**: Maintainer mode that only comments on automated pull requests and never merges.

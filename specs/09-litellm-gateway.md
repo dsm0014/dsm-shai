@@ -1,6 +1,6 @@
 # Spec 09 — LiteLLM Gateway
 
-**Status:** PARTIAL (running with all consumers; open: whether virtual keys survive a Postgres restore; planned to be removed, spec 28 step 3)
+**Status:** REMOVED (2027-01-01, spec 28 step 3; callers use `deploy/llamacpp` directly). The text is history.
 
 > **Amendment (2026-11-16):** the `chat` alias routes to `ollama_chat/qwen3.5:9b` (thinking on), not `qwen3:14b` or `llama3.1:8b` (see the spec 02 and spec 04 amendments).
 

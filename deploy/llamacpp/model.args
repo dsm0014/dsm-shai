@@ -1,4 +1,4 @@
-# Qwen 3.8 27B, 3-bit (UD-IQ3_XXS): the same file that Ollama serves, all of it on the GPU.
+# Qwen 3.8 27B, 3-bit (UD-IQ3_XXS): spec 25; all of it on the GPU.
 -m /models/qwen3.8-27b/Qwen3.8-27B-UD-IQ3_XXS.gguf
 -c 98304 -np 1 -ngl all --no-mmproj
 -ctk q4_0 -ctv q4_0 -fa on -b 2048 -ub 512

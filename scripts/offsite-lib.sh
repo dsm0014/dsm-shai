@@ -6,7 +6,7 @@ RESTIC="${RESTIC:-$HOME/.local/bin/restic}"
 SPACES_ENV="${SPACES_ENV:-$HOME/.config/restic/spaces.env}"
 STATUS_DIR="${STATUS_DIR:-$HOME/.local/state/dsm-shai}"
 NOTIFY="${NOTIFY:-$(dirname "${BASH_SOURCE[0]}")/notify.sh}"
-RETENTION=(--keep-daily 7 --keep-weekly 4 --keep-monthly 3)   # local and off-PC repositories use the same policy
+RETENTION=(--keep-daily 7 --keep-weekly 4 --keep-monthly 3 --keep-tag v1.0.0)   # local and off-PC repositories use the same policy
 mkdir -p "$STATUS_DIR"
 
 log() { echo "$(date -Is) $*"; }

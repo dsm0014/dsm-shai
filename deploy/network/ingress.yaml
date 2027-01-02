@@ -68,73 +68,6 @@ spec:
   podSelector: {}
   policyTypes: [Ingress]
 ---
-# ollama: LiteLLM, the metrics exporter, and the embed-pin and preload jobs (same namespace).
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata: {name: ollama-callers, namespace: ollama}
-spec:
-  podSelector: {matchLabels: {app.kubernetes.io/name: ollama}}
-  policyTypes: [Ingress]
-  ingress:
-    - from:
-        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: litellm}}
-          podSelector: {matchLabels: {app.kubernetes.io/name: litellm}}
-      ports: [{protocol: TCP, port: 11434}, {protocol: TCP, port: 15008}]
-    - from:
-        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: monitoring}}
-          podSelector: {matchLabels: {app.kubernetes.io/name: gpu-exporter}}
-      ports: [{protocol: TCP, port: 11434}, {protocol: TCP, port: 15008}]
-    - from:
-        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ollama}}
-          podSelector: {}
-      ports: [{protocol: TCP, port: 11434}, {protocol: TCP, port: 15008}]
----
-# litellm: every consumer with a virtual key, and the metrics scrape.
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata: {name: litellm-callers, namespace: litellm}
-spec:
-  podSelector: {matchLabels: {app.kubernetes.io/name: litellm}}
-  policyTypes: [Ingress]
-  ingress:
-    - from:
-        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: openviking}}
-          podSelector: {matchLabels: {app.kubernetes.io/name: openviking}}
-      ports: [{protocol: TCP, port: 4000}, {protocol: TCP, port: 15008}]
-    - from:
-        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: hermes}}
-          podSelector: {matchLabels: {app.kubernetes.io/name: hermes}}
-      ports: [{protocol: TCP, port: 4000}, {protocol: TCP, port: 15008}]
-    - from:
-        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: hermes}}
-          podSelector: {matchLabels: {app.kubernetes.io/name: hermes-next}}
-      ports: [{protocol: TCP, port: 4000}, {protocol: TCP, port: 15008}]
-    - from:
-        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: hermes}}
-          podSelector: {matchLabels: {app.kubernetes.io/name: hermes-tasks}}
-      ports: [{protocol: TCP, port: 4000}, {protocol: TCP, port: 15008}]
-    - from:
-        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: litellm}}
-          podSelector: {matchLabels: {app.kubernetes.io/name: litellm-key-reconcile}}
-      ports: [{protocol: TCP, port: 4000}, {protocol: TCP, port: 15008}]
-    - from:
-        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: monitoring}}
-          podSelector: {matchLabels: {app.kubernetes.io/name: prometheus}}
-      ports: [{protocol: TCP, port: 4000}, {protocol: TCP, port: 15008}]
----
-# litellm-postgres: LiteLLM only.
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata: {name: litellm-postgres-callers, namespace: litellm}
-spec:
-  podSelector: {matchLabels: {app.kubernetes.io/name: litellm-postgres}}
-  policyTypes: [Ingress]
-  ingress:
-    - from:
-        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: litellm}}
-          podSelector: {matchLabels: {app.kubernetes.io/name: litellm}}
-      ports: [{protocol: TCP, port: 5432}, {protocol: TCP, port: 15008}]
----
 # openviking: the live Hermes and its jobs, the private chat, the Claude Code relay. Not hermes-tasks: delegated work has no memory.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -155,12 +88,8 @@ spec:
         - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: openviking}}
           podSelector: {matchLabels: {app.kubernetes.io/name: claude-gate}}
       ports: [{protocol: TCP, port: 1933}, {protocol: TCP, port: 15008}]
-    - from:
-        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: litellm}}
-          podSelector: {matchLabels: {app.kubernetes.io/name: litellm}}
-      ports: [{protocol: TCP, port: 1933}, {protocol: TCP, port: 15008}]
 ---
-# hermes: the metrics scrape, and LiteLLM for the API server.
+# hermes: the metrics scrape. Its API server listens inside the pod only.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata: {name: hermes-callers, namespace: hermes}
@@ -172,10 +101,6 @@ spec:
         - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: monitoring}}
           podSelector: {matchLabels: {app.kubernetes.io/name: prometheus}}
       ports: [{protocol: TCP, port: 9101}, {protocol: TCP, port: 15008}]
-    - from:
-        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: litellm}}
-          podSelector: {matchLabels: {app.kubernetes.io/name: litellm}}
-      ports: [{protocol: TCP, port: 8642}, {protocol: TCP, port: 15008}]
 ---
 # realm: the ingress gateway and the metrics scrape.
 apiVersion: networking.k8s.io/v1

@@ -24,9 +24,6 @@ spec:
               drop: ["ALL"]
           env:
             # Same secret references as the hermes container, no more.
-            - name: LITELLM_HERMES_KEY
-              valueFrom:
-                secretKeyRef: {name: hermes-secrets, key: litellm-key}
             - name: OPENVIKING_KEY
               valueFrom:
                 secretKeyRef: {name: hermes-secrets, key: openviking-key}

@@ -52,24 +52,22 @@ Never apply an encrypted manifest by hand without decrypting it first.
 
 ## Rotate an application credential
 
-Issue a new LiteLLM virtual key (or the app's own credential), re-encrypt the matching Secret with the new value, commit, and let Flux apply it. Then revoke the old key (`/key/delete` on LiteLLM).
+Make a new credential in the app it belongs to, re-encrypt the matching Secret with the new value, commit, and let Flux apply it. Then revoke the old one.
 
 ## Current secret manifests
 
 | File | Secret | Holds |
 |---|---|---|
 | `grafana-admin.sops.yaml` | `grafana-admin` (monitoring) | Grafana admin user and password |
-| `litellm.sops.yaml` | `litellm-secrets` (litellm) | master key, Postgres password |
-| `openviking.sops.yaml` | `openviking-secrets` (openviking) | LiteLLM key, root key, verification user key |
+| `openviking.sops.yaml` | `openviking-secrets` (openviking) | root key, verification user key; an old LiteLLM key, not used |
 | `claude-gate.sops.yaml` | `claude-gate` (openviking) | Claude Code's relay key, and the same OpenViking key as `hermes-secrets` (spec 24; rotate both together) |
-| `hermes.sops.yaml` | `hermes-secrets` (hermes) | LiteLLM key, OpenViking tenant key |
+| `hermes.sops.yaml` | `hermes-secrets` (hermes) | OpenViking tenant key; an old LiteLLM key, not used |
 | `hermes-api.sops.yaml` | `hermes-api` (hermes) | Key of the live Hermes's API server |
-| `litellm-hermes-api.sops.yaml` | `litellm-hermes-api` (litellm) | The same key, for LiteLLM (rotate both together) |
 | `hermes-github.sops.yaml` | `hermes-github` (hermes) | GitHub token of the maintainer and the nightly job |
 | `hermes-claude.sops.yaml` | `hermes-claude` (hermes) | Claude subscription token for the Haiku wrapper (spec 12) |
-| `hermes-next.sops.yaml` | `hermes-next` (hermes) | LiteLLM key of the private chat |
+| `hermes-next.sops.yaml` | `hermes-next` (hermes) | An old LiteLLM key, not used; to be deleted |
 | `hermes-private-openviking.sops.yaml` | `hermes-private-openviking` (hermes) | OpenViking key of the private account |
-| `hermes-tasks.sops.yaml` | `hermes-tasks` (hermes) | LiteLLM key and API key of the instance for delegated tasks |
+| `hermes-tasks.sops.yaml` | `hermes-tasks` (hermes) | API key of the instance for delegated tasks; an old LiteLLM key, not used |
 | `alertmanager-telegram.sops.yaml` | `alertmanager-telegram` (monitoring) | Telegram bot token and chat id; added by `scripts/setup-telegram.sh`, absent until then |
 | `hermes-telegram.sops.yaml` | `hermes-telegram` (hermes) | The same bot for the private chat with hermes-next (spec 26); added by the same script |
 

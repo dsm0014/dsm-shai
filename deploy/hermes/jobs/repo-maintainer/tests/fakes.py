@@ -1,6 +1,6 @@
 """Fakes for the repo maintainer tests. Offline, standard library only. Moved from the swarm engine's tests (spec 28 step 2).
 
-- FakeGateway: stands in for LiteLLM `chat` (POST /v1/chat/completions) and for the model behind the Haiku wrapper (POST /haiku).
+- FakeGateway: stands in for the chat model (POST /v1/chat/completions) and for the model behind the Haiku wrapper (POST /haiku).
 - FakeOpenViking: the OpenViking MCP endpoint.
 - write_fake_haiku(): a bash script that plays the spec 12 wrapper (logs start and end, FAKE_HAIKU_EXIT, else asks the gateway)."""
 import http.server, json, os, shlex, sys, threading, time
@@ -23,7 +23,7 @@ def _send_json(h, code, obj):
 
 
 class FakeGateway:
-    """Fake LiteLLM. `reply` maps a prompt to text (or to a dict, which is sent as the raw JSON body)."""
+    """Fake model server. `reply` maps a prompt to text (or to a dict, which is sent as the raw JSON body)."""
 
     def __init__(self, reply, delay=0.05):
         self.reply = reply

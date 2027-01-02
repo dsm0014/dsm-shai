@@ -118,9 +118,7 @@ spec:
             - {name: api, containerPort: 8642}   # for the probes only; its key is random and kept nowhere (seed/start.sh)
           securityContext: *locked
           env:
-            - name: LITELLM_KEY
-              valueFrom:
-                secretKeyRef: {name: hermes-next, key: litellm-key}
+            - {name: MODEL_KEY, value: "unused"}   # llama.cpp asks for no key
             - name: OPENVIKING_KEY            # the separate account hermes-private (spec 24), never the shared one
               valueFrom:
                 secretKeyRef: {name: hermes-private-openviking, key: openviking-key}

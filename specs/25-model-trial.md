@@ -73,7 +73,7 @@ Same file (nomic-embed-text v1.5), Ollama against llama.cpp on the CPU, 162 text
 
 ## Behavior
 
-- `deploy/llamacpp` holds the chat server and the CPU embedding server. No Flux stage points there, so nothing is deployed. Its README lists everything that changes at the switch-over.
+- `deploy/llamacpp` holds the chat server and the CPU embedding server, live since 2027-01-01. In the cluster the chat model wrote 76 tokens/s, and a fact told to Hermes was found from the Claude side about a minute later.
 - `scripts/fetch-models.sh` downloads the model files at a pinned revision and checks them.
 - `scripts/gpu.sh off | on | status` frees the GPU for a game. Nothing is scaled, deleted or suspended: the server's readiness probe fails while the file `gpu-off` exists, so no request can load a model again. Chat, memory extraction and embeddings fail until `on`. The Telegram command `/gpu` (spec 26) calls it, and the watchdog reports the state as `off`.
 
@@ -86,8 +86,6 @@ Same file (nomic-embed-text v1.5), Ollama against llama.cpp on the CPU, 162 text
 ## Not measured
 
 - Long tasks with many tool calls. The tests score the first step only.
-- llama.cpp inside the cluster. The same start script, settings and restrictions ran in a container on the PC.
-- `gpu.sh off` with the new readiness probe live, because the probe has to be merged first.
 - Ollama with a smaller prompt cache, and Qwen4 with a 96K context.
 
 ## Acceptance Criteria
@@ -95,4 +93,4 @@ Same file (nomic-embed-text v1.5), Ollama against llama.cpp on the CPU, 162 text
 - [x] Both models measured on the same tests, repeated, with the spread.
 - [x] The embedding servers compared on the same weights.
 - [x] The live Ollama answers a chat and an embedding request after the trial.
-- [ ] `gpu.sh off` and `on` checked live with the probe deployed.
+- [x] `gpu.sh off` and `on` checked live with the probe deployed: on llama.cpp 5 s to free the GPU, 8 s to be ready again, and no request gets through in between. 2027-01-01.

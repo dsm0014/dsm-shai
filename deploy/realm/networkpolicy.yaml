@@ -1,5 +1,5 @@
 # Realm egress (spec 17): cluster DNS, Prometheus (9090, read-only queries) and the ambient HBONE tunnel (15008) that every mesh
-# pod needs. Nothing else: no internet, no egress proxy, no LiteLLM, no OpenViking. Ingress is limited by the Istio policy in
+# pod needs. Nothing else: no internet, no egress proxy, no model, no OpenViking. Ingress is limited by the Istio policy in
 # istio.yaml.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy

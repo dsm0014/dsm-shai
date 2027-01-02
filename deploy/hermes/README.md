@@ -12,7 +12,7 @@ The repo maintainer runs in its own pod, from a CronJob.
 
 ## Image
 
-`dsm-shai/hermes:v0.23.1-3`: the upstream image, pinned by digest in `image/Dockerfile`, plus the Claude Code CLI (spec 12), the OpenViking plugin (spec 24) and one patch. `scripts/build-hermes-image.sh` builds it and loads it into k3s. There is no registry, so load a new tag **before** merging it. The maintainer and the LiteLLM key job still use `-2`, and the `metrics` container uses the upstream image.
+`dsm-shai/hermes:v0.23.1-3`: the upstream image, pinned by digest in `image/Dockerfile`, plus the Claude Code CLI (spec 12), the OpenViking plugin (spec 24) and one patch. `scripts/build-hermes-image.sh` builds it and loads it into k3s. There is no registry, so load a new tag **before** merging it. The maintainer still uses `-2`, and the `metrics` container uses the upstream image.
 
 ## Pod
 
@@ -27,12 +27,12 @@ The repo maintainer runs in its own pod, from a CronJob.
 
 Copied to `/opt/data/config.yaml` by the init container on every start. The ConfigMap is the source of truth.
 
-- `model`: `provider: custom`, `base_url: http://chat.llamacpp.svc:8080/v1`, `default: chat`, `context_length: 98304` (must equal `-c` in `deploy/llamacpp/model.args`; Hermes's floor is 64K), `key_env: LITELLM_HERMES_KEY`.
+- `model`: `provider: custom`, `base_url: http://chat.llamacpp.svc:8080/v1`, `default: chat`, `context_length: 98304` (must equal `-c` in `deploy/llamacpp/model.args`; Hermes's floor is 64K), `key_env: MODEL_KEY` (a placeholder; the server asks for no key).
 - `agent.reasoning_effort: medium`: Qwen 3.8 picks tools with thinking on. `ministral-3:14b` has no thinking mode, so a rollback to it needs `none`. Why the other settings are what they are: [`docs/history/hermes-tool-use.md`](../../docs/history/hermes-tool-use.md).
 - `agent.disabled_toolsets: [memory, web, browser]`: OpenViking is the only memory backend (it is called over MCP, and by the plugin below); `browser` is off because no browser backend is deployed. `terminal.cwd: /workspace` because the image cwd `/opt/hermes` is read-only. `web` is off because its search and scrape backends are cloud APIs (Parallel, Firecrawl) that need API keys and are refused by the egress proxy; Hermes reads GitHub with `terminal` (`curl`, `git`) through the proxy instead.
 - `mcp_servers.openviking`: `http://openviking.openviking.svc:1933/mcp`, header `X-API-Key: ${OPENVIKING_KEY}` (tenant key for account `hermes`).
 
-Secrets (SOPS, `deploy/secrets/hermes.sops.yaml`): `litellm-key` (the old LiteLLM key; llama.cpp ignores it) and `openviking-key` (tenant user key). Both enter the pod as env vars.
+Secrets (SOPS, `deploy/secrets/hermes.sops.yaml`): `openviking-key` (tenant user key), an env var in the pod. `litellm-key` is left from before and not used.
 
 ### After a restart
 
@@ -88,9 +88,9 @@ The local model is the weak link (this was written for a 9B model and not repeat
 
 ## Limits and open items
 
-- **Cancelling a task does not stop the model** (2027-01-01): LiteLLM keeps its connection to Ollama, and the reply runs to its end. To be tested again when LiteLLM is gone.
-- **Out of scope** (decided): browser tools, and reaching OpenViking through the LiteLLM MCP gateway.
-- **Egress and network policy** (spec 04 and spec 08 part B): outbound only to DNS, the chat model, OpenViking and the Squid proxy, which allows named hosts (`deploy/istio/egress/`). Inbound only from Prometheus and LiteLLM (`deploy/network/`).
+- **Cancelling a task stops the model** within about a second, since llama.cpp (tested 2027-01-01). With LiteLLM and Ollama it ran on to its end.
+- **Out of scope** (decided): browser tools.
+- **Egress and network policy** (spec 04 and spec 08 part B): outbound only to DNS, the chat model, OpenViking and the Squid proxy, which allows named hosts (`deploy/istio/egress/`). Inbound only from Prometheus (`deploy/network/`). The API server on 8642 listens inside the pod only, for `/pause`.
 - **`readOnlyRootFilesystem`**: on (tested 2026-11-16). The gateway starts, reconnects to OpenViking and answers a chat with only `/opt/data` (PVC), `/workspace` and an `emptyDir` on `/tmp` writable. Writing under `/opt/hermes` fails with "Read-only file system" as intended.
 
 ## Operation

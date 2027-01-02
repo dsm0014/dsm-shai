@@ -1,7 +1,7 @@
 """GPU and model exporter (spec 06, nvidia-smi fallback; DCGM is not used on this WSL2 host).
 
 Reads GPU state with nvidia-smi and the state of the llama.cpp servers, and serves Prometheus text on :9400.
-Stdlib only, so it runs in the LiteLLM image, which already has python3 and is pinned by digest.
+Stdlib only, so any image with python3 does; the one in use is left from LiteLLM.
 """
 import http.server
 import json

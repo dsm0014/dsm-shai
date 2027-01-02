@@ -1,7 +1,6 @@
 """The private chat (hermes-next) and the delegated tasks (hermes-tasks) must share nothing that holds data (spec 26). Delegated answers go
 to Anthropic, so a later change that mounts a private volume or key into hermes-tasks has to fail here. Reads the manifests as text and
 needs no cluster and no YAML library."""
-import json
 import pathlib
 import re
 import unittest
@@ -47,16 +46,12 @@ class Split(unittest.TestCase):
         self.assertIn("ingress: []", tasks[0])
         mesh = (code(ROOT / "deploy/istio/policies/policies.yaml") + "\n---" + code(ROOT / "deploy/llamacpp/mesh-policy.yaml")).split("\n---")
         allowed = [re.search(r"metadata: \{name: ([\w-]+)", p)[1] for p in mesh if "sa/hermes-tasks" in p]
-        self.assertEqual(allowed, ["litellm-gateway", "chat-callers"])
+        self.assertEqual(allowed, ["chat-callers"])
 
     def test_skill_talks_to_tasks_only(self):
         script = code(ROOT / ".claude/skills/ask-hermes/ask_hermes.py")
         self.assertIn("deploy/hermes-tasks", script)
         self.assertNotIn("deploy/hermes-next", script.split('"""', 2)[2].replace("deploy/hermes-next/README.md", ""))
-
-    def test_model_key_allows_chat_only(self):
-        keys = {k["key_alias"]: k["models"] for k in json.loads((ROOT / "deploy/litellm/key-reconcile/keys.json").read_text())["keys"]}
-        self.assertEqual((keys["hermes-next"], keys["hermes-tasks"]), (["chat"], ["chat"]))
 
 
 if __name__ == "__main__":

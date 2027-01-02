@@ -123,7 +123,6 @@ check: ## Run every repository check (scripts/check-*.sh and check-*.py); CHECK=
 test: ## Run the offline tests and every repository check (no cluster needed; the repo maintainer runs this on each PR)
 	bash scripts/check-all.sh
 	python3 -I -m unittest discover -s scripts/tests -p 'test_*.py'
-	python3 -I -m unittest discover -s deploy/litellm/tests -p 'test_*.py'
 	python3 -I -m unittest discover -s deploy/openviking/claude-gate/tests -p 'test_*.py'
 	python3 -I -m unittest discover -s deploy/realm/tests -p 'test_*.py'
 	python3 -I -m unittest discover -s deploy/hermes-next/tests -p 'test_*.py'

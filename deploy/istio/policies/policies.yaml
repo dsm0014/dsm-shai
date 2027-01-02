@@ -1,70 +1,7 @@
 # Identity-based authorization for the mesh (spec 08 part B). Principals are ServiceAccount identities.
 # Each namespace has a deny-all baseline (ALLOW with empty spec); each workload gets explicit ALLOW rules.
 # Ports are L4. Path rules need a waypoint and are not used here.
-
-# ---- ollama: only LiteLLM calls it (spec 02 / 09)
-apiVersion: security.istio.io/v1
-kind: AuthorizationPolicy
-metadata: {name: deny-all, namespace: ollama}
-spec: {}
----
-apiVersion: security.istio.io/v1
-kind: AuthorizationPolicy
-metadata: {name: ollama-from-litellm, namespace: ollama}
-spec:
-  selector:
-    matchLabels: {app.kubernetes.io/name: ollama}
-  action: ALLOW
-  rules:
-    - from:
-        - source:
-            principals:
-              - "cluster.local/ns/litellm/sa/default"
-              - "cluster.local/ns/ollama/sa/default"    # the ollama-embed-pin CronJob (same namespace)
-              - "cluster.local/ns/monitoring/sa/gpu-exporter"  # GPU and Ollama metrics exporter (spec 06)
-      to:
-        - operation: {ports: ["11434"]}
----
-# ---- litellm: callers are OpenViking, Hermes and Prometheus; Postgres only from LiteLLM
-apiVersion: security.istio.io/v1
-kind: AuthorizationPolicy
-metadata: {name: deny-all, namespace: litellm}
-spec: {}
----
-apiVersion: security.istio.io/v1
-kind: AuthorizationPolicy
-metadata: {name: litellm-gateway, namespace: litellm}
-spec:
-  selector:
-    matchLabels: {app.kubernetes.io/name: litellm}
-  action: ALLOW
-  rules:
-    - from:
-        - source:
-            principals:
-              - "cluster.local/ns/openviking/sa/default"
-              - "cluster.local/ns/hermes/sa/hermes"
-              - "cluster.local/ns/hermes/sa/hermes-next"  # Hermes 1.x, the private chat (spec 26)
-              - "cluster.local/ns/hermes/sa/hermes-tasks" # Hermes 1.x for delegated tasks (spec 26); not in the openviking rule below
-              - "cluster.local/ns/litellm/sa/litellm-key-reconcile"  # declarative key allowlists (deploy/litellm/key-reconcile)
-              - "cluster.local/ns/monitoring/sa/kube-prometheus-stack-prometheus"
-      to:
-        - operation: {ports: ["4000"]}
----
-apiVersion: security.istio.io/v1
-kind: AuthorizationPolicy
-metadata: {name: postgres-from-litellm, namespace: litellm}
-spec:
-  selector:
-    matchLabels: {app.kubernetes.io/name: litellm-postgres}
-  action: ALLOW
-  rules:
-    - from:
-        - source: {principals: ["cluster.local/ns/litellm/sa/default"]}
-      to:
-        - operation: {ports: ["5432"]}
----
-# ---- openviking: only Hermes, LiteLLM and the Claude Code relay call it
+# ---- openviking: only Hermes and the Claude Code relay call it
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
 metadata: {name: deny-all, namespace: openviking}
@@ -83,7 +20,6 @@ spec:
             principals:
               - "cluster.local/ns/hermes/sa/hermes"
               - "cluster.local/ns/hermes/sa/hermes-next"  # Hermes 1.x, the private chat (spec 26)
-              - "cluster.local/ns/litellm/sa/default"   # the LiteLLM MCP gateway (spec 09)
       to:
         - operation: {ports: ["1933"]}
 ---
@@ -121,20 +57,6 @@ spec:
         - source: {principals: ["cluster.local/ns/monitoring/sa/kube-prometheus-stack-prometheus"]}
       to:
         - operation: {ports: ["9101"]}
----
-# Spec 21: LiteLLM calls the Hermes API server (port 8642) for the model alias "hermes". Nothing else may.
-apiVersion: security.istio.io/v1
-kind: AuthorizationPolicy
-metadata: {name: hermes-api-from-litellm, namespace: hermes}
-spec:
-  selector:
-    matchLabels: {app.kubernetes.io/name: hermes}
-  action: ALLOW
-  rules:
-    - from:
-        - source: {principals: ["cluster.local/ns/litellm/sa/default"]}
-      to:
-        - operation: {ports: ["8642"]}
 ---
 # ---- monitoring: Prometheus scrapes its targets; nothing else is allowed in
 apiVersion: security.istio.io/v1

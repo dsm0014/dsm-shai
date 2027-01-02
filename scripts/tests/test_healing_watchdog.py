@@ -184,7 +184,7 @@ class Repairs(Base):
         self.assertIn("flux reconcile source git flux-system", text)
         self.assertIn("rollout restart deploy/chat", text)
         before = len(repairs.run.calls)
-        for fix in ("restart litellm/postgres", "restart hermes/hermes; id", "restart-unit dsm-shai-backup.service", "restart-unit ../x.service", "flux suspend x y", "delete hermes/x", "unload-model", "", "flux kustomization a b --x"):
+        for fix in ("restart openviking/postgres", "restart hermes/hermes; id", "restart-unit dsm-shai-backup.service", "restart-unit ../x.service", "flux suspend x y", "delete hermes/x", "unload-model", "", "flux kustomization a b --x"):
             self.assertFalse(repairs.perform(fix)[0], fix)
         self.assertEqual(len(repairs.run.calls), before)
 

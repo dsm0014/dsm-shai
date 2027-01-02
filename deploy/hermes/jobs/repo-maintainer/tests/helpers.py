@@ -24,7 +24,6 @@ OTHER_REPO = "acme/gadgets"
 LOGIN = "swarm-bot"
 TODAY = "2026-11-19"
 FAKE_TOKEN = "gh" + "p_" + "a" * 36
-FAKE_LITELLM_KEY = "fake-" + "hermes-key-for-maint-tests"
 
 TASK_A = "- [ ] [swarm] Fix the intro in `docs/a.md`"
 TASK_B = "- [ ] [swarm] Fix the outro in `docs/b.md`"
@@ -414,8 +413,7 @@ class MaintWorld:
              "MAINT_ALLOWED_REPOS": REPO, "SWARM_ALLOWED_REPOS": REPO,
              "SWARM_GITHUB_API": self.stub.url, "GITHUB_TOKEN": FAKE_TOKEN,
              "MAINT_CLONE_URL": self.remote.path, "SWARM_WORK": self.work_dir,
-             "SWARM_HAIKU_BIN": self.haiku_bin, "SWARM_LITELLM_URL": self.gateway.url + "/v1",
-             "LITELLM_HERMES_KEY": FAKE_LITELLM_KEY}
+             "SWARM_HAIKU_BIN": self.haiku_bin, "MODEL_URL": self.gateway.url + "/v1"}
         e.update(GIT_IDENTITY)  # the engine's git commits (needs-owner PR, revert PR) need an identity
         for k, v in over.items():
             if v is None:

@@ -2,7 +2,7 @@
 # tier-1 secrets) from the environment of cron scripts and refuses to pass them through (found 2026-11-20: the scheduled run got a
 # 401), so it could never reach GitHub from there. Here the token is in this pod's own environment and the agent's terminal never
 # sees it. The pod carries the hermes labels and ServiceAccount, so the same NetworkPolicy and mesh policy apply (egress to DNS,
-# LiteLLM, OpenViking and the proxy only). It shares the hermes-home PVC (single node, ReadWriteOnce is fine) for state and the
+# the model, OpenViking and the proxy only). It shares the hermes-home PVC (single node, ReadWriteOnce is fine) for state and the
 # kill switches (/opt/data/ESTOP, /opt/data/maintainer/disabled).
 apiVersion: batch/v1
 kind: CronJob
@@ -50,8 +50,6 @@ spec:
                 capabilities:
                   drop: ["ALL"]
               env:
-                - name: LITELLM_HERMES_KEY
-                  valueFrom: {secretKeyRef: {name: hermes-secrets, key: litellm-key}}
                 - name: OPENVIKING_KEY
                   valueFrom: {secretKeyRef: {name: hermes-secrets, key: openviking-key}}
                 - name: GITHUB_TOKEN

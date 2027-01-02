@@ -20,20 +20,21 @@ Markers: `[needs-owner]` = needs the cluster, a second device, a decision or the
 
 - [x] **Model trial (L, spec 25):** Qwen4 lost narrowly; llama.cpp replaces Ollama with the same model. Switched over 2027-01-01.
 - [x] **Back up the 1.x Hermes volumes (S):** `hermes-next-home` and `hermes-tasks-home` are in `scripts/backup.sh`. The restore drill reads every tag it finds, so it needed no change. Still to confirm: the first nightly run with them.
-- [ ] **Remove LiteLLM and Ollama (M, spec 28 steps 3 and 4):** nothing calls them any more. Delete the folders, keys, rules and dashboards; keep the volumes until 2027-01-31.
+- [x] **Remove LiteLLM and Ollama (M, spec 28 steps 3 and 4):** done 2027-01-01. Cancelling a Hermes task now stops the model. The volumes stay until 2027-01-31.
+- [ ] **Delete the unused LiteLLM keys (S):** `litellm-key` in the Secrets of `hermes`, `hermes-tasks` and `openviking`, and the whole `hermes-next` Secret. Nothing reads them.
+- [ ] **Smaller image for the GPU exporter and the backup helper (S):** both still use the LiteLLM image, only for its Python, `sh` and `tar`.
 - [ ] **Remove Istio (L, spec 28 step 5):** the mesh off first, tested with `scripts/network-matrix.py`, then the uninstall. Last and alone.
 - [ ] **Memory part of the full test (S, spec 27):** `memory_round_trip()` in `scripts/healing/fulltest.py` asks an instance without memory. Tell the fact to the live Hermes, then set `FULLTEST_MEMORY=on`.
 - [ ] **Automatic repairs (XS, spec 27):** set `HEAL_MODE=auto` after a clean week in report-only mode.
 - [ ] **Improvement loop (L, spec 29):** not written yet.
-- [ ] [needs-owner] **Kept data (XS, from 2027-01-31):** decide whether `open-webui-data`, and the volumes of LiteLLM and Ollama if they are gone by then, can be deleted.
+- [ ] [needs-owner] **Kept data (XS, from 2027-01-31):** decide whether `open-webui-data`, and the volumes of LiteLLM and Ollama, can be deleted.
 
 ## 0. Hermes jobs (specs 11, 12, 16)
 
-- [ ] [needs-owner] **Remove the Ministral tool-call hook (S):** once Qwen 3.8 has run for a while without a rollback, delete `deploy/litellm/ministral_tools.py`, its config lines, mount and tests, and test Hermes with `streaming` on.
 - [~] **Spec 16 (repo maintainer):** only observes in this repository and merges in the other three. Open: the `[needs-owner]` path live, and branch protection on `main` of `etsy-fishing-shop`.
 - [ ] [needs-owner] **Nightly cron (S):** Hermes cron scripts cannot get `GITHUB_TOKEN` (stripped by design), so the nightly specter entry would fail with a 401 when resumed. Move it to a CronJob like the maintainer (see `deploy/hermes/maintainer-cronjob.yaml`).
 - [ ] [needs-owner] **Two dead cron entries (XS):** the live Hermes still lists `swarm-example` and `swarm-repo-work`, both paused. Their scripts are gone. Remove them with `hermes cron remove <id>` in the pod, or leave them paused.
-- [ ] [needs-owner] **Close spec 12 (S, needs you):** the console check is confirmed (owner, 2026-11-19). Remaining: one `vision` request through LiteLLM with the `openviking` key, which may use that model. Then set spec 12 DONE.
+- [ ] [needs-owner] **Close spec 12 (S, needs you):** the console check is confirmed (owner, 2026-11-19). The last open check, a `vision` request through LiteLLM, fell away when LiteLLM was removed. Say so if the spec may be set to DONE.
 
 ## 0b. Spec 15: Discord
 

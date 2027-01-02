@@ -20,7 +20,7 @@ A private AI server on one PC: k3s in WSL2, one NVIDIA RTX 4080, and everything 
 
 Hermes and everything in the cluster use local models, with one exception: the Haiku wrapper (spec 12). No Anthropic API key is used anywhere.
 
-Open WebUI, the swarm and two small helper services were removed on 2027-01-01. Nothing uses LiteLLM and Ollama any more; they go next, then Istio ([spec 28](./specs/28-remove-old-parts.md)).
+Open WebUI, the swarm, LiteLLM, Ollama and two small helper services were removed on 2027-01-01. Istio is planned to go next ([spec 28](./specs/28-remove-old-parts.md)).
 
 ## Use it
 

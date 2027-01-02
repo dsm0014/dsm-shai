@@ -13,9 +13,8 @@ spec:
   retryInterval: 2m0s
   dependsOn:
     - name: istio
-    - name: litellm
     - name: openviking
-    - name: inference
+    - name: llamacpp
   sourceRef:
     kind: GitRepository
     name: flux-system

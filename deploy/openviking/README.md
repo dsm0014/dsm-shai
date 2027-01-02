@@ -14,19 +14,19 @@ The upstream project publishes this image, so the repo does not build one (spec 
 
 - `embedding.dense`: provider `openai` at `http://embed.llamacpp.svc:8080/v1`, model `embed`, dimension 768. Keep these three: OpenViking records them with the stored vectors. `embedding.max_input_tokens` is 1024, so that a long text is cut before the model's own limit (`deploy/llamacpp/README.md`).
 - `vlm`, the model that turns sessions into memories: the same endpoint, alias `chat` since 2026-11-25, `max_retries: 10`, one at a time. The reasons are under "Memory extraction" below.
-- `server.root_api_key` and the LiteLLM key come from `${...}` placeholders, filled from the SOPS Secret `openviking-secrets`.
+- `server.root_api_key` comes from `${...}` placeholders, filled from the SOPS Secret `openviking-secrets`.
 
-No cloud provider appears anywhere in the config. Since 2027-01-01 it calls llama.cpp directly; what this file says about LiteLLM's keys and limits below is from before.
+No cloud provider appears anywhere in the config. Since 2027-01-01 it calls llama.cpp directly; what this file says below about LiteLLM's keys, limits and errors is history.
 
 ## Secrets (SOPS, `deploy/secrets/openviking.sops.yaml`)
 
 | Key | Use |
 |---|---|
-| `litellm-key` | The old LiteLLM key; llama.cpp ignores it. In LiteLLM: virtual key `openviking`, allowlist must include `embed` (embeddings) and `chat` (memory extraction, `ov.conf` `vlm.model`), budget 20, 120 rpm |
+| `litellm-key` | left from LiteLLM; not used |
 | `root-api-key` | OpenViking root key. Required because the server binds `0.0.0.0`. Root keys cannot reach tenant data APIs in `api_key` mode. |
 | `verify-user-key` | User key of the verification account `verify` (verification only; revoke when no longer needed) |
 
-Rotate a LiteLLM key with `/key/generate`, then re-encrypt the Secret through `sops --encrypt` from stdin. Never write the plaintext to disk.
+Encrypt a new value through `sops --encrypt` from stdin. Never write the plaintext to disk.
 
 ## Storage
 
@@ -36,14 +36,13 @@ PVC `openviking-data` (10Gi, `local-path`, on the WSL ext4 volume) mounted at `/
 
 Runs as UID 1000 with `runAsNonRoot`, `RuntimeDefault` seccomp, no privilege escalation, all capabilities dropped, no ServiceAccount token. The upstream image has no `USER` directive, and the service starts without root.
 
-Callers are limited to `hermes`, `hermes-next`, LiteLLM and the Claude Code relay, by the mesh policies and by `deploy/network`. `hermes-tasks` is refused on purpose. Not applied: a read-only root filesystem, because the app writes to its own tree.
+Callers are limited to `hermes`, `hermes-next` and the Claude Code relay, by the mesh policies and by `deploy/network`. `hermes-tasks` is refused on purpose. Not applied: a read-only root filesystem, because the app writes to its own tree.
 
 ## Verification (done)
 
 - `/health` and `/ready` return 200. Startup logs show MCP endpoint ready with 27 tools.
 - Write a memory with a marker through `POST /api/v1/content/write` (`wait: true`), then find it with `POST /api/v1/search/find`. Result: hit contains the marker.
 - `kubectl -n openviking rollout restart deployment/openviking`, then the same search: marker still retrievable.
-- LiteLLM metrics attribute `embed` and `chat` requests to key alias `openviking`.
 
 Repeat with: write through the verify key, then `search/find` (root keys are rejected with 403 by design).
 
@@ -68,7 +67,7 @@ curl -s -H "X-API-Key: $ROOT" -H 'Content-Type: application/json' \
 
 Why sessions were not recorded: every archived Hermes session goes through a memory-extraction step that calls the `vlm` model. That model was the `vision` alias (`qwen2.5vl:3b`, a small vision model) with no retries. 60 sessions failed between 2026-11-19 and 2026-11-21 (41 empty responses and 19 responses that could not be parsed after four attempts each). OpenViking marks each failure with a `.failed.json` next to the session and does not retry it.
 
-- **Model:** `ov.conf` `vlm.model` is now `chat` (LiteLLM alias for Qwen 3.8 27B since 2026-12-31; 35 to 161 s per note). Extraction shares the GPU with chat, and chat allows two parallel requests, so extraction may queue behind a chat request. That is expected: extraction is background work.
+- **Model:** `ov.conf` `vlm.model` is now `chat` (Qwen 3.8 27B; about 32 s per note). Extraction shares the GPU with chat, one request at a time, so it may queue behind a chat request. That is expected: extraction is background work.
 - **Watch:** `extraction-watch-cronjob.yaml` runs every six hours in the `openviking` namespace. It mounts the data volume read-only, counts `.failed.json` files from the last 24 hours, and exits non-zero when there are any, so the Job shows as failed. Read the result with `kubectl -n openviking get jobs` and `kubectl -n openviking logs job/<name>`. It runs on the node that holds `openviking-data` (local-path, ReadWriteOnce). The pod shows `Error` on every run that finds a failure; that is the signal, not a bug in the job. Fix the cause below rather than the job.
 
 ### Failure causes seen on 2026-12-09 and 2026-12-10

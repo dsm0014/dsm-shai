@@ -1,6 +1,28 @@
-# Chat model decisions before Qwen 3.8 (November 2026)
+# Chat model decisions (November 2026 to January 2027)
 
-**History.** None of these models is in use. The current one is described in [`deploy/ollama/README.md`](../../deploy/ollama/README.md). Moved here unchanged on 2027-01-01.
+**History.** The sections were moved here unchanged on 2027-01-01. The model in use is still Qwen 3.8 27B, now on llama.cpp: [`deploy/llamacpp/README.md`](../../deploy/llamacpp/README.md) and [spec 25](../../specs/25-model-trial.md). The figures below were measured on Ollama, which is removed.
+
+## Decision: Qwen 3.8 27B (2026-12-31)
+
+**The chat model is now Qwen 3.8 27B** (`hf.co/unsloth/Qwen3.8-27B-GGUF:UD-IQ3_XXS`). Same card and `q4_0` KV cache. Everything in this section was measured at a context of 65536.
+
+| Test | `ministral-3:14b` | Qwen 3.8, thinking on | Qwen 3.8, thinking off |
+|---|---|---|---|
+| Hermes first tool choice, original 40 requests | 39 | 38 | not run |
+| Hermes first tool choice, 40 requests in natural wording | 17 | 40 | not run |
+| Swarm replay: 26 steps from merged PRs, usable on the first try | 24 | 21 (16 within the 8000-token and 180 s limits) | 24 (26 passed the old checks, but 2 held the file twice) |
+| Swarm step, median / longest | 15 s / 61 s | 154 s / 348 s | 29 s / 160 s |
+| OpenViking extraction, 11 test notes: notes with every checked fact stored | 8 | 11 | 6 |
+| OpenViking extraction per note | 1 to 30 s | 35 to 161 s | 2 to 27 s |
+| Speed | about 63 tokens/s | about 46 tokens/s | about 46 tokens/s |
+| Peak GPU memory (of 16376 MiB) | 13673 MiB | 14829 MiB | not measured |
+
+- **Thinking is set per consumer:** on for Hermes (`medium`) and OpenViking (it sends nothing, and the model thinks by default), off for the swarm, which is gone since (`none`). With thinking on, the model used all 16000 test tokens thinking on 5 swarm steps (4 check scripts and `pure/decor.js`) and returned nothing.
+- **Doubled files:** with thinking off, 2 of 26 swarm replies held the file twice. The same two steps were clean on 8 of 8 repeats, so the `file_block` verifier now rejects such a reply and the normal retry handles it.
+- **Cost:** one generation runs at a time, so a Hermes message can wait behind a memory extraction, which now takes about a minute instead of seconds. The first request after 10 idle minutes also waits 60 to 85 s for the model to load.
+- **Limits of the evidence:** each step and note was run once per setup, the test notes were invented, and long multi-step Hermes tasks were not compared.
+- **The tag is not a digest:** Hugging Face can replace the file behind it. Ollama only re-downloads it when the preload Job runs again.
+- **Rollback:** revert the pull request. `ministral-3:14b` stays on the volume.
 
 ## Decision: Ministral 3 14B (2026-11-20)
 

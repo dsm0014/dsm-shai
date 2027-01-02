@@ -1,4 +1,4 @@
-"""Replay a captured Hermes request (its real system prompt and tool list) against an Ollama model and score it.
+"""Replay a captured Hermes request (its real system prompt and tool list) against the chat model and score it.
 
 Why: the model gets the same ~14k-token agent prompt Hermes sends, and each case checks one behaviour that agent
 work depends on: answer in prose when no tool is needed, call a real tool with valid arguments when one is, and
@@ -7,7 +7,7 @@ continue a multi-step task instead of declaring it done. Results (2026-11-16) ar
 Setup (nothing in the cluster changes):
   1. Capture a request: run scripts/hermes-capture-proxy.py in the Hermes pod, point a throwaway HERMES_HOME
      config at it, run one `hermes -z "..."` and copy /tmp/cap/N.req.json out (see docs/history/hermes-tool-use.md).
-  2. kubectl -n ollama port-forward svc/ollama 11434:11434
+  2. kubectl -n llamacpp port-forward svc/chat 18080:8080
   3. python3 -I scripts/bench-hermes-tools.py MODEL LABEL --base N.req.json [--n 5] [--effort none]
 """
 import json, sys, re, time, urllib.request, argparse, collections
@@ -16,7 +16,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("model"); ap.add_argument("label")
 ap.add_argument("--n", type=int, default=5)
 ap.add_argument("--temp", type=float, default=None)
-ap.add_argument("--url", default="http://127.0.0.1:11434/v1/chat/completions")
+ap.add_argument("--url", default="http://127.0.0.1:18080/v1/chat/completions")
 ap.add_argument("--effort", default=None)
 ap.add_argument("--ntools", type=int, default=0, help="keep only the K most relevant tools (0=all 29)")
 ap.add_argument("--base", required=True, help="captured Hermes request (a chat/completions body with messages and tools)")

@@ -2,14 +2,14 @@
 
   kubectl -n hermes exec -i deploy/hermes -c hermes -- sh -c 'cat > /tmp/cap.py' < scripts/hermes-capture-proxy.py
   kubectl -n hermes exec deploy/hermes -c hermes -- sh -c 'mkdir -p /tmp/hh && cp /opt/data/config.yaml /tmp/hh/ &&
-    sed -i "s#http://litellm.litellm.svc:4000/v1#http://127.0.0.1:9999/v1#" /tmp/hh/config.yaml &&
+    sed -i "s#http://chat.llamacpp.svc:8080/v1#http://127.0.0.1:9999/v1#" /tmp/hh/config.yaml &&
     (nohup /opt/hermes/.venv/bin/python3 /tmp/cap.py >/tmp/cap.log 2>&1 &) && sleep 2 &&
     HERMES_HOME=/tmp/hh hermes -z "your prompt"'
 
 Temporary: the files live in /tmp of the pod and vanish with it. Request bodies contain prompts, so do not commit them.
 """
 import http.server, http.client, json, os, sys, threading
-UP = ("litellm.litellm.svc", 4000)
+UP = ("chat.llamacpp.svc", 8080)
 OUT = "/tmp/cap"
 os.makedirs(OUT, exist_ok=True)
 n = [0]

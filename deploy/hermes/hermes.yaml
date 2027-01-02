@@ -48,7 +48,7 @@ spec:
           command: ["/bin/sh", "-c", "chown 10000:10000 /opt/data && chmod 0750 /opt/data && cp /config/config.yaml /opt/data/config.yaml && chown 10000:10000 /opt/data/config.yaml && cp /config/SOUL.md /opt/data/SOUL.md && chown 10000:10000 /opt/data/SOUL.md && mkdir -p /opt/data/skills/custom && find /opt/data/skills/custom -mindepth 1 -maxdepth 1 \\( -name '..*' -o -type l \\) -exec rm -rf {} + && cp -rL /skills/* /opt/data/skills/custom/ && chown -R 10000:10000 /opt/data/skills/custom && { [ -z \"$API_SERVER_KEY\" ] || [ ! -f /opt/data/.env ] || sed -i '/^API_SERVER_KEY=/d' /opt/data/.env; } && mkdir -p /opt/data/plugins && rm -rf /opt/data/plugins/openviking && cp -r /opt/openviking-plugin /opt/data/plugins/openviking && chown -R 10000:10000 /opt/data/plugins/openviking && echo seeded"]
           env:
             # Spec 21: the image wrote a random API_SERVER_KEY to /opt/data/.env on its first start, and .env overrides the
-            # container environment. Drop that line when the Secret provides the key, so that LiteLLM and Hermes agree.
+            # container environment. Drop that line when the Secret provides the key, so that scripts/healing/pause.py and Hermes agree.
             - name: API_SERVER_KEY
               valueFrom:
                 secretKeyRef:
@@ -78,19 +78,13 @@ spec:
           # Skip the s6 /init (root PID 1). The init container has already set ownership and seeded config.
           command: ["/opt/hermes/docker/main-wrapper.sh"]
           args: ["gateway", "run"]             # headless: long-lived foreground gateway (recommended for containers)
-          ports:
-            - {name: api, containerPort: 8642}  # spec 21
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true       # tested 2026-11-16: only /tmp, /opt/data and /workspace are written
             capabilities:
               drop: ["ALL"]
           env:
-            - name: LITELLM_HERMES_KEY          # read via model.key_env in config.yaml
-              valueFrom:
-                secretKeyRef:
-                  name: hermes-secrets
-                  key: litellm-key
+            - {name: MODEL_KEY, value: "unused"}  # model.key_env in config.yaml must name something; llama.cpp asks for no key
             - name: OPENVIKING_KEY              # ${OPENVIKING_KEY} in mcp_servers headers (config.yaml)
               valueFrom:
                 secretKeyRef:
@@ -103,7 +97,7 @@ spec:
                 secretKeyRef:
                   name: hermes-secrets
                   key: openviking-key
-            # Spec 21: OpenAI-compatible API server on 8642, called only by LiteLLM (mesh policy hermes-api-from-litellm). It starts
+            # OpenAI-compatible API server, inside the pod only: /pause stops running work with it (scripts/healing/pause.py). It starts
             # only when the key is present, so a missing Secret leaves the gateway as it was.
             - name: API_SERVER_KEY
               valueFrom:
@@ -111,7 +105,7 @@ spec:
                   name: hermes-api
                   key: api-key
                   optional: true
-            - {name: API_SERVER_HOST, value: "0.0.0.0"}
+            - {name: API_SERVER_HOST, value: "127.0.0.1"}
             - {name: API_SERVER_PORT, value: "8642"}
             - {name: API_SERVER_MODEL_NAME, value: "hermes"}
             - name: GITHUB_TOKEN                # spec 11: optional, so the pod starts without it; the job fails closed
@@ -140,7 +134,7 @@ spec:
             - name: NIGHTLY_HTTPS_PROXY         # kept for the job wrapper, which exports HTTPS_PROXY from it
               value: "http://squid.egress-proxy.svc:3128"
             # The whole pod, interactive Hermes and its tools included, reaches the internet only through the egress proxy
-            # (its five GitHub hosts; everything else is refused). Cluster-internal hosts (LiteLLM, OpenViking) stay direct.
+            # (its five GitHub hosts; everything else is refused). Cluster-internal hosts (the model, OpenViking) stay direct.
             - name: HTTPS_PROXY
               value: "http://squid.egress-proxy.svc:3128"
             - name: https_proxy

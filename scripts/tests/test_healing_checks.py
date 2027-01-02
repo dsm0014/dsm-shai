@@ -30,13 +30,13 @@ class Workloads(unittest.TestCase):
         self.assertEqual(found(checks.check_workloads(items)), [("service:hermes/hermes", "broken", "restart hermes/hermes")])
 
     def test_key_survives_a_new_pod_name(self):
-        a = checks.check_workloads([deployment("litellm", "litellm", ready=0), pod("litellm-abc-1", "litellm", waiting="CrashLoopBackOff")])
-        b = checks.check_workloads([deployment("litellm", "litellm", ready=0), pod("litellm-def-2", "litellm", ready=False)])
+        a = checks.check_workloads([deployment("openviking", "openviking", ready=0), pod("openviking-abc-1", "openviking", waiting="CrashLoopBackOff")])
+        b = checks.check_workloads([deployment("openviking", "openviking", ready=0), pod("openviking-def-2", "openviking", ready=False)])
         self.assertEqual(a[0]["key"], b[0]["key"])
 
     def test_no_restart_when_it_cannot_help_or_is_not_allowed(self):
         for item, ns, reason in ((deployment("hermes", ready=0), "hermes", "ImagePullBackOff"), (deployment("istiod", "istio-system", ready=0), "istio-system", "CrashLoopBackOff"),
-                                 (deployment("postgres", "litellm", ready=0, kind="StatefulSet"), "litellm", "CrashLoopBackOff")):
+                                 (deployment("postgres", "openviking", ready=0, kind="StatefulSet"), "openviking", "CrashLoopBackOff")):
             name = item["metadata"]["name"]
             p = pod(name + "-abc-1", ns, waiting=reason, owner=("ReplicaSet", None) if item["kind"] == "Deployment" else ("StatefulSet", name))
             self.assertEqual(found(checks.check_workloads([item, p]))[0][1:], ("broken", None))
@@ -102,11 +102,11 @@ class GpuOff(unittest.TestCase):
 
 class Mesh(unittest.TestCase):
     def setUp(self):
-        self.pods = [pod("a-1-1", "litellm", uid="A"), pod("b-1-1", "litellm", uid="B"), pod("host-1-1", "litellm", uid="H", hostNetwork=True),
+        self.pods = [pod("a-1-1", "openviking", uid="A"), pod("b-1-1", "openviking", uid="B"), pod("host-1-1", "openviking", uid="H", hostNetwork=True),
                      pod("other-1-1", "kube-system", uid="O")]
 
     def names(self, dump):
-        return [p["metadata"]["name"] for p in mesh.gaps(self.pods, {"litellm"}, {"n1": dump}, NOW)]
+        return [p["metadata"]["name"] for p in mesh.gaps(self.pods, {"openviking"}, {"n1": dump}, NOW)]
 
     def test_enrolment_comes_from_ztunnel_itself(self):
         self.assertEqual(self.names({"workloadState": {"A": {"state": "Up"}, "B": {"state": "Up"}}}), [])

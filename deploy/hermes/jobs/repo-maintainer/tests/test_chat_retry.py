@@ -1,5 +1,5 @@
-"""call_chat retries transient LiteLLM failures: 3 attempts, 5 s sleep after each failed attempt. Key and permission errors fail at once."""
-import io, os, unittest, urllib.error
+"""call_chat retries transient failures of the model server: 3 attempts, 5 s sleep after each failed attempt. Errors that waiting cannot fix fail at once."""
+import io, unittest, urllib.error
 from unittest import mock
 
 from helpers import maint
@@ -23,8 +23,6 @@ class Response(io.BytesIO):
 
 class ChatRetry(unittest.TestCase):
     def setUp(self):
-        self.env = mock.patch.dict(os.environ, {"LITELLM_HERMES_KEY": "k"})
-        self.env.start()
         self.sleep = mock.patch.object(workers.time, "sleep").start()
         self.addCleanup(mock.patch.stopall)
 

@@ -14,7 +14,6 @@ All of these are user services or timers, except the gateway forwarder. `systemc
 | `dsm-shai-canary.service` | always on | Scheduled jobs (fire drill) |
 | `tailscaled.service` | always on | Tailscale |
 | `gateway-forward.service` (system) | always on | Gateway loopback forwarder |
-| `ollama-forward.socket` | always on | not in this repository: it forwards 127.0.0.1:11434 to Ollama for a program that was removed on 2027-01-01. Ollama is off, so it leads nowhere; it goes with Ollama (spec 28 step 4). |
 
 # Backup schedule (systemd user timer)
 
