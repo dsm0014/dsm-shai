@@ -12,7 +12,7 @@ spec:
   timeout: 15m0s
   retryInterval: 2m0s
   dependsOn:
-    - name: istio
+    - name: monitoring
   sourceRef:
     kind: GitRepository
     name: flux-system

@@ -1,6 +1,5 @@
 # hermes-next network limits (spec 26). Out: DNS, the chat model, OpenViking and its own Squid listener, nothing else. In: nothing.
-# Tighter than the live Hermes: no research listener, no Anthropic, no Discord, and port 15008 (the mesh tunnel that carries this traffic)
-# is limited to the same three namespaces instead of every address. kubectl port-forward and exec do not pass through here.
+# Tighter than the live Hermes: no research listener, no Anthropic, no Discord. kubectl port-forward and exec do not pass through here.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -28,7 +27,6 @@ spec:
             matchLabels: {app.kubernetes.io/name: chat}
       ports:
         - {protocol: TCP, port: 8080}
-        - {protocol: TCP, port: 15008}
     - to:
         - namespaceSelector:
             matchLabels: {kubernetes.io/metadata.name: openviking}
@@ -36,7 +34,6 @@ spec:
             matchLabels: {app.kubernetes.io/name: openviking}
       ports:
         - {protocol: TCP, port: 1933}
-        - {protocol: TCP, port: 15008}
     - to:
         - namespaceSelector:
             matchLabels: {kubernetes.io/metadata.name: egress-proxy}
@@ -44,7 +41,6 @@ spec:
             matchLabels: {app.kubernetes.io/name: squid}
       ports:
         - {protocol: TCP, port: 3130}
-        - {protocol: TCP, port: 15008}
 ---
 # hermes-tasks: the same without OpenViking. It may not reach any memory, the shared one included: that key is an admin key (spec 24).
 apiVersion: networking.k8s.io/v1
@@ -74,7 +70,6 @@ spec:
             matchLabels: {app.kubernetes.io/name: chat}
       ports:
         - {protocol: TCP, port: 8080}
-        - {protocol: TCP, port: 15008}
     - to:
         - namespaceSelector:
             matchLabels: {kubernetes.io/metadata.name: egress-proxy}
@@ -82,4 +77,3 @@ spec:
             matchLabels: {app.kubernetes.io/name: squid}
       ports:
         - {protocol: TCP, port: 3130}
-        - {protocol: TCP, port: 15008}

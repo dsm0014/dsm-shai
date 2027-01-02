@@ -6,9 +6,9 @@ The realm (spec 17) is the read-mostly view of the automated work and its comman
 
 - Deployment `realm`, Service `realm` (port 8080), ServiceAccount `realm` (no RBAC, no token automount).
 - The Hermes data PVC `hermes-home`: read-only at `/opt/data`, and writable only at `/opt/realm-spool` (`subPath: realm`).
-- Ingress: Gateway `realm` for `realm.localhost` and the tailnet name (`*.ts.net`, through `tailscale serve`), with an AuthorizationPolicy that admits only the Istio ingress gateway. The NetworkPolicy `realm-callers` in `deploy/network` says the same.
+- Ingress: the router (`deploy/web`) serves `realm.localhost` and the tailnet name (`*.ts.net`, through `tailscale serve`). `realm-callers` in `deploy/network` admits only the router and Prometheus.
 - ServiceMonitor `realm` (`/api/metrics`, 30 s) with AuthorizationPolicy `realm-metrics-from-prometheus` (Prometheus principal, port 8080).
-- NetworkPolicy `realm-egress`: DNS, Prometheus on 9090 and the HBONE tunnel. Nothing else.
+- NetworkPolicy `realm-egress`: DNS and Prometheus on 9090. Nothing else.
 
 The realm server executes nothing. It writes command files to the spool and returns 202. The executor reads them, applies the allowlists and the fail-closed rules, and runs the same script as `make maint-run`. Since the swarm was removed (spec 28 step 2) its catalog holds no task, so the page has nothing to plan or run.
 

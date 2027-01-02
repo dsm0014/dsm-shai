@@ -1,6 +1,6 @@
 # Spec 08 — Istio Service Mesh
 
-**Status:** PARTIAL (ambient enrolment, identity policies, STRICT mTLS and rollback verified; hostname egress through the Squid proxy; see deploy/istio/README.md)
+**Status:** REMOVED (2027-01-02, spec 28 step 5; network policies in `deploy/network`, the router in `deploy/web` and Squid in `deploy/egress` do its work). The text is history; so is `docs/history/istio.md`.
 
 > **Egress, current state:** hostname egress control is a Squid forward proxy (`deploy/istio/egress/`), because `REGISTRY_ONLY` is not enforced by ambient ztunnel. Only the hermes pod may call it (AuthorizationPolicy `squid-from-hermes`, principal `cluster.local/ns/hermes/sa/hermes`, ports 3128 and 3129). Port 3128 allows GitHub, `api.anthropic.com` and Discord; port 3129 allows any public host for Haiku research (spec 15). Private, loopback and link-local destinations are denied on both. All other namespaces stay default-deny.
 

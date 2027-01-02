@@ -1,5 +1,5 @@
-# Spec 11: metrics of the nightly job. Scraped by Prometheus (ServiceMonitor hermes-nightly, mesh policy
-# hermes-metrics-from-prometheus). Three gauges, no secrets.
+# Spec 11: metrics of the nightly job. Scraped by Prometheus (ServiceMonitor hermes-nightly; allowed by
+# `hermes-callers` in deploy/network). Three gauges, no secrets.
 apiVersion: v1
 kind: Service
 metadata:

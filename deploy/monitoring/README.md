@@ -8,7 +8,6 @@ Monitoring (spec 06), namespace `monitoring`. Running, and applied by Flux (stag
 - **Disabled:** control-plane scrapes for etcd, controller-manager, scheduler and kube-proxy (k3s embeds them and does not expose them). Verified: no control-plane scrape pools in `/api/v1/targets`.
 - **Cross-namespace selection:** ServiceMonitors, PodMonitors and rules are picked up from every namespace.
 - **Prometheus:** retention **15d**, size limit **20GiB**, PVC 30Gi on `local-path` (WSL ext4). The size limit is below the PVC, so retention trims before the volume fills. Verified with `/api/v1/status/flags`. The spec's example was 8GB; 20GiB is kept because the PVC already exists at 30Gi.
-- **Operator pod** is outside the Istio mesh (`istio.io/dataplane-mode: none`). The kube-apiserver calls its admission webhook, which is not mesh traffic (see `deploy/istio/README.md`).
 
 ## GPU metrics on WSL2 (check result)
 
@@ -26,19 +25,18 @@ Agreement with the host `nvidia-smi`: memory 11012 MiB in both; temperature 40 C
 
 ## Exporter (`gpu-exporter/`)
 
-One Python exporter (`exporter.py`, stdlib only) in an image that only has to have `python3` (still the pinned LiteLLM one). It runs on the `nvidia` runtime with `NVIDIA_DRIVER_CAPABILITIES=utility` so `nvidia-smi` is injected. It also asks both llama.cpp servers for `/props`: `model_server_up` and `model_loaded`, per server. That call does not wake a sleeping model; `/slots` does, so nothing may poll it. Port 9400, ServiceMonitor every 30s. The exporter's identity is allowed on Ollama by the mesh policy.
+One Python exporter (`exporter.py`, stdlib only) in an image that only has to have `python3` (still the pinned LiteLLM one). It runs on the `nvidia` runtime with `NVIDIA_DRIVER_CAPABILITIES=utility` so `nvidia-smi` is injected. It also asks both llama.cpp servers for `/props`: `model_server_up` and `model_loaded`, per server. That call does not wake a sleeping model; `/slots` does, so nothing may poll it. Port 9400, ServiceMonitor every 30s. Both servers admit it in `deploy/llamacpp/networkpolicy.yaml`.
 
 Covered: GPU memory, utilization, temperature, power, and whether each model server is up and its model loaded. Not covered: per-process VRAM, and requests per model.
 
 ## Dashboards (`extras/dashboards/`, provisioned from ConfigMaps)
 
-Until 2027-01-01 every panel was empty, because the mesh refused Grafana's calls to Prometheus. Fixed with the policy `prometheus-from-grafana`; Prometheus had the data all along.
+Until 2027-01-01 every panel was empty, because Grafana's calls to Prometheus were refused. `prometheus-callers` in `deploy/network` allows them now.
 
 - **GPU and models:** VRAM used against total, utilization, temperature, power, model servers up and loaded.
 - **Workloads and node:** pod memory and CPU per namespace; node memory against the 24 GiB WSL cap; OOM kills; memory available %.
-- **Service mesh (`dsm-mesh`):** ztunnel TCP connections and bytes by destination namespace, istiod up, proxies connected to istiod, istiod xDS pushes per second by type, and for the ingress gateway: up, its xDS link to istiod, memory, and requests per second by response code. Three monitors in `deploy/istio/metrics/metrics.yaml` feed it: a ServiceMonitor for istiod (`:15014`), a PodMonitor for ztunnel (`:15020`) and a PodMonitor for the ingress gateway (Envoy, `:15090`). All three targets are up (verified 2026-11-26). The gateway's request-rate panel stays empty until HTTP traffic passes, because Envoy emits `istio_requests_total` only after the first request.
 
-Loaded by the Grafana dashboard sidecar (label `grafana_dashboard: "1"`), with no manual import. Verified: the sidecar wrote both files and Grafana reloaded (200). Every dashboard ConfigMap carries one file name (`mesh.json`, for example): the sidecar writes `/tmp/dashboards/<key>`, so a second ConfigMap with the same key, such as a leftover from a manual `kubectl apply`, shares that file and the same dashboard uid. Deleting the leftover removes the file for both. Annotate the managed ConfigMap afterwards to make the sidecar write it again (this happened on 2026-11-26 with a stale v1 of the mesh dashboard).
+Loaded by the Grafana dashboard sidecar (label `grafana_dashboard: "1"`), with no manual import. Verified: the sidecar wrote both files and Grafana reloaded (200). Every dashboard ConfigMap carries one file name (`gpu-models.json`, for example): the sidecar writes `/tmp/dashboards/<key>`, so a second ConfigMap with the same key, such as a leftover from a manual `kubectl apply`, shares that file and the same dashboard uid. Deleting the leftover removes the file for both. Annotate the managed ConfigMap afterwards to make the sidecar write it again (this happened on 2026-11-26 with a stale v1 of a dashboard).
 
 ## Alert rules (`extras/alerts.yaml`)
 
@@ -106,7 +104,7 @@ No GPU memory is used by the stack. The exporter only runs `nvidia-smi`.
 ## Exposure
 
 - Prometheus: ClusterIP only. No Ingress, no hostPort.
-- Grafana: `grafana.localhost` through the Istio ingress gateway (`extras/grafana-route.yaml`), with policies allowing only the ingress gateway and Prometheus on port 3000. Verified: the login page returns 200 through the gateway.
+- Grafana: `grafana.localhost` through the router (`deploy/web`); only the router and Prometheus may call port 3000. Verified: the login page returns 200.
 - **Not verified:** unreachable from another LAN host (needs a second device); a Windows browser test; the Grafana admin password is from the `grafana-admin` SOPS Secret (not the default).
 
 ## Change it

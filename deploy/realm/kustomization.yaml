@@ -4,5 +4,4 @@ namespace: hermes
 resources:
   - realm.yaml
   - networkpolicy.yaml
-  - istio.yaml
   - servicemonitor.yaml

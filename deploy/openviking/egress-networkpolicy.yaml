@@ -1,5 +1,5 @@
-# OpenViking: default-deny egress (spec 12 follow-up). It reaches cluster DNS, llama.cpp (8080: the chat and embedding models) and the
-# ambient HBONE tunnel (15008) only. The public internet is refused.
+# OpenViking: default-deny egress (spec 12 follow-up). It reaches cluster DNS, llama.cpp (8080: the chat and embedding models)
+# only. The public internet is refused.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -19,7 +19,3 @@ spec:
         - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: llamacpp}}
       ports:
         - {protocol: TCP, port: 8080}
-    - to:
-        - ipBlock: {cidr: 0.0.0.0/0}
-      ports:
-        - {protocol: TCP, port: 15008}

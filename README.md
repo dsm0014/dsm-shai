@@ -15,12 +15,12 @@ A private AI server on one PC: k3s in WSL2, one NVIDIA RTX 4080, and everything 
 | **Repo maintainer** | Every 15 minutes, checks automated pull requests. It merges good ones in three other repositories and only comments in this one. |
 | **Watchdog, audits, digest** | Look for faults, repair a short list of them (off until `HEAL_MODE=auto`), and report ([spec 27](./specs/27-healing-audits.md)). |
 | **Backups** | Nightly, encrypted, to the C: drive and to a private bucket ([spec 23](./specs/23-safety-net.md)). |
-| **Istio, Squid, network policies** | Who may call whom, and which internet hosts the agents can reach. |
+| **Squid, network policies** | Who may call whom, and which internet hosts the agents can reach. |
 | **Prometheus, Grafana, Alertmanager** | Metrics, dashboards and alerts. |
 
 Hermes and everything in the cluster use local models, with one exception: the Haiku wrapper (spec 12). No Anthropic API key is used anywhere.
 
-Open WebUI, the swarm, LiteLLM, Ollama and two small helper services were removed on 2027-01-01. Istio is planned to go next ([spec 28](./specs/28-remove-old-parts.md)).
+Open WebUI, the swarm, LiteLLM, Ollama and two small helper services were removed on 2027-01-01, and Istio on 2027-01-02 ([spec 28](./specs/28-remove-old-parts.md)).
 
 ## Use it
 

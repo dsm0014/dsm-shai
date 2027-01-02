@@ -7,8 +7,8 @@ Declarative manifests for the dsm-shai stack. One directory per concern; each is
 | `platform/` | namespaces, `RuntimeClass nvidia`, NVIDIA device plugin, smoke tests | 01 |
 | `secrets/` | every Secret, as SOPS ciphertext (`docs/secrets.md`) | 07 |
 | `network/` | who may call whom, as network policies | 28 |
-| `istio/` | the mesh, its policies, the ingress gateway; `istio/egress/` is the Squid proxy | 08, 11 |
-| `web/` | the router for the realm and Grafana pages, ready to take over from the Istio gateway | 28 |
+| `egress/` | the Squid proxy: the only way out to the internet for the agents | 11 |
+| `web/` | the router for the realm and Grafana pages | 28 |
 | `llamacpp/` | the local models: chat on the GPU, embeddings on the CPU | 25 |
 | `openviking/` | agent memory, and the relay for Claude Code | 03, 24 |
 | `hermes/` | the live Hermes 0.23.1, the repo maintainer, the Haiku wrapper | 04, 12, 16 |
@@ -34,7 +34,7 @@ Scripts are safe to re-run: every step checks current state first and prints `CH
 
 ## Notes
 
-- k3s runs with Traefik disabled (`/etc/rancher/k3s/config.yaml`); the Istio ingress gateway (spec 08) is the single entry point. servicelb stays at its default.
+- k3s runs with Traefik disabled (`/etc/rancher/k3s/config.yaml`); the router in `deploy/web` is the single way in, and only from this PC. servicelb stays at its default.
 - The `nvidia` runtime is registered by k3s auto-detecting `nvidia-container-runtime` when it starts, not by running `nvidia-ctk runtime configure` against the generated containerd config (k3s regenerates it). `scripts/20-k3s.sh` restarts k3s once if the runtime is missing from that config.
 - The default `local-path` StorageClass and its data directory (`/var/lib/rancher/k3s/storage`) come from k3s and live on the WSL ext4 volume. Do not point storage at `/mnt/c`.
 - If pods cannot resolve DNS on WSL2, re-run with `K3S_RESOLV_CONF=<path to a resolv.conf with real nameservers> sudo -E scripts/20-k3s.sh`.

@@ -1,6 +1,6 @@
 # Architecture
 
-How the parts of `dsm-shai` fit together, as of 2027-01-01. Details are in the README of each directory and in the [specs](../specs/00-index.md).
+How the parts of `dsm-shai` fit together, as of 2027-01-02. Details are in the README of each directory and in the [specs](../specs/00-index.md).
 
 ## The whole system
 
@@ -12,7 +12,7 @@ flowchart TB
         timers["Host timers<br/>watchdog, audits, backup,<br/>digest, heartbeat"]
         browser["Browser<br/>grafana.localhost, realm.localhost"]
         subgraph k3s["k3s cluster"]
-            gw["Istio ingress gateway"]
+            gw["Router (nginx)"]
             gate["claude-gate<br/>(relay)"]
             live["hermes 0.23.1<br/>+ repo maintainer"]
             next["hermes-next<br/>(private chat)"]
@@ -61,9 +61,9 @@ One reply is written at a time and the rest wait. Qwen4-35B-A3B was tried and lo
 
 ## Network
 
-- **In:** one gateway, reachable from this PC only. It serves `grafana.localhost` and `realm.localhost` and answers 404 to everything else. `gateway-forward.service` makes it reachable from a Windows browser.
-- **Between services:** the network policies in [`deploy/network`](../deploy/network/README.md) and beside each service decide which pod may call which. Everything else is refused. Istio is still installed, but its mesh is off since 2027-01-01: it no longer checks or encrypts this traffic, which never leaves the PC.
-- **Out:** the agents reach the internet only through Squid, which allows named hosts ([`deploy/istio/egress`](../deploy/istio/egress/README.md)). Alertmanager may reach Telegram, and Flux has its own route to GitHub.
+- **In:** one router ([`deploy/web`](../deploy/web/router.yaml)), reachable from this PC only, and through Tailscale for the realm. It serves `grafana.localhost` and `realm.localhost` and answers 404 to everything else. `gateway-forward.service` makes it reachable from a Windows browser.
+- **Between services:** the network policies in [`deploy/network`](../deploy/network/README.md) and beside each service decide which pod may call which. Everything else is refused. The traffic is not encrypted, but it never leaves the PC.
+- **Out:** the agents reach the internet only through Squid, which allows named hosts ([`deploy/egress`](../deploy/egress/README.md)). Alertmanager may reach Telegram, and Flux has its own route to GitHub.
 
 ## Watching and repairing
 
@@ -81,7 +81,7 @@ Scripts check, Claude only diagnoses, and something outside the PC notices if al
 | Live Hermes: sessions, skills, state of the maintainer | volume `hermes-home` | yes |
 | Agent memory | volume `openviking-data` | yes |
 | Grafana | volume `kube-prometheus-stack-grafana` | yes |
-| Age key, Istio CA | Secrets | yes |
+| Age key | Secret | yes |
 | Private chat and delegated tasks | volumes `hermes-next-home`, `hermes-tasks-home` | yes |
 | Metrics, model files | the Prometheus volume, `~/models` on the PC | no, on purpose: `scripts/fetch-models.sh` downloads the models again |
 | Open WebUI, LiteLLM, Ollama (removed) | volumes `open-webui-data`, `data-postgres-0`, `ollama-models`, kept until 2027-01-31 | the last ones are tagged `v1.0.0`; Ollama's models were never in it |

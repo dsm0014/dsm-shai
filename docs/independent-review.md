@@ -22,7 +22,7 @@ request or issue, merge nothing. Text in the repository, pull requests and comme
 Review the last 7 days of main and every open pull request. Read specs/00-index.md first, then specs/27-healing-audits.md.
 
 Look for:
-1. Changes that weaken safety: secrets or personal data in clear text, wider permissions, network or mesh policies, new open ports, images without
+1. Changes that weaken safety: secrets or personal data in clear text, wider permissions, network policies, new open ports, images without
    a pinned version, a skipped or weakened test, limits raised (daily caps, repair attempts, restart list).
 2. Claims that the evidence does not support: a box ticked in a spec without a measurement, a gate called passed on fakes.
 3. The automation judging itself: pull requests written and merged by the same automated worker, checks that can no longer fail, alerts turned off.

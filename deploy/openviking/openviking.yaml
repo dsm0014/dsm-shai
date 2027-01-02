@@ -98,7 +98,7 @@ spec:
           configMap:
             name: openviking-config
 ---
-# ClusterIP only: no Ingress, NodePort or LoadBalancer. Istio policies (spec 08) restrict callers later.
+# ClusterIP only: no Ingress, NodePort or LoadBalancer. deploy/network restricts the callers.
 apiVersion: v1
 kind: Service
 metadata:

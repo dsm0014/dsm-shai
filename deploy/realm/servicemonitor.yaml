@@ -1,5 +1,5 @@
 # Spec 16: Prometheus scrapes the realm's own metrics (realm_up, realm_executor_alive, realm_commands_total, ...). The route is
-# unauthenticated and label-safe. Mesh rule: realm-metrics-from-prometheus (istio.yaml).
+# unauthenticated and label-safe. Allowed by `realm-callers` in deploy/network.
 apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
 metadata:
