@@ -1,6 +1,6 @@
 # Spec 05 — Web UI Ingress
 
-**Status:** PARTIAL (deployed, ingress login and chat verified; mesh deny/egress checks and the LAN and Windows checks pending; see deploy/open-webui/README.md)
+**Status:** REMOVED (was PARTIAL)
 
 > **Removed 2027-01-01** ([spec 28](./28-remove-old-parts.md)). Open WebUI no longer runs; this spec is kept as history.
 

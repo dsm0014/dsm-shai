@@ -1,6 +1,6 @@
 # deploy/monitoring
 
-Monitoring (spec 06), namespace `monitoring`. Status: **running and verified** (GPU, Ollama, alerts, fire tests, Grafana through the host-local ingress). Two items need the branch merged to `main` before Flux owns them (see the end).
+Monitoring (spec 06), namespace `monitoring`. Running, and applied by Flux (stages `monitoring`, `monitoring-extras`, `gpu-exporter`). **Alerts reach nobody yet:** the Telegram bot is not set up, so `AlertmanagerFailedToSendAlerts` fires (see "Alert delivery").
 
 ## Chart and pins
 
@@ -32,8 +32,10 @@ Covered: GPU memory, utilization, temperature, power, and the loaded-model VRAM 
 
 ## Dashboards (`extras/dashboards/`, provisioned from ConfigMaps)
 
+Until 2027-01-01 every panel was empty, because the mesh refused Grafana's calls to Prometheus. Fixed with the policy `prometheus-from-grafana`; Prometheus had the data all along.
+
 - **GPU and Ollama:** VRAM used against total, utilization, temperature, power, loaded-model VRAM, LiteLLM requests per model.
-- **Workloads and node:** pod memory and CPU for `ollama`, `openviking`, `hermes`, `open-webui`; node memory against the 24 GiB WSL cap; OOM kills; memory available %.
+- **Workloads and node:** pod memory and CPU per namespace; node memory against the 24 GiB WSL cap; OOM kills; memory available %.
 - **Service mesh (`dsm-mesh`):** ztunnel TCP connections and bytes by destination namespace, istiod up, proxies connected to istiod, istiod xDS pushes per second by type, and for the ingress gateway: up, its xDS link to istiod, memory, and requests per second by response code. Three monitors in `deploy/istio/metrics/metrics.yaml` feed it: a ServiceMonitor for istiod (`:15014`), a PodMonitor for ztunnel (`:15020`) and a PodMonitor for the ingress gateway (Envoy, `:15090`). All three targets are up (verified 2026-11-26). The gateway's request-rate panel stays empty until HTTP traffic passes, because Envoy emits `istio_requests_total` only after the first request.
 
 Loaded by the Grafana dashboard sidecar (label `grafana_dashboard: "1"`), with no manual import. Verified: the sidecar wrote both files and Grafana reloaded (200). Every dashboard ConfigMap carries one file name (`mesh.json`, for example): the sidecar writes `/tmp/dashboards/<key>`, so a second ConfigMap with the same key, such as a leftover from a manual `kubectl apply`, shares that file and the same dashboard uid. Deleting the leftover removes the file for both. Annotate the managed ConfigMap afterwards to make the sidecar write it again (this happened on 2026-11-26 with a stale v1 of the mesh dashboard).
@@ -51,6 +53,8 @@ Loaded by the Grafana dashboard sidecar (label `grafana_dashboard: "1"`), with n
 | `PodCrashLooping` | restarts > 3 in 15m (stack namespaces) | none |
 | `CronJobFailing` (`extras/job-alerts.yaml`) | the newest failed run started after the last success | 15m |
 | `JobFailed` (`extras/job-alerts.yaml`) | a failed Job that no CronJob owns | 15m |
+| `MaintainerLastRunFailed`, `MaintainerStale` (`extras/maintainer-alerts.yaml`) | the repo maintainer failed, or has not succeeded for too long | see the file |
+| `NightlySpecterStale`, `NightlySpecterLastRunFailed`, `NightlySpecterRepeatedFailures` (`extras/nightly-alerts.yaml`) | the nightly job, once it is scheduled | see the file |
 
 The chart's `KubeJobFailed` is switched off. It fires for as long as a failed Job object exists, so it kept reporting CronJobs that had recovered days before.
 
@@ -60,7 +64,7 @@ Prometheus sends to Alertmanager, which sends straight to Telegram. Hermes and t
 
 - **Sent:** everything except `Watchdog` (always firing by design), `InfoInhibitor` and severity `info`. Alerts are grouped by name and namespace, repeated every 24 h, and a message follows when they clear.
 - **Credentials:** the optional Secret `alertmanager-telegram` (keys `bot-token`, `chat-id`). Without it Alertmanager is Ready but cannot deliver, and `AlertmanagerFailedToSendAlerts` fires in Prometheus. The owner adds it with `scripts/setup-telegram.sh`, which asks for the token, finds the chat id, encrypts both with SOPS and opens a pull request. No restart is needed after the merge.
-- **Network:** `alertmanager-networkpolicy.yaml` allows cluster DNS and port 443 on 149.154.160.0/20 (Telegram's block that holds `api.telegram.org`), nothing else. Inbound, the mesh lets only Prometheus connect.
+- **Network:** `alertmanager-networkpolicy.yaml` allows cluster DNS and port 443 on 149.154.160.0/20 (Telegram's block that holds `api.telegram.org`), nothing else. Inbound, only Prometheus may connect.
 
 Send a test alert through the whole cluster path. It arrives after about a minute, and the "resolved" message about 5 to 15 minutes later:
 
@@ -102,17 +106,9 @@ No GPU memory is used by the stack. The exporter only runs `nvidia-smi`.
 ## Exposure
 
 - Prometheus: ClusterIP only. No Ingress, no hostPort.
-- Grafana: `grafana.localhost` through the Istio ingress gateway (`extras/grafana-route.yaml`), with a policy allowing only the ingress gateway's identity on port 3000. Verified: the login page returns 200 through the gateway.
+- Grafana: `grafana.localhost` through the Istio ingress gateway (`extras/grafana-route.yaml`), with policies allowing only the ingress gateway and Prometheus on port 3000. Verified: the login page returns 200 through the gateway.
 - **Not verified:** unreachable from another LAN host (needs a second device); a Windows browser test; the Grafana admin password is from the `grafana-admin` SOPS Secret (not the default).
 
-## Deploy and teardown
+## Change it
 
-```sh
-kubectl apply -k deploy/monitoring/extras        # dashboards, alerts, Grafana route
-kubectl apply -k deploy/monitoring/gpu-exporter  # exporter
-# then open http://grafana.localhost (the gateway is a k3s ServiceLB LoadBalancer on port 80)
-```
-
-## Applied through Flux
-
-The HelmRelease changes (`prometheusOperator.podLabels`, `retention: 15d`) and the stages `gpu-exporter`, `monitoring-extras` and `mesh-policies` are on `main` and Flux owns them. All Flux stages report Ready.
+Edit the files and merge; Flux applies them. Then open `http://grafana.localhost`. The admin password is in the Secret `grafana-admin`.

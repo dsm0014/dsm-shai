@@ -63,7 +63,14 @@ Issue a new LiteLLM virtual key (or the app's own credential), re-encrypt the ma
 | `openviking.sops.yaml` | `openviking-secrets` (openviking) | LiteLLM key, root key, verification user key |
 | `claude-gate.sops.yaml` | `claude-gate` (openviking) | Claude Code's relay key, and the same OpenViking key as `hermes-secrets` (spec 24; rotate both together) |
 | `hermes.sops.yaml` | `hermes-secrets` (hermes) | LiteLLM key, OpenViking tenant key |
-| `open-webui.sops.yaml` | `open-webui-secrets` (open-webui) | LiteLLM key, `WEBUI_SECRET_KEY` |
+| `hermes-api.sops.yaml` | `hermes-api` (hermes) | Key of the live Hermes's API server |
+| `litellm-hermes-api.sops.yaml` | `litellm-hermes-api` (litellm) | The same key, for LiteLLM (rotate both together) |
+| `hermes-github.sops.yaml` | `hermes-github` (hermes) | GitHub token of the maintainer and the nightly job |
+| `hermes-claude.sops.yaml` | `hermes-claude` (hermes) | Claude subscription token for the Haiku wrapper (spec 12) |
+| `hermes-next.sops.yaml` | `hermes-next` (hermes) | LiteLLM key of the private chat |
+| `hermes-private-openviking.sops.yaml` | `hermes-private-openviking` (hermes) | OpenViking key of the private account |
+| `hermes-tasks.sops.yaml` | `hermes-tasks` (hermes) | LiteLLM key and API key of the instance for delegated tasks |
+| `realm-token.sops.yaml` | `realm-token` (hermes) | Token that the realm page asks for |
 | `alertmanager-telegram.sops.yaml` | `alertmanager-telegram` (monitoring) | Telegram bot token and chat id; added by `scripts/setup-telegram.sh`, absent until then |
 | `hermes-telegram.sops.yaml` | `hermes-telegram` (hermes) | The same bot for the private chat with hermes-next (spec 26); added by the same script |
 

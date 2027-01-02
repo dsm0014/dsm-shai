@@ -2,11 +2,11 @@
 
 Why: the model gets the same ~14k-token agent prompt Hermes sends, and each case checks one behaviour that agent
 work depends on: answer in prose when no tool is needed, call a real tool with valid arguments when one is, and
-continue a multi-step task instead of declaring it done. Results (2026-11-16) are in deploy/hermes/README.md.
+continue a multi-step task instead of declaring it done. Results (2026-11-16) are in docs/history/hermes-tool-use.md.
 
 Setup (nothing in the cluster changes):
   1. Capture a request: run scripts/hermes-capture-proxy.py in the Hermes pod, point a throwaway HERMES_HOME
-     config at it, run one `hermes -z "..."` and copy /tmp/cap/N.req.json out (see deploy/hermes/README.md).
+     config at it, run one `hermes -z "..."` and copy /tmp/cap/N.req.json out (see docs/history/hermes-tool-use.md).
   2. kubectl -n ollama port-forward svc/ollama 11434:11434
   3. python3 -I scripts/bench-hermes-tools.py MODEL LABEL --base N.req.json [--n 5] [--effort none]
 """

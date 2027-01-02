@@ -1,6 +1,6 @@
 # Spec 27 — Healing and Audits
 
-**Status:** IN PROGRESS (part A, the watchdog and its repairs, is built and tested; it ships in report-only mode)
+**Status:** IN PROGRESS (watchdog, repairs, pause, audits, full test, fire drill and digest run; repairs are in report-only mode; open: the Telegram bot, and the memory part of the full test)
 
 ## Purpose
 
@@ -84,10 +84,11 @@ Part A, tested 2027-01-01:
 - [x] Security and plan-use audits, live and read-only. All 18 kustomizations were equal to git, and a changed test copy was reported as drift.
 - [x] The digest, composed live from real state. Without the bot it goes to the log only.
 - [ ] The digest arrives on the owner's Telegram. (Needs the bot.)
-- [ ] The full test, live. Waits for the model trial to leave the GPU.
-- [ ] The fire drill, live, with both canaries installed. (After the merge.)
+- [x] The full test, live: Hermes did the task in 50 s. 2027-01-01. The memory part is a separate box below.
+- [x] The fire drill, live: both canaries were found broken and repaired in 24 minutes. 2027-01-01.
 - [ ] The drill's message arrives on the owner's Telegram. (Needs the bot.)
-- [ ] The memory audit and the memory part of the full test. Written against the relay of spec 24, never run against it.
+- [ ] The memory audit. Written against the relay of spec 24, never run against it.
+- [ ] The memory part of the full test. **Cannot pass as written:** it asks `hermes-tasks`, which has no memory on purpose. It must tell the fact to the live Hermes. Off until that is changed (`FULLTEST_MEMORY`).
 - [ ] The phase 5 gate: a dead Hermes, a stuck model, a blocked proxy and a stopped Remote Control, live. Passed on fakes only.
 - [ ] The timer has run for a clean period in report-only mode, and then `HEAL_MODE=auto` is set.
 - [ ] `/fix` answers from the chat.

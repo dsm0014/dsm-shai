@@ -28,4 +28,4 @@ spec:
     - to:
         - ipBlock: {cidr: 0.0.0.0/0}
       ports:
-        - {protocol: TCP, port: 15008}  # ambient HBONE tunnel only, as in the open-webui and hermes policies
+        - {protocol: TCP, port: 15008}  # ambient HBONE tunnel only, as in the hermes policy

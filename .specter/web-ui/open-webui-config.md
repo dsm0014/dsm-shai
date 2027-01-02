@@ -1,5 +1,7 @@
 # Open WebUI: Config, LiteLLM Connection, Auth and Persistence
 
+> Open WebUI was removed from this stack on 2027-01-01 (spec 28). Kept in case it returns.
+
 **Tags:** open-webui, litellm, auth, persistent-config, kubernetes, ingress, spec-05
 
 Source: docs.openwebui.com (home, quick start, OpenAI-compatible providers, `reference/env-configuration`, Kubernetes, HTTPS, Hardening). Env-var details come from the docs repo MDX source. The Kubernetes and Hardening pages came through a summarizing fetch, so verify manifest values against the live pages. Some older doc paths (for example `/getting-started/env-configuration`) now 404.

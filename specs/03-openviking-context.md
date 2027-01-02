@@ -1,6 +1,6 @@
 # Spec 03 — OpenViking Context Service
 
-**Status:** DONE (deployed and verified: write and search, restart persistence, LiteLLM attribution; the Istio deny policy and the NetworkPolicy are in place since spec 08)
+**Status:** DONE (deployed and verified; callers are limited by the mesh and by deploy/network)
 
 ## Purpose
 Run OpenViking as a standalone, cluster-internal HTTP service in the k3s `openviking` namespace. It gives Hermes Agent (spec 04) persistent memory, resources, and skills through the `viking://` filesystem paradigm. All model calls go through the in-cluster LiteLLM gateway (spec 09) to Ollama (spec 02), so no cloud provider is needed.
@@ -35,9 +35,9 @@ Run OpenViking as a standalone, cluster-internal HTTP service in the k3s `openvi
 - [x] `kubectl -n openviking apply -f deploy/openviking/` succeeds, and the pod reaches `Ready` with all probes passing.
 - [x] The ConfigMap-mounted config names the `embed` and `vision` aliases against `http://litellm.litellm.svc:4000/v1`, and no cloud provider URLs or direct Ollama URLs appear anywhere.
 - [x] The PVC is `Bound` on the WSL ext4 `local-path` storage and is mounted at the data directory.
-- [ ] The Service is ClusterIP only. A request from outside the cluster fails, and a request from a pod in the Hermes namespace succeeds.
+- [x] The Service is ClusterIP only, with no route on the gateway. A request from the `hermes` pod succeeds, and one from `hermes-tasks` is refused. Verified 2027-01-01 (`scripts/network-matrix.py`); not tried from a second device.
 - [x] From a pod in the cluster, a test writes a memory item under `viking://` (with a unique marker string) through the HTTP API, and a retrieval or semantic search returns that item.
 - [x] After `kubectl -n openviking rollout restart deployment/openviking`, the same marker item is still retrievable, which shows the data persists across pod restarts.
 - [x] LiteLLM metrics (spec 09) show embedding and VLM requests attributed to the `openviking` key during verification.
-- [ ] If MCP is supported by the pinned version, an MCP client in the cluster can list tools from the service.
+- [x] If MCP is supported by the pinned version, an MCP client in the cluster can list tools from the service. Verified: Hermes uses it, and the relay offers nine of the tools (spec 24).
 - [x] `deploy/openviking/README.md` documents the build, pin-bump, deploy, and verification steps, and states which spec 01 and spec 02 outputs it relies on.

@@ -148,7 +148,7 @@ spec:
   values:
     # Traefik is disabled and this gateway is the single entry point (spec 08). k3s ServiceLB binds the
     # LoadBalancer ports (80, 443, 15021) on the node, so http://<name>.localhost works from WSL. Windows localhost
-    # does not reach it (iptables only, no listening socket for WSL2 to forward; see deploy/open-webui/README.md).
+    # does not reach it (iptables only, no listening socket for WSL2 to forward; see scripts/systemd/README.md, "Gateway loopback forwarder").
     # WSL2 runs in NAT mode, so the node IP is not on the LAN: this stays
     # host-local as spec 05 requires. If WSL switches to mirrored networking, revisit this.
     # The proxy image comes from istiod's global.hub at injection. The chart default (Always) made a restart depend on

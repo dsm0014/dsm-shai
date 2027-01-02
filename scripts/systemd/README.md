@@ -1,3 +1,21 @@
+# What runs on the PC outside the cluster
+
+All of these are user services or timers, except the gateway forwarder. `systemctl --user list-timers` shows the next runs. Only the full test uses the chat model on the GPU: about 50 seconds, four times a day, after which the model stays loaded for 10 minutes.
+
+| Unit | When | Section |
+|---|---|---|
+| `dsm-shai-heartbeat.timer` | every minute | Heartbeat |
+| `dsm-shai-watchdog.timer` | every 5 minutes | Watchdog |
+| `dsm-shai-job@<name>.timer` | 6 jobs, daily to monthly | Scheduled jobs |
+| `dsm-shai-backup.timer` | 03:30 | Backup schedule |
+| `dsm-shai-restore-drill.timer` | the 2nd, 05:10 | Restore drill |
+| `claude-remote-control@dsm-shai.service` | always on | Claude Code Remote Control |
+| `hermes-control.service` | always on | Hermes emergency commands |
+| `dsm-shai-canary.service` | always on | Scheduled jobs (fire drill) |
+| `tailscaled.service` | always on | Tailscale |
+| `gateway-forward.service` (system) | always on | Gateway loopback forwarder |
+| `ollama-forward.socket` | always on | not in this repository: it forwards 127.0.0.1:11434 to Ollama for a program that was removed on 2027-01-01. It goes with Ollama (spec 28 step 4). |
+
 # Backup schedule (systemd user timer)
 
 Install on the WSL host (systemd must be enabled in `/etc/wsl.conf`, `[boot] systemd=true`):
@@ -92,7 +110,7 @@ python3 -I scripts/healing/job.py security           # the first run writes down
 
 # Gateway loopback forwarder (system service)
 
-The Istio ingress gateway is a k3s ServiceLB LoadBalancer, which works from WSL but not from a Windows browser: ServiceLB only adds iptables rules, and WSL2 forwards Windows `localhost` only to sockets listening in WSL. `gateway-forward.service` runs `scripts/gateway-forward.py`, which listens on 127.0.0.1:80 and [::1]:80 and forwards to the gateway's ClusterIP (10.43.178.34:80), so `http://realm.localhost`, `http://open-webui.localhost` and `http://grafana.localhost` work from Windows.
+The Istio ingress gateway is a k3s ServiceLB LoadBalancer, which works from WSL but not from a Windows browser: ServiceLB only adds iptables rules, and WSL2 forwards Windows `localhost` only to sockets listening in WSL. `gateway-forward.service` runs `scripts/gateway-forward.py`, which listens on 127.0.0.1:80 and [::1]:80 and forwards to the gateway's ClusterIP (10.43.178.34:80), so `http://realm.localhost` and `http://grafana.localhost` work from Windows.
 
 - Runs as `dsm0014` with only `CAP_NET_BIND_SERVICE` (no global `ip_unprivileged_port_start` change), and systemd sandboxing.
 - Loopback only: nothing is bound on the LAN.

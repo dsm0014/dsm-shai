@@ -1,10 +1,10 @@
 # deploy/istio
 
-Istio service mesh (spec 08), ambient mode on k3s. Pinned to Istio **1.30.8** (all charts together). Flux installs the charts in order (`helmreleases.yaml`: base, cni, istiod, ztunnel, ingress gateway). Part B (policy, STRICT mTLS, egress) lives in `policies/` and the `mesh-policies` Flux stage.
+Istio service mesh (spec 08), ambient mode on k3s. **Planned to be removed** (spec 28 step 5): the network policies in `deploy/network` already repeat its rules, and both are in force until then. Pinned to Istio **1.30.8** (all charts together). Flux installs the charts in order (`helmreleases.yaml`: base, cni, istiod, ztunnel, ingress gateway). Part B (policy, STRICT mTLS, egress) lives in `policies/` and the `mesh-policies` Flux stage.
 
 ## Mode decision
 
-Ambient, with no sidecars. Sidecars cost roughly 50 to 100 MB per pod, which does not fit the 24 GB WSL cap alongside a 14B-class model. Waypoints are used only where L7 policy is needed. None is deployed yet.
+Ambient, with no sidecars. Sidecars cost roughly 50 to 100 MB per pod, which does not fit the 24 GB WSL cap beside the models. Waypoints are used only where L7 policy is needed. None is deployed yet.
 
 ## WSL2 verification (ambient works on this host)
 
@@ -23,7 +23,7 @@ WSL powers the Debian distro off when its last login session closes. That stops 
 - Symptoms in Prometheus and ztunnel logs: `connection closed due to policy rejection: explicitly denied by: istio-system/istio_converted_static_strict` for an unenrolled source (its plaintext traffic fails STRICT mTLS), and `io error: Connection refused` toward a destination pod that was replaced (ztunnel still holds its old endpoint). Recreating the source pod fixes the first; wait for ztunnel to pick up the new endpoint, or recreate the caller, for the second.
 - Affected here: `openviking`, `litellm`, `litellm/postgres-0`, `monitoring/prometheus-...-0` (seen again after the PR #9 rollout; Kiali could not reach Prometheus until its pod was recreated). Hermes then needs its own restart so its MCP client reconnects; a plain `rollout restart` is reverted by Flux on the next reconcile, which restarts it again. `kubectl rollout restart --field-manager=flux-client-side-apply` stays (the watchdog uses that).
 
-## Memory budget (measured, `kubectl top`)
+## Memory budget (measured 2026-11-16; about 290 Mi in total on 2027-01-01)
 
 | Component | Measured | Budget |
 |---|---|---|
@@ -36,6 +36,8 @@ WSL powers the Debian distro off when its last login session closes. That stops 
 Ollama (chat model at 64K) used about 7.6 GiB of container memory at the time of measurement, within its 12 Gi limit.
 
 ## Rollout (as performed, 2026-11-16)
+
+Open WebUI appears below because it was part of the stack then. The policies that are live now are in `policies/policies.yaml`; `python3 scripts/network-matrix.py` tests them.
 
 1. Enrol `ollama`, `litellm`, `openviking`, `hermes`, `open-webui`, `monitoring` with `istio.io/dataplane-mode=ambient`. Verified permissive flows still work (namespace labels are now in `deploy/platform/namespaces.yaml`).
 2. Identity-based `AuthorizationPolicy` per workload, with a deny-all baseline per namespace (`policies/policies.yaml`). Principals are ServiceAccounts: LiteLLM to Ollama (plus the embed-pin CronJob), Open WebUI / OpenViking / Hermes / Prometheus to LiteLLM, LiteLLM to Postgres, Hermes to OpenViking, the ingress gateway to Open WebUI, Prometheus to the monitoring namespace.
@@ -67,13 +69,14 @@ Ollama (chat model at 64K) used about 7.6 GiB of container memory at the time of
 ## Egress: gap and current control
 
 - `outboundTrafficPolicy: REGISTRY_ONLY` is **not applied**. In ambient mode, ztunnel does not enforce it for destinations that are not registered, so it would not block traffic to arbitrary hosts. Measured before the fix: Hermes reached `pypi.org`, `github.com` and `example.com`.
-- The current control is a Kubernetes NetworkPolicy, `deploy/hermes/egress-networkpolicy.yaml`. It allows only DNS, LiteLLM (4000), OpenViking (1933) and the HBONE tunnel (15008). Verified: public hosts are refused, LiteLLM and OpenViking still work, and Hermes still answers.
-- **Not met in general:** the spec's hostname allowlist. NetworkPolicy works at IP level, so hostnames cannot be listed. **It is implemented for the hermes pod (specs 11, 12 and 15)** through a Squid proxy (`deploy/istio/egress/`), restricted to the hermes service account: a restricted listener (GitHub, Anthropic, Discord) and an open-web listener for Haiku research. All other egress stays default-deny. Why a proxy and not a waypoint, and when to revisit: `deploy/istio/egress/README.md`, "Alternatives considered".
+- The current control is a Kubernetes NetworkPolicy, `deploy/hermes/egress-networkpolicy.yaml`. It allows only DNS, LiteLLM (4000), OpenViking (1933), Squid (3128 and 3129) and the HBONE tunnel (15008). Verified: public hosts are refused, LiteLLM and OpenViking still work, and Hermes still answers.
+- **Not met in general:** the spec's hostname allowlist. NetworkPolicy works at IP level, so hostnames cannot be listed. **It is implemented for the hermes pod (specs 11, 12 and 15)** through a Squid proxy (`deploy/istio/egress/`), restricted to the Hermes service accounts: a listener with named hosts, an open-web listener for Haiku research, and one for `hermes-next` and `hermes-tasks`. All other egress stays default-deny. Why a proxy and not a waypoint, and when to revisit: `deploy/istio/egress/README.md`, "Alternatives considered".
 
 ## Not done
 
 - **Kiali:** off by default (not in Git). "Works when enabled" checked 2026-11-16: `kiali-server` 2.34.1 in a throwaway namespace enrolled in ambient, anonymous auth, Prometheus at `kube-prometheus-stack-prometheus.monitoring.svc:9090`. Its graph showed 6 workloads and 5 edges across `litellm`, `hermes`, `openviking` and `ollama`. Enabling it needs an `ALLOW` policy for `cluster.local/ns/<kiali-ns>/sa/kiali` to the Prometheus pod on port 9090 (the deny-all baseline resets it otherwise). The test install, namespace and policy were removed afterwards.
 - **Mesh metrics in Grafana:** istiod, ztunnel and the ingress gateway are scraped (`deploy/istio/metrics/metrics.yaml`: ServiceMonitor `istiod` on `:15014`, PodMonitors `ztunnel` on `:15020` and `istio-ingressgateway` on Envoy `:15090`, all plain HTTP because they sit outside ambient) and shown on the `dsm-mesh` dashboard (`deploy/monitoring/extras/dashboards/mesh.json`). Verified in Prometheus 2026-11-26: the three targets are up; `istio_tcp_connections_opened_total` from ztunnel, `pilot_xds` (2 proxies) and `pilot_xds_pushes` from istiod, and `envoy_server_memory_allocated` and the `xds-grpc` link from the gateway all return data. `istio_requests_total` appears on the gateway only after HTTP traffic passes it.
+- **Grafana's own queries were refused until 2027-01-01.** No policy let Grafana call Prometheus, so every dashboard was empty. The rule `prometheus-from-grafana` fixed it.
 - **Grafana behind the gateway:** Grafana is routed at `grafana.localhost` through the ingress gateway. `kubectl port-forward` to mesh workloads is now refused by the deny-all policy, so use `kubectl exec` or a debug container for in-mesh checks.
 
 ## Incident: enrolment lost to Flux (2026-11-16)

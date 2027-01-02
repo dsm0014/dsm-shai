@@ -1,6 +1,6 @@
 # CI checks
 
-`make test` runs `bash scripts/check-all.sh`, which runs every script named `scripts/check-*.sh` and `scripts/check-*.py` (each one runs even if an earlier one fails), then the offline unit tests for the LiteLLM, nightly specter, repo maintainer and Claude Haiku jobs. The repo maintainer runs `make test` in a fresh clone of every automated pull request before it can merge, so a check that fails on the repository as it stands blocks every later pull request.
+`make test` runs `bash scripts/check-all.sh`, which runs every script named `scripts/check-*.sh` and `scripts/check-*.py` (each one runs even if an earlier one fails), then the offline unit tests: the host scripts, LiteLLM, the Claude Code relay, the realm, `hermes-next`, the `ask-hermes` skill, the nightly specter, the repo maintainer and the Haiku wrapper. The repo maintainer runs `make test` in a fresh clone of every automated pull request before it can merge, so a check that fails on the repository as it stands blocks every later pull request.
 
 Run all checks with `make check`, or a subset with `make check CHECK=<part of a script name>`. Run one by hand from the repository root, for example `bash scripts/check-shebangs.sh` or `python3 -I scripts/check-json-valid.py`.
 

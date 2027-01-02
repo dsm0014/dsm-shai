@@ -1,12 +1,12 @@
 # deploy/realm
 
-The realm (spec 17) is the read-mostly view of the automated work and its command server, in namespace `hermes`. The app lives in `dsm0014/dsm-realm`. This directory deploys it. Its executor runs in the Hermes pod as the `realm-exec` container (see `deploy/hermes/realm-exec.patch.md`). Status: **deployed** by Flux (stage `clusters/dsm-shai/realm.yaml`), image `dsm-shai/realm:0.2.1` pinned by digest.
+The realm (spec 17) is the read-mostly view of the automated work and its command server, in namespace `hermes`. The app lives in `dsm0014/dsm-realm`. This directory deploys it. Its executor runs in the Hermes pod as the `realm-exec` container (see `deploy/hermes/realm-exec.patch.md`). Status: **deployed** by Flux (stage `clusters/dsm-shai/realm.yaml`), image `dsm-shai/realm:0.2.2` pinned by digest.
 
 ## What is deployed
 
 - Deployment `realm`, Service `realm` (port 8080), ServiceAccount `realm` (no RBAC, no token automount).
 - The Hermes data PVC `hermes-home`: read-only at `/opt/data`, and writable only at `/opt/realm-spool` (`subPath: realm`).
-- Ingress: Gateway `realm` for `realm.localhost`, with an AuthorizationPolicy that admits only the Istio ingress gateway.
+- Ingress: Gateway `realm` for `realm.localhost`, with an AuthorizationPolicy that admits only the Istio ingress gateway. The NetworkPolicy `realm-callers` in `deploy/network` says the same.
 - ServiceMonitor `realm` (`/api/metrics`, 30 s) with AuthorizationPolicy `realm-metrics-from-prometheus` (Prometheus principal, port 8080).
 - NetworkPolicy `realm-egress`: DNS, Prometheus on 9090 and the HBONE tunnel. Nothing else.
 
