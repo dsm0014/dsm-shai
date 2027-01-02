@@ -70,7 +70,6 @@ Issue a new LiteLLM virtual key (or the app's own credential), re-encrypt the ma
 | `hermes-next.sops.yaml` | `hermes-next` (hermes) | LiteLLM key of the private chat |
 | `hermes-private-openviking.sops.yaml` | `hermes-private-openviking` (hermes) | OpenViking key of the private account |
 | `hermes-tasks.sops.yaml` | `hermes-tasks` (hermes) | LiteLLM key and API key of the instance for delegated tasks |
-| `realm-token.sops.yaml` | `realm-token` (hermes) | Token that the realm page asks for |
 | `alertmanager-telegram.sops.yaml` | `alertmanager-telegram` (monitoring) | Telegram bot token and chat id; added by `scripts/setup-telegram.sh`, absent until then |
 | `hermes-telegram.sops.yaml` | `hermes-telegram` (hermes) | The same bot for the private chat with hermes-next (spec 26); added by the same script |
 

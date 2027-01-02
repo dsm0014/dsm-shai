@@ -153,5 +153,5 @@ realm-restart: ## Spec 17: restart the realm server (the executor restarts with 
 	kubectl -n hermes rollout restart deploy/realm
 	kubectl -n hermes rollout status deploy/realm --timeout=120s
 
-realm-test: ## Spec 17: live smoke test in the realm pod (health 200; a command without the token refused with 403)
+realm-test: ## Spec 17: live smoke test in the realm pod (health 200; an unknown verb refused with 400)
 	kubectl -n hermes exec -i deploy/realm -c realm -- python3 -I - < deploy/realm/smoke.py

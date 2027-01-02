@@ -1,6 +1,6 @@
 # deploy/realm
 
-The realm (spec 17) is the read-mostly view of the automated work and its command server, in namespace `hermes`. The app lives in `dsm0014/dsm-realm`. This directory deploys it. Its executor runs in the Hermes pod as the `realm-exec` container (see `deploy/hermes/realm-exec.patch.md`). Status: **deployed** by Flux (stage `clusters/dsm-shai/realm.yaml`), image `dsm-shai/realm:0.3.0` pinned by digest.
+The realm (spec 17) is the read-mostly view of the automated work and its command server, in namespace `hermes`. The app lives in `dsm0014/dsm-realm`. This directory deploys it. Its executor runs in the Hermes pod as the `realm-exec` container (see `deploy/hermes/realm-exec.patch.md`). Status: **deployed** by Flux (stage `clusters/dsm-shai/realm.yaml`), image `dsm-shai/realm:0.4.0` pinned by digest.
 
 ## What is deployed
 
@@ -23,19 +23,9 @@ kubectl -n hermes scale deploy/realm --replicas=0
 
 Undo with `kubectl -n hermes scale deploy/realm --replicas=1` and `flux resume kustomization realm`. To stop a maintainer pass that is running, use `make maint-stop`. To block new ones, use `make hermes-pause`.
 
-## The token
+## Who can send commands
 
-The realm UI asks for a token once and keeps it in memory. The server reads it from `REALM_TOKEN`, which comes from the Secret `realm-token` (key `token`). The Secret is committed only as SOPS ciphertext, as described in `docs/secrets.md`:
-
-```sh
-VALUE="$(openssl rand -hex 32)"        # generated in the shell; never echoed or written to a file in the repo
-printf 'apiVersion: v1\nkind: Secret\nmetadata:\n  name: realm-token\n  namespace: hermes\ntype: Opaque\nstringData:\n  token: %s\n' "$VALUE" \
-  | sops --encrypt --filename-override deploy/secrets/realm-token.sops.yaml /dev/stdin \
-  > deploy/secrets/realm-token.sops.yaml
-unset VALUE
-```
-
-Then add `realm-token.sops.yaml` to `deploy/secrets/kustomization.yaml`, and copy the value into your password manager. Check that the committed file contains no plaintext: `make check`. Until the Secret exists, the realm starts and refuses every command with 403.
+There is no command token (owner's decision, 2027-01-01): whoever reaches the page, on this PC or the tailnet, can send its commands, including ones that spend Haiku calls. The server still refuses a command from another website (`Origin` must match `Host`, and the body must be `application/json`) and rate-limits commands.
 
 ## The image
 
@@ -57,4 +47,4 @@ To roll out a new build, put the printed digest and tag in `deploy/realm/realm.y
 - `make realm-status`: deployment, pods, executor heartbeat and the latest results.
 - `make realm-logs`: the last lines from the realm server and the executor.
 - `make realm-restart`: restart the realm server. The executor restarts with the Hermes pod.
-- `make realm-test`: live smoke test. `GET /api/health` must answer 200, and a command without the token must answer 403.
+- `make realm-test`: live smoke test. `GET /api/health` must answer 200, and an unknown verb must answer 400.
