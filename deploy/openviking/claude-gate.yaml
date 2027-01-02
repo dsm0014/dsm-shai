@@ -78,3 +78,16 @@ spec:
     matchLabels: {app.kubernetes.io/name: claude-gate}
   policyTypes: ["Ingress"]
   ingress: []
+---
+# Out: its one call, to OpenViking. The namespace's own egress rules (egress-networkpolicy.yaml) add DNS and the model servers.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: claude-gate-to-openviking, namespace: openviking}
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: claude-gate}
+  policyTypes: ["Egress"]
+  egress:
+    - to:
+        - podSelector: {matchLabels: {app.kubernetes.io/name: openviking}}
+      ports: [{protocol: TCP, port: 1933}]
