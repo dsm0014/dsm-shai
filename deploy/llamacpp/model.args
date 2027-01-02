@@ -1,0 +1,8 @@
+# Qwen 3.8 27B, 3-bit (UD-IQ3_XXS): the same file that Ollama serves, all of it on the GPU.
+-m /models/qwen3.8-27b/Qwen3.8-27B-UD-IQ3_XXS.gguf
+-c 98304 -np 1 -ngl all --no-mmproj
+-ctk q4_0 -ctv q4_0 -fa on -b 2048 -ub 512
+--spec-type draft-mtp --spec-draft-n-max 2       # drafts 2 tokens with the small head inside the model file: about 62 tokens/s at 60K, 40 without
+--cache-ram 0                                    # no copies of old prompts in RAM; Ollama's server held about 9 GB. Switching between callers reads the prompt again
+--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0     # the publisher's values, used when a caller sends none
+--sleep-idle-seconds 300                         # frees the GPU after 5 idle minutes; the next request loads the model again

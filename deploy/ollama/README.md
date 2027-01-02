@@ -21,6 +21,9 @@ This part is planned to be replaced by llama.cpp if the model trial succeeds (sp
 - `ollama-preload` Job pulls the three models and warms them. Idempotent: a re-run with models present completes in seconds with no re-download.
 - `ollama-embed-pin` CronJob (every 5 min) re-pins the embedding model with `keep_alive: -1`. Needed because `/v1/embeddings` has no keep-alive parameter, so any embedding call resets the model to the default 10m.
 
+- **Free the GPU:** `scripts/gpu.sh off` unloads every model and keeps them out until `scripts/gpu.sh on`. The readiness probe fails while `/root/.ollama/gpu-off` exists on the volume, so no request reaches the server, and the Flux stage `inference` is not ready.
+- **Next server:** the trial in `specs/25-model-trial.md` found llama.cpp faster with the same model file. `deploy/llamacpp` is ready and not deployed.
+
 ## Decision: Qwen 3.8 27B (2026-12-31)
 
 **The chat model is now Qwen 3.8 27B** (`hf.co/unsloth/Qwen3.8-27B-GGUF:UD-IQ3_XXS`). Same card and `q4_0` KV cache. Everything in this section was measured at a context of 65536.

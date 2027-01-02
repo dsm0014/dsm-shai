@@ -1,0 +1,90 @@
+# Embedding model on the CPU, always loaded: http://embed.llamacpp.svc:8080/v1, model "embed", 768 dimensions. The same weights that Ollama
+# serves, so the vectors OpenViking has stored stay valid (scripts/compare-embeddings.py proves it).
+# The model's own limit is 2048 tokens. Ollama cuts longer texts without saying so; llama.cpp refuses them with HTTP 400, which would
+# lose a memory. context_length is raised so that it accepts them. OpenViking must also cut its texts at max_input_tokens 1024
+# (about 4096 characters, README): that keeps new vectors of long texts close to the ones Ollama made.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: embed
+  namespace: llamacpp
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: embed
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: embed
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: embed
+          image: ghcr.io/ggml-org/llama.cpp:server-b13880@sha256:32ba20005892c83df1b9f609a27b5ccf58aa45e2f7539694a95c7dc971548461
+          args: ["-m", "/models/nomic-embed-text-v1.5/nomic-embed-text-v1.5.f16.gguf", "--alias", "embed", "--embeddings",
+                 "--override-kv", "nomic-bert.context_length=int:8192", "-c", "8192", "-b", "8192", "-ub", "8192", "-np", "1", "-t", "4",
+                 "--host", "0.0.0.0", "--port", "8080", "--offline", "--no-webui"]
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: HOME
+              value: /tmp
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              memory: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          startupProbe:
+            exec: {command: ["curl", "-sf", "-m", "4", "http://127.0.0.1:8080/health"]}
+            periodSeconds: 3
+            timeoutSeconds: 5
+            failureThreshold: 40
+          readinessProbe:
+            exec: {command: ["curl", "-sf", "-m", "4", "http://127.0.0.1:8080/health"]}
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            exec: {command: ["curl", "-sf", "-m", "9", "http://127.0.0.1:8080/health"]}
+            periodSeconds: 30
+            timeoutSeconds: 10
+          volumeMounts:
+            - name: models
+              mountPath: /models
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: models
+          hostPath:
+            path: /home/dsm0014/models
+            type: Directory
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: embed
+  namespace: llamacpp
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: embed
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

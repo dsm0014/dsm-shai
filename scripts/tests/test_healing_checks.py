@@ -77,6 +77,29 @@ class Flux(unittest.TestCase):
                                 ("flux:kustomization/s", "broken", None), ("flux:gitrepository/flux-system", "broken", "flux source-git flux-system flux-system")])
 
 
+class GpuOff(unittest.TestCase):
+    """scripts/gpu.sh off (spec 25): the model server is not ready on purpose, and nothing may bring it back."""
+    def judge(self, off):
+        items = [deployment("ollama", "ollama", ready=0), pod("ollama-abc-1", "ollama", ready=False), deployment("hermes", ready=0), pod("hermes-abc-1", ready=False)]
+        stages = [flux("inference", "health check failed", "False"), flux("apps", "health check failed", "False")]
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(common, "STATE", d):
+            if off:
+                pathlib.Path(d, "gpu-off").touch()
+            return {key: (status, bool(fix)) for key, status, fix in found(checks.check_workloads(items) + checks.check_flux(stages))}
+
+    def test_freed_card_is_off_and_other_faults_still_count(self):
+        r = self.judge(True)
+        self.assertEqual(r["service:ollama/ollama"], ("off", False))
+        self.assertEqual(r["flux:kustomization/inference"], ("off", False))
+        self.assertEqual(r["service:hermes/hermes"], ("broken", True))
+        self.assertEqual(r["flux:kustomization/apps"], ("broken", True))
+
+    def test_without_the_flag_it_is_a_fault(self):
+        r = self.judge(False)
+        self.assertEqual(r["service:ollama/ollama"], ("broken", True))
+        self.assertEqual(r["flux:kustomization/inference"], ("broken", True))
+
+
 class Mesh(unittest.TestCase):
     def setUp(self):
         self.pods = [pod("a-1-1", "litellm", uid="A"), pod("b-1-1", "litellm", uid="B"), pod("host-1-1", "litellm", uid="H", hostNetwork=True),

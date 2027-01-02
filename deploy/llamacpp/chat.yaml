@@ -1,0 +1,105 @@
+# Chat model on the GPU. Called "chat", as the LiteLLM alias was, so callers only change their address:
+# http://chat.llamacpp.svc:8080/v1. The model files are on the host (scripts/fetch-models.sh puts them there and checks them);
+# nothing is downloaded at run time. Probes do not wake a model that sleeps.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: chat
+  namespace: llamacpp
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate          # the GPU cannot hold two copies
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: chat
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: chat
+    spec:
+      runtimeClassName: nvidia
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: chat
+          image: ghcr.io/ggml-org/llama.cpp:server-cuda-b13880@sha256:1626a2b4224eb377afd993594a26a9b33aac5c4bc90fad3c642735eec585af30
+          command: ["/bin/sh", "/etc/llama/start.sh"]
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: HOME
+              value: /tmp
+            - name: NVIDIA_VISIBLE_DEVICES
+              value: all
+            - name: NVIDIA_DRIVER_CAPABILITIES
+              value: compute,utility
+          resources:
+            requests:
+              cpu: "1"
+              memory: 4Gi
+            limits:
+              memory: 13Gi          # about 2 GB of its own; the rest is the mapped model file, which the kernel can drop
+              nvidia.com/gpu: 1
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          # With gpu-off set the server is not running on purpose: not ready, but not broken either.
+          startupProbe:
+            exec:
+              command: ["/bin/sh", "-c", "test -e /models/gpu-off || curl -sf -m 4 http://127.0.0.1:8080/health"]
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 120
+          readinessProbe:
+            exec:
+              command: ["/bin/sh", "-c", "test ! -e /models/gpu-off && curl -sf -m 4 http://127.0.0.1:8080/health"]
+            periodSeconds: 5
+            timeoutSeconds: 5
+          livenessProbe:
+            exec:
+              command: ["/bin/sh", "-c", "test -e /models/gpu-off || curl -sf -m 9 http://127.0.0.1:8080/health"]
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 10    # /health answers 503 while a sleeping model loads
+          volumeMounts:
+            - name: models
+              mountPath: /models
+              readOnly: true
+            - name: config
+              mountPath: /etc/llama
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: models
+          hostPath:
+            path: /home/dsm0014/models
+            type: Directory
+        - name: config
+          configMap:
+            name: chat-server
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: chat
+  namespace: llamacpp
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: chat
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
