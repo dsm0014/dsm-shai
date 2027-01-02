@@ -230,6 +230,13 @@ class ScheduledTest(Base):
         self.assertEqual(self.run_job("full-test"), 0)
         self.assertNotIn("scheduled:full-test", self.look())
 
+    def test_a_job_that_never_ran_is_not_called_on_time(self):
+        self.swap(checks, "run", FakeRun(("list-unit-files", "".join("dsm-shai-job@%s.timer enabled enabled\n" % n for n in job.JOBS))))
+        self.run_job("security")
+        detail = self.look()["scheduled-jobs"]["detail"]
+        self.assertIn("digest", detail.partition("not run yet")[2])
+        self.assertNotIn("security", detail)
+
     def test_jobs_without_a_timer_are_not_configured(self):
         r = self.look()["scheduled-jobs"]
         self.assertEqual(r["status"], checks.NOT_CONFIGURED)
@@ -237,6 +244,16 @@ class ScheduledTest(Base):
 
 
 class AuditTest(Base):
+    def test_the_repository_checks_work_from_any_folder(self):
+        here = os.getcwd()
+        self.addCleanup(os.chdir, here)
+        os.chdir(self.tmp)                               # the timers start in the home folder
+        calls = []
+        self.swap(audits, "run", lambda args, *a: calls.append(args) or common.run(args, *a) if args[0] == "env" else (1, "", ""))
+        bad = audits.repo_state(time.time())[0]
+        self.assertEqual(len(calls), 2)
+        self.assertEqual([b for b in bad if ".py failed" in b or ".sh failed" in b], [])
+
     def test_new_exposure_is_reported_and_known_is_not(self):
         self.assertEqual(audits.compare({"ports": ["1"]}, {"ports": ["1"]}), [])
         self.assertIn("2", audits.compare({"ports": ["1"]}, {"ports": ["1", "2"]})[0])
