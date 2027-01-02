@@ -8,6 +8,7 @@ Declarative manifests for the dsm-shai stack. One directory per concern; each is
 | `secrets/` | every Secret, as SOPS ciphertext (`docs/secrets.md`) | 07 |
 | `network/` | who may call whom, as network policies | 28 |
 | `istio/` | the mesh, its policies, the ingress gateway; `istio/egress/` is the Squid proxy | 08, 11 |
+| `web/` | the router for the realm and Grafana pages, ready to take over from the Istio gateway | 28 |
 | `llamacpp/` | the local models: chat on the GPU, embeddings on the CPU | 25 |
 | `openviking/` | agent memory, and the relay for Claude Code | 03, 24 |
 | `hermes/` | the live Hermes 0.23.1, the repo maintainer, the Haiku wrapper | 04, 12, 16 |

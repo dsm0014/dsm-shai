@@ -62,7 +62,7 @@ One reply is written at a time and the rest wait. Qwen4-35B-A3B was tried and lo
 ## Network
 
 - **In:** one gateway, reachable from this PC only. It serves `grafana.localhost` and `realm.localhost` and answers 404 to everything else. `gateway-forward.service` makes it reachable from a Windows browser.
-- **Between services:** two layers that say the same thing. Istio checks the identity of the caller and encrypts the traffic. The network policies in [`deploy/network`](../deploy/network/README.md) check the caller's pod, so that Istio can be removed.
+- **Between services:** the network policies in [`deploy/network`](../deploy/network/README.md) and beside each service decide which pod may call which. Everything else is refused. Istio is still installed, but its mesh is off since 2027-01-01: it no longer checks or encrypts this traffic, which never leaves the PC.
 - **Out:** the agents reach the internet only through Squid, which allows named hosts ([`deploy/istio/egress`](../deploy/istio/egress/README.md)). Alertmanager may reach Telegram, and Flux has its own route to GitHub.
 
 ## Watching and repairing

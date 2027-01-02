@@ -11,6 +11,7 @@ Each stage is a Flux `Kustomization` in `clusters/dsm-shai/`. A stage applies on
 | `platform` | `deploy/platform` | none |
 | `secrets` | `deploy/secrets` (decrypted in-cluster with `sops-age`) | platform |
 | `network` | `deploy/network` | platform |
+| `web` | `deploy/web` | platform |
 | `monitoring` | `deploy/monitoring` | secrets |
 | `istio` | `deploy/istio` | monitoring |
 | `llamacpp` | `deploy/llamacpp` | istio |
@@ -24,7 +25,7 @@ Each stage is a Flux `Kustomization` in `clusters/dsm-shai/`. A stage applies on
 | `monitoring-extras` | `deploy/monitoring/extras` | monitoring, istio |
 | `gpu-exporter` | `deploy/monitoring/gpu-exporter` | monitoring, platform |
 
-That is 15 stages, plus `flux-system`, which applies this list. What runs on the PC outside the cluster (backup, watchdog, audits) is not managed by Flux; see `scripts/systemd/README.md`.
+That is 16 stages, plus `flux-system`, which applies this list. What runs on the PC outside the cluster (backup, watchdog, audits) is not managed by Flux; see `scripts/systemd/README.md`.
 
 ## Secrets
 
