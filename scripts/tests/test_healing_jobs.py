@@ -321,6 +321,14 @@ class FullTestTest(Base):
         self.assertIn("no answer", fulltest.full_test()[1])
         self.assertIn("stop", self.calls)
 
+    def test_memory_part_asks_the_live_hermes(self):
+        """hermes-tasks has no memory on purpose, so asking it could never pass."""
+        calls = []
+        self.swap(fulltest, "run", lambda args, timeout=30, stdin=None: calls.append(args) or ((0, "pod/hermes-1", "") if args[0] == "bash" else (1, "", "")))
+        self.assertEqual(fulltest.memory_round_trip(), (False, "the live Hermes did not answer (exit code 1)"))
+        self.assertEqual(calls[1][4:8], ["pod/hermes-1", "-c", "hermes", "--"])
+        self.assertFalse(any(fulltest.ASK in c for c in calls))
+
 
 class DrillTest(Base):
     def setUp(self):

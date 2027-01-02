@@ -39,9 +39,8 @@ Left behind on purpose: credentials, pairings, plugins, caches, and the swarm, m
 
 | Secret | Keys | Made by |
 |---|---|---|
-| `hermes-next` | `litellm-key` (not used any more: llama.cpp has no keys) | in git, encrypted |
 | `hermes-private-openviking` | `openviking-key` of the account `hermes-private` (spec 24) | in git, encrypted |
-| `hermes-tasks` | `litellm-key` (not used any more), `api-key` | in git, encrypted |
+| `hermes-tasks` | `api-key` | in git, encrypted |
 | `hermes-telegram` | `bot-token`, `user-id`, `changed` (the time of the last change) | the owner, below |
 
 The host reads the API key of `hermes-tasks` from `~/.config/dsm-shai/hermes-tasks.env` (mode 600, one line `HERMES_TASKS_API_KEY=...`). To write that file again on a PC with the age key, without showing the key:

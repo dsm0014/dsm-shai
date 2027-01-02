@@ -1,8 +1,8 @@
 """The full test, every 6 hours (spec 27): give Hermes a task that it can only solve with its model and its tools, and check the answer.
 
 It uses hermes-tasks, the instance for delegated work; the owner's private chat is never used. With FULLTEST_MEMORY=on in
-~/.config/dsm-shai/healing.env it also checks, once a day, that what Hermes is told can be found by Claude Code. That part is off until shared
-memory is live, and it leaves one made-up fact a day in the memory."""
+~/.config/dsm-shai/healing.env it also checks, once a day, that what the live Hermes is told can be found by Claude Code. hermes-tasks has no
+memory on purpose, so that part asks the live Hermes. It leaves one made-up fact a day in the shared memory."""
 import hashlib
 import json
 import os
@@ -16,6 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common
 from common import DAY, ROOT, read_json, run, setting, write_json
 
+POD = os.path.join(ROOT, "scripts", "hermes-pod.sh")
 ASK = os.path.join(ROOT, ".claude", "skills", "ask-hermes", "ask_hermes.py")
 WAIT = 15 * 60
 
@@ -52,7 +53,7 @@ def full_test():
         return False, "Full test: Hermes answered, but the answer is wrong, so it did not use its tools properly"
     text = "Full test: Hermes did the task in %d s" % (time.monotonic() - began)
     if setting("FULLTEST_MEMORY") != "on":
-        return True, text + ". Memory part: off until shared memory is live"
+        return True, text + ". Memory part: off (FULLTEST_MEMORY)"
     if time.time() - read_json("fulltest-memory.json", {}).get("at", 0) < DAY:
         return True, text + ". Memory part: already passed today"
     found, why = memory_round_trip()
@@ -61,10 +62,19 @@ def full_test():
     return found, "%s. Memory part: %s" % (text, why)
 
 
+def tell_live_hermes(text):
+    """(finished, reason)"""
+    code, pod, _ = run(["bash", POD], 30)
+    if code:
+        return False, "the live Hermes is not running"
+    code, _, _ = run(["kubectl", "-n", "hermes", "exec", pod.strip(), "-c", "hermes", "--", "hermes", "-z", text], WAIT)
+    return code == 0, "" if code == 0 else "the live Hermes did not answer (exit code %d)" % code
+
+
 def memory_round_trip():
     word = "test-" + secrets.token_hex(5)
-    done, why = task("Remember this made-up fact for the daily self test of this server: the self-test word of %s is %s. Save it to your memory, then reply OK."
-                     % (time.strftime("%Y-%m-%d"), word), "full test, memory")
+    done, why = tell_live_hermes("Remember this made-up fact for the daily self test of this server: the self-test word of %s is %s. Save it to your memory, then reply OK."
+                                 % (time.strftime("%Y-%m-%d"), word))
     if not done:
         return False, why
     with open(os.path.join(common.CONF, "claude-memory.json"), encoding="utf-8") as f:

@@ -40,4 +40,4 @@ Each part goes in its own pull request, so each can be put back by reverting one
 - [x] Step 4 is live: llama.cpp serves the same model, and `data-postgres-0` and `ollama-models` are still bound. 2027-01-01.
 - [x] The network policies of `deploy/network` are live beside Istio, and `scripts/network-matrix.py` finds no difference: 117 connections from 8 pods. 2027-01-01. They also refuse a new pod for its first seconds, which broke a maintainer pass until #398.
 - [x] The mesh is off, and the same test finds no difference: 89 connections from 7 pods. 2027-01-02. It first cut the Claude Code relay off from OpenViking for half an hour; the test showed it, and #410 fixed it.
-- [ ] Step 5 is live: every connection that Istio refused is still refused.
+- [x] Step 5 is live: every connection that Istio refused is still refused (89 connections from 7 pods, no difference), a new pod still starts, and both pages answer through the router. 2027-01-02.

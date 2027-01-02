@@ -32,7 +32,7 @@ Copied to `/opt/data/config.yaml` by the init container on every start. The Conf
 - `agent.disabled_toolsets: [memory, web, browser]`: OpenViking is the only memory backend (it is called over MCP, and by the plugin below); `browser` is off because no browser backend is deployed. `terminal.cwd: /workspace` because the image cwd `/opt/hermes` is read-only. `web` is off because its search and scrape backends are cloud APIs (Parallel, Firecrawl) that need API keys and are refused by the egress proxy; Hermes reads GitHub with `terminal` (`curl`, `git`) through the proxy instead.
 - `mcp_servers.openviking`: `http://openviking.openviking.svc:1933/mcp`, header `X-API-Key: ${OPENVIKING_KEY}` (tenant key for account `hermes`).
 
-Secrets (SOPS, `deploy/secrets/hermes.sops.yaml`): `openviking-key` (tenant user key), an env var in the pod. `litellm-key` is left from before and not used.
+Secrets (SOPS, `deploy/secrets/hermes.sops.yaml`): `openviking-key` (tenant user key), an env var in the pod.
 
 ### After a restart
 

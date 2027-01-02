@@ -88,7 +88,7 @@ Part A, tested 2027-01-01:
 - [x] The fire drill, live: both canaries were found broken and repaired in 24 minutes. 2027-01-01.
 - [ ] The drill's message arrives on the owner's Telegram. (Needs the bot.)
 - [ ] The memory audit. Written against the relay of spec 24, never run against it.
-- [ ] The memory part of the full test. **Cannot pass as written:** it asks `hermes-tasks`, which has no memory on purpose. It must tell the fact to the live Hermes. Off until that is changed (`FULLTEST_MEMORY`).
+- [x] The memory part of the full test, live: a fact told to the live Hermes was found from the Claude side. 2027-01-02. It asked `hermes-tasks` before, which has no memory on purpose.
 - [ ] The phase 5 gate: a dead Hermes, a stuck model, a blocked proxy and a stopped Remote Control, live. Passed on fakes only.
 - [ ] The timer has run for a clean period in report-only mode, and then `HEAL_MODE=auto` is set.
 - [ ] `/fix` answers from the chat.

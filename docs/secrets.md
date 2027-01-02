@@ -59,15 +59,14 @@ Make a new credential in the app it belongs to, re-encrypt the matching Secret w
 | File | Secret | Holds |
 |---|---|---|
 | `grafana-admin.sops.yaml` | `grafana-admin` (monitoring) | Grafana admin user and password |
-| `openviking.sops.yaml` | `openviking-secrets` (openviking) | root key, verification user key; an old LiteLLM key, not used |
+| `openviking.sops.yaml` | `openviking-secrets` (openviking) | root key, verification user key |
 | `claude-gate.sops.yaml` | `claude-gate` (openviking) | Claude Code's relay key, and the same OpenViking key as `hermes-secrets` (spec 24; rotate both together) |
-| `hermes.sops.yaml` | `hermes-secrets` (hermes) | OpenViking tenant key; an old LiteLLM key, not used |
+| `hermes.sops.yaml` | `hermes-secrets` (hermes) | OpenViking tenant key |
 | `hermes-api.sops.yaml` | `hermes-api` (hermes) | Key of the live Hermes's API server |
 | `hermes-github.sops.yaml` | `hermes-github` (hermes) | GitHub token of the maintainer and the nightly job |
 | `hermes-claude.sops.yaml` | `hermes-claude` (hermes) | Claude subscription token for the Haiku wrapper (spec 12) |
-| `hermes-next.sops.yaml` | `hermes-next` (hermes) | An old LiteLLM key, not used; to be deleted |
 | `hermes-private-openviking.sops.yaml` | `hermes-private-openviking` (hermes) | OpenViking key of the private account |
-| `hermes-tasks.sops.yaml` | `hermes-tasks` (hermes) | API key of the instance for delegated tasks; an old LiteLLM key, not used |
+| `hermes-tasks.sops.yaml` | `hermes-tasks` (hermes) | API key of the instance for delegated tasks |
 | `alertmanager-telegram.sops.yaml` | `alertmanager-telegram` (monitoring) | Telegram bot token and chat id; added by `scripts/setup-telegram.sh`, absent until then |
 | `hermes-telegram.sops.yaml` | `hermes-telegram` (hermes) | The same bot for the private chat with hermes-next (spec 26); added by the same script |
 
