@@ -4,6 +4,8 @@ kind: PersistentVolumeClaim
 metadata:
   name: open-webui-data
   namespace: open-webui
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled   # removing the manifest must never remove the data
 spec:
   accessModes: ["ReadWriteOnce"]
   storageClassName: local-path

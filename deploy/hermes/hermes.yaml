@@ -11,6 +11,8 @@ kind: PersistentVolumeClaim
 metadata:
   name: hermes-home
   namespace: hermes
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled   # removing the manifest must never remove the data
 spec:
   accessModes: ["ReadWriteOnce"]
   storageClassName: local-path
