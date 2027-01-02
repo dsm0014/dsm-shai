@@ -74,10 +74,17 @@ def result(key, status, detail, fix=None, owner=None):
 
 
 def parse_time(text):
+    """Seconds since 1970 of the time at the start of the text, or None. Without an offset it is UTC. `kubectl logs --timestamps` writes
+    local time with an offset; ignoring that made every reply of the model look stuck for 6 hours (2027-01-01)."""
+    m = re.match(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.\d+)?(?:([+-])(\d\d):?(\d\d))?", str(text))
+    if not m:
+        return None
     try:
-        return calendar.timegm(time.strptime(str(text)[:19], "%Y-%m-%dT%H:%M:%S"))
+        at = calendar.timegm(time.strptime(m.group(1), "%Y-%m-%dT%H:%M:%S"))
     except ValueError:
         return None
+    offset = (int(m.group(3)) * 3600 + int(m.group(4)) * 60) * (-1 if m.group(2) == "-" else 1) if m.group(2) else 0
+    return at - offset
 
 
 def read_time(name):
@@ -306,7 +313,7 @@ def stuck_task(log, now):
     The log is read with --timestamps. The embedding model writes to the same log, so each task is followed by its number."""
     last, model_restarted = {}, None
     for line in log.splitlines():
-        at = parse_time(line[:19])
+        at = parse_time(line)
         if at is None:
             continue
         if "starting runner" in line or "llama-server started" in line:
@@ -340,7 +347,7 @@ def judge_model(log, now):
     silent = stuck_task(log, now)
     if silent is not None and silent > MODEL_STUCK_AFTER:
         return result("model", BROKEN, "the model has been working on one reply for %s without progress" % age_text(silent), "unload-model")
-    recent = [l for l in log.splitlines() if re.search(r'POST\s+"/(api/(chat|generate)|v1/chat/completions)"', l) and now - (parse_time(l[:19]) or 0) < 1800]
+    recent = [l for l in log.splitlines() if re.search(r'POST\s+"/(api/(chat|generate)|v1/chat/completions)"', l) and now - (parse_time(l) or 0) < 1800]
     failed = [l for l in recent if re.search(r"\| 5\d\d \|", l)]
     if len(failed) >= 3 and len(failed) == len(recent):
         return result("model", BROKEN, "all %d model calls of the last 30 minutes failed" % len(failed), "unload-model")

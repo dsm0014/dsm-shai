@@ -173,6 +173,19 @@ class Model(unittest.TestCase):
         self.assertEqual(self.judge((60, bad), (50, bad), (40, bad.replace("500", "200")))[0], "ok")
 
 
+class ModelLocalTime(Model):
+    """The same cases in the form that kubectl really writes on this PC: local time with an offset."""
+    def line(self, ago, text):
+        return time.strftime("%Y-%m-%dT%H:%M:%S.017323647-06:00 ", time.gmtime(NOW - ago - 6 * 3600)) + text
+
+    def test_offsets(self):
+        want = checks.parse_time("2027-01-02T02:34:00Z")
+        for text in ("2027-01-01T20:34:00.794057210-06:00 slot", "2027-01-02T08:04:00+05:30", "2027-01-02T02:34:00.5Z", "2027-01-02T02:34:00"):
+            self.assertEqual(checks.parse_time(text), want, text)
+        for text in ("", None, "slot print_timing", "2027-13-45T99:00:00Z"):
+            self.assertIsNone(checks.parse_time(text))
+
+
 class RemoteControl(unittest.TestCase):
     good = {"installed": True, "running": True, "logged_in": True, "api_key_in_env": False, "login_expires_at": "2027-02-19T22:17:07.016Z"}
 
